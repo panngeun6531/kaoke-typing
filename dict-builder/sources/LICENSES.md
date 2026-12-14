@@ -92,13 +92,14 @@ ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
-The ICU data file is also covered by the Unicode License v3:
-https://www.unicode.org/license.txt
+The ICU data file is also covered by the Unicode License v3. The full text
+is in [`licenses/Unicode-3.0.txt`](licenses/Unicode-3.0.txt).
 
 ### Google language-resources `lo_spellcheck_dict.txt`
 
-Licensed under the Apache License, Version 2.0:
-https://www.apache.org/licenses/LICENSE-2.0
+Licensed under the Apache License, Version 2.0. The full text is in
+[`licenses/Apache-2.0.txt`](licenses/Apache-2.0.txt) (SPDX license-list
+text, without the "How to apply" appendix).
 
 ### Lao-English dictionary, Lao Ministry of Posts and Telecommunications
 

@@ -40,7 +40,9 @@ INITIALS = {
 FINAL_CODES = {
     "ກ": "k", "ງ": "ng", "ດ": "t", "ນ": "n", "ບ": "p", "ມ": "m", "ຍ": "i", "ວ": "o",
 }
-assert set(FINAL_CODES) == FINALS
+if set(FINAL_CODES) != FINALS:  # not an assert: must survive ``python -O``
+    raise RuntimeError("FINAL_CODES and lao_text.FINALS disagree")
+MAX_SYLLABLES = 64  # no real word is longer; guards pathological input
 
 # Final-consonant rule of a vowel shape.
 _OPEN, _ANY, _CLOSED = "open", "any", "closed"  # no final / optional / required
@@ -162,4 +164,8 @@ def romanize_word(word: str) -> str:
         parts = syllables(word)
     except ValueError as exc:
         raise UnsupportedLao(str(exc)) from exc
+    except RecursionError:
+        raise UnsupportedLao("word is too deeply nested to read") from None
+    if len(parts) > MAX_SYLLABLES:
+        raise UnsupportedLao(f"word has {len(parts)} syllables (max {MAX_SYLLABLES})")
     return " ".join(romanize_syllable(p) for p in parts)

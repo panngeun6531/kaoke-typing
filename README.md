@@ -9,4 +9,9 @@ This repository holds the Lao dictionary builder, the RIME schema and their test
 - Plan 1 (dictionary and schema): [docs/superpowers/plans/2026-12-14-plan1-lao-dictionary-and-schema.md](docs/superpowers/plans/2026-12-14-plan1-lao-dictionary-and-schema.md)
 - Guide for the Lao helper filling the golden set: [docs/helpers/golden-guide.md](docs/helpers/golden-guide.md)
 
+Try typing (needs `librime/`, see `tools/get_librime.ps1`):
+
+    .venv\Scripts\python.exe tools/try_typing.py sabaidi khrit   # candidates per word
+    .venv\Scripts\python.exe tools/try_typing.py                 # interactive; empty line quits
+
 Licensed under GPL-3.0 (see `LICENSE`).

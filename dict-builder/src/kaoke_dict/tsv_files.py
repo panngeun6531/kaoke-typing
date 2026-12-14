@@ -14,7 +14,7 @@ OVERRIDES_HEADER = ["word", "code"]
 GOLDEN_SOURCES = {"seed", "helper"}
 
 _INPUT_RE = re.compile(r"^[a-z']+$")
-_DICT_CODE_RE = re.compile(r"^[a-z]+( [a-z]+)*$")
+_DICT_CODE_RE = re.compile(r"[a-z]+( [a-z]+)*")
 
 
 class TsvError(ValueError):
@@ -73,6 +73,8 @@ def _rows(path: Path, header: list[str], min_cols: int):
                 f"{path.name}:{line_no}: expected at least {min_cols} columns, got {len(cols)}"
             )
         yield line_no, cols
+    if not header_seen:
+        raise TsvError(f"{path.name}: empty file, expected header {'<TAB>'.join(header)}")
 
 
 def load_golden(path: Path) -> list[GoldenRow]:
@@ -117,7 +119,7 @@ def load_overrides(path: Path) -> list[tuple[str, str]]:
             raise TsvError(
                 f"{where}: word must be Lao letters only (no ໆ, ຯ or Lao digits), got {word!r}"
             )
-        if not _DICT_CODE_RE.match(code):
+        if not _DICT_CODE_RE.fullmatch(code):
             raise TsvError(
                 f"{where}: code must be a-z syllables separated by single spaces, got {code!r}"
             )

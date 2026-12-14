@@ -1,3 +1,5 @@
+import pytest
+
 from kaoke_dict.build_dict import DictEntry, build_entries, load_counts, main, render_dict
 
 
@@ -55,3 +57,29 @@ def test_main_reports_frequent_skipped_words_on_stderr(tmp_path, capsys):
     err = capsys.readouterr().err
     assert err.splitlines() == ["skipped (count>=50): ຆາ\t60", "skipped: 2 words"]
     assert "ລາວ\tlao\t90\n" in out.read_text(encoding="utf-8")
+
+
+def test_load_counts_bad_count_names_file_and_line(tmp_path):
+    wc = tmp_path / "wc.tsv"
+    wc.write_text("word\tcount\nລາວ\t10\nດີ\tabc\n", encoding="utf-8")
+    wl = tmp_path / "wl.txt"
+    wl.write_text("ລາວ\n", encoding="utf-8")
+    with pytest.raises(ValueError, match=r"wc\.tsv:3"):
+        load_counts(wc, wl)
+
+
+def test_load_counts_requires_header(tmp_path):
+    wc = tmp_path / "wc.tsv"
+    wc.write_text("ລາວ\t10\n", encoding="utf-8")
+    wl = tmp_path / "wl.txt"
+    wl.write_text("ລາວ\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="header"):
+        load_counts(wc, wl)
+
+
+def test_load_counts_quote_char_does_not_swallow_tab(tmp_path):
+    wc = tmp_path / "wc.tsv"
+    wc.write_text('word\tcount\n"ລາວ\t10\nດີ\t7\n', encoding="utf-8")
+    wl = tmp_path / "wl.txt"
+    wl.write_text("ດີ\n", encoding="utf-8")
+    assert load_counts(wc, wl)["ດີ"] == 7

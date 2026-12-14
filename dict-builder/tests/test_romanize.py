@@ -71,3 +71,8 @@ def test_romanize_r_clusters(word, code):
 
 def test_lone_ro_is_still_l():
     assert romanize_word("ຣາ") == "la"
+
+
+def test_pathological_input_is_unsupported_not_recursion_error():
+    with pytest.raises(UnsupportedLao):
+        romanize_word("ແກວງ" * 2000)

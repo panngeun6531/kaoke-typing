@@ -32,7 +32,7 @@ def test_prepare_workdir_copies_schema_and_prelude(tmp_path):
     prepare_workdir(schema, work, prelude_cache=cache)
     assert (work / "x.schema.yaml").read_text(encoding="utf-8") == "schema: {}\n"
     assert (work / "default.yaml").read_text(encoding="utf-8") == "# default.yaml\n"
-    assert {p.name for p in work.iterdir()} == {"x.schema.yaml", *PRELUDE_FILES}
+    assert {p.name for p in work.iterdir()} == {"x.schema.yaml", ".rime-eval-work", *PRELUDE_FILES}
 
 
 # -- real librime (rime.dll) -------------------------------------------------
@@ -179,3 +179,53 @@ def test_prelude_is_pinned_to_a_commit():
     from rime_eval import PRELUDE_BASE_URL, PRELUDE_CACHE, PRELUDE_SHA
     assert len(PRELUDE_SHA) == 40 and "master" not in PRELUDE_BASE_URL
     assert PRELUDE_SHA in PRELUDE_BASE_URL and PRELUDE_SHA[:12] in str(PRELUDE_CACHE)
+
+
+@pytest.mark.rime
+def test_khrit_in_menu(rime):
+    assert "ຄຣິດ" in rime.menu("khrit")
+
+
+# -- --work guard and marker ---------------------------------------------------
+
+
+def test_prepare_workdir_writes_marker(tmp_path):
+    schema = tmp_path / "schema"
+    schema.mkdir()
+    cache = tmp_path / "cache"
+    cache.mkdir()
+    for name in PRELUDE_FILES:
+        (cache / name).write_text("#\n", encoding="utf-8")
+    work = tmp_path / "work"
+    prepare_workdir(schema, work, prelude_cache=cache)
+    assert (work / ".rime-eval-work").is_file()
+
+
+def test_work_guard_rejects_repo_root_and_ancestors(tmp_path):
+    from rime_eval import REPO, work_dir_problem
+
+    schema = REPO / "schema"
+    assert work_dir_problem(REPO, schema)
+    assert work_dir_problem(REPO.parent, schema)
+    assert work_dir_problem(tmp_path, tmp_path / "x" / "schema")  # ancestor of schema
+
+
+def test_work_guard_rejects_existing_dir_without_marker(tmp_path):
+    from rime_eval import REPO, work_dir_problem
+
+    work = tmp_path / "precious"
+    work.mkdir()
+    assert work_dir_problem(work, REPO / "schema")
+    (work / ".rime-eval-work").write_text("", encoding="utf-8")
+    assert work_dir_problem(work, REPO / "schema") is None
+    assert work_dir_problem(tmp_path / "new", REPO / "schema") is None
+
+
+def test_main_refuses_unmarked_work_dir(tmp_path):
+    from rime_eval import REPO, main
+
+    work = tmp_path / "precious"
+    work.mkdir()
+    (work / "file.txt").write_text("keep", encoding="utf-8")
+    assert main(["--golden", str(REPO / "tests" / "golden.tsv"), "--work", str(work)]) == 2
+    assert (work / "file.txt").exists()

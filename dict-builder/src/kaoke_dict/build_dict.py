@@ -75,14 +75,22 @@ def load_counts(word_counts: Path, wordlist: Path) -> dict[str, int]:
     }
     counts: dict[str, int] = {}
     with word_counts.open(encoding="utf-8", newline="") as f:
-        reader = csv.reader(f, delimiter="\t")
-        next(reader, None)
+        reader = csv.reader(f, delimiter="\t", quoting=csv.QUOTE_NONE)
+        header = next(reader, None)
+        if header != ["word", "count"]:
+            raise ValueError(f"{word_counts.name}:1: expected header word<TAB>count")
         for row in reader:
             if len(row) < 2 or not row[0]:
                 continue
+            try:
+                n = int(row[1])
+            except ValueError:
+                raise ValueError(
+                    f"{word_counts.name}:{reader.line_num}: count must be an integer, "
+                    f"got {row[1]!r}") from None
             word = normalize(row[0])
             if word in words:
-                counts[word] = max(counts.get(word, 0), int(row[1]), 1)
+                counts[word] = max(counts.get(word, 0), n, 1)
             else:
                 counts.setdefault(word, 1)
     for word in words:

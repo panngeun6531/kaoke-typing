@@ -134,3 +134,21 @@ def test_overrides_rejects_non_syllable_lao(tmp_path, word):
     p = write(tmp_path, "o.tsv", f"word\tcode\nລາວ\tlao\n{word}\tlai\n")
     with pytest.raises(TsvError, match=r"o\.tsv:3"):
         load_overrides(p)
+
+
+def test_dict_code_rejects_trailing_newline(tmp_path):
+    from kaoke_dict.tsv_files import _DICT_CODE_RE
+    assert _DICT_CODE_RE.fullmatch("sa bai")
+    assert not _DICT_CODE_RE.fullmatch("sa bai\n")
+
+
+@pytest.mark.parametrize("content", ["", "\n# only a comment\n"])
+def test_empty_or_headerless_file_is_tsv_error(tmp_path, content):
+    p = write(tmp_path, "g.tsv", content)
+    with pytest.raises(TsvError, match="header"):
+        load_golden(p)
+
+
+def test_load_golden_accepts_iteration_mark(tmp_path):
+    p = write(tmp_path, "g.tsv", HEADER + "laiilai\tຫຼາຍໆ\tseed\t\n")
+    assert load_golden(p)[0].expected == "ຫຼາຍໆ"

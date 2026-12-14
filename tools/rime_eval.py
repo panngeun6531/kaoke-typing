@@ -38,6 +38,7 @@ PRELUDE_BASE_URL = f"https://raw.githubusercontent.com/rime/rime-prelude/{PRELUD
 PRELUDE_FILES = ("default.yaml", "key_bindings.yaml", "punctuation.yaml")
 PRELUDE_CACHE = REPO / "rime-work" / "_cache" / PRELUDE_SHA[:12]
 HELPER_MIN_ROWS = 200
+WORK_MARKER = ".rime-eval-work"
 
 
 def _fetch_prelude(name: str, cache_dir: Path) -> bytes:
@@ -58,11 +59,25 @@ def prepare_workdir(schema_dir: Path, work: Path, *, prelude_cache: Path = PRELU
     """
     work = Path(work)
     work.mkdir(parents=True, exist_ok=True)
+    (work / WORK_MARKER).write_text("created by tools/rime_eval.py; safe to delete\n",
+                                    encoding="utf-8")
     for src in sorted(Path(schema_dir).iterdir()):
         if src.is_file():
             shutil.copy2(src, work / src.name)
     for name in PRELUDE_FILES:
         (work / name).write_bytes(_fetch_prelude(name, Path(prelude_cache)))
+
+
+def work_dir_problem(work: Path, schema_dir: Path) -> str | None:
+    """Why ``work`` must not be wiped and recreated, or None if it is safe."""
+    work, schema_dir = Path(work).resolve(), Path(schema_dir).resolve()
+    for protected, name in ((REPO, "the repo root"), (schema_dir, "--schema-dir")):
+        if work == protected or work in protected.parents:
+            return f"--work {work} is {name} or one of its ancestors"
+    if work.exists() and not (work / WORK_MARKER).is_file():
+        return (f"--work {work} exists but has no {WORK_MARKER} marker, so it was "
+                "not created by this tool")
+    return None
 
 
 def top1_rate(rows: list[GoldenRow], menus: list[list[str]]) -> float:
@@ -86,6 +101,10 @@ def main(argv: list[str] | None = None) -> int:
 
     from rime_session import RimeSession
 
+    problem = work_dir_problem(args.work, args.schema_dir)
+    if problem:
+        print(f"error: {problem}; refusing to delete it", file=sys.stderr)
+        return 2
     rows = load_golden(args.golden)
     if args.work.exists():
         shutil.rmtree(args.work)

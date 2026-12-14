@@ -18,6 +18,7 @@ import csv
 import io
 import shutil
 import time
+import urllib.error
 import urllib.request
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
@@ -48,6 +49,8 @@ def parse_text_list(text: str) -> list[str]:
 def parse_csv_column(text: str, column: str) -> list[str]:
     """The stripped values of one named CSV column."""
     rows = csv.DictReader(io.StringIO(text.lstrip("﻿")))
+    if column not in (rows.fieldnames or []):
+        raise ValueError(f"CSV has no column {column!r} (found {rows.fieldnames})")
     return [row[column].strip() for row in rows if row.get(column)]
 
 
@@ -101,8 +104,10 @@ def download(url: str, dest: Path, *, retries: int = 5, timeout: int = 60) -> Pa
             part.replace(dest)
             return dest
         except OSError as err:  # URLError, timeouts and resets are all OSErrors
+            part.unlink(missing_ok=True)
             print(f"download {url} failed (attempt {attempt}/{retries}): {err}")
-            if attempt == retries:
+            if attempt == retries or (
+                    isinstance(err, urllib.error.HTTPError) and 400 <= err.code < 500):
                 raise
             time.sleep(5 * attempt)
     raise AssertionError("unreachable")

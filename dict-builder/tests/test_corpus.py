@@ -83,3 +83,9 @@ def test_wiki_plaintext_strips_nested_templates_and_tables(tmp_path):
     for gone in ("{", "}", "ຕາຕະລາງ", "ບັນທຶກ", "[", "ref"):
         assert gone not in text
     assert "ກ" in text and "ຂ" in text and "ຄ ງ ຈ" in text
+
+
+def test_ref_regex_does_not_match_references_tag():
+    from kaoke_dict.corpus import _REF_RE
+    assert _REF_RE.sub("", "a<references/>b") == "a<references/>b"
+    assert _REF_RE.sub("", "a<ref name=x>y</ref>b<ref/>c") == "abc"

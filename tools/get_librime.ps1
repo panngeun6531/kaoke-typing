@@ -16,7 +16,10 @@ $dest = Join-Path $repoRoot "librime"
 $apiUrl = "https://api.github.com/repos/rime/librime/releases/tags/$Version"
 
 Write-Host "Querying $apiUrl"
-$release = Invoke-RestMethod -Uri $apiUrl -Headers @{ "User-Agent" = "rime-eval-fetch" }
+# On CI, GITHUB_TOKEN (if set) avoids the anonymous API rate limit.
+$apiHeaders = @{ "User-Agent" = "rime-eval-fetch" }
+if ($env:GITHUB_TOKEN) { $apiHeaders["Authorization"] = "Bearer $env:GITHUB_TOKEN" }
+$release = Invoke-RestMethod -Uri $apiUrl -Headers $apiHeaders
 $asset = $release.assets |
     Where-Object { $_.name -like "rime-*-Windows-msvc-x64.7z" -and $_.name -notlike "rime-deps-*" } |
     Select-Object -First 1
@@ -33,7 +36,7 @@ Write-Host "Downloading $($asset.name) ($($asset.size) bytes)"
 # the github.com browser URL. Some networks only allow one of the two hosts.
 try {
     Invoke-WebRequest -Uri $asset.url -OutFile $archive `
-        -Headers @{ "User-Agent" = "rime-eval-fetch"; "Accept" = "application/octet-stream" }
+        -Headers ($apiHeaders + @{ "Accept" = "application/octet-stream" })
 } catch {
     Write-Host "API download failed ($($_.Exception.Message)); trying $($asset.browser_download_url)"
     Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $archive

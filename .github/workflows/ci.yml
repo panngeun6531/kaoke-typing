@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: dict-builder/pyproject.toml
+
+      - name: Install dictionary builder
+        run: python -m pip install -e "dict-builder[test]"
+
+      - name: Dictionary tests
+        run: python -m pytest dict-builder/tests
+
+      - name: Check committed dictionary is up to date
+        run: |
+          $header = Get-Content -Encoding utf8 schema/lao_karaoke.dict.yaml -TotalCount 10
+          $m = $header | Select-String -Pattern '^version:\s*"?([^"\s]+)"?' | Select-Object -First 1
+          if (-not $m) { throw "no version in schema/lao_karaoke.dict.yaml header" }
+          $version = $m.Matches[0].Groups[1].Value
+          python -m kaoke_dict.build_dict --out build/check.dict.yaml --version $version
+          if ($LASTEXITCODE -ne 0) { throw "build_dict failed" }
+          git diff --no-index --exit-code schema/lao_karaoke.dict.yaml build/check.dict.yaml
+          if ($LASTEXITCODE -ne 0) { throw "schema/lao_karaoke.dict.yaml is stale; rebuild and commit it" }
+
+      - name: Cache librime
+        id: librime-cache
+        uses: actions/cache@v4
+        with:
+          path: librime
+          key: librime-${{ hashFiles('tools/get_librime.ps1') }}
+
+      - name: Fetch librime
+        if: steps.librime-cache.outputs.cache-hit != 'true'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: ./tools/get_librime.ps1
+
+      - name: Tool and RIME behaviour tests
+        run: python -m pytest tools/tests -v
+
+      - name: Golden top-1 evaluation
+        run: python tools/rime_eval.py --rime-dir librime --golden tests/golden.tsv --min-top1 0.90

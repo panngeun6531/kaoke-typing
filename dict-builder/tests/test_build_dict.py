@@ -1,0 +1,40 @@
+from kaoke_dict.build_dict import DictEntry, build_entries, load_counts, render_dict
+
+
+def test_build_entries_weight_and_boost():
+    e, skipped = build_entries({"ລາວ": 10}, {"ລາວ": 50, "ຂ້ອຍ": 99}, [])
+    assert e == [DictEntry("ຂ້ອຍ", "khoi", 99), DictEntry("ລາວ", "lao", 50)] and skipped == []
+
+
+def test_build_entries_skips_unromanizable():
+    e, skipped = build_entries({"ຆາ": 5, "ລາວ": 3}, {}, [])
+    assert [x.text for x in e] == ["ລາວ"] and skipped == ["ຆາ"]
+
+
+def test_override_adds_alternate_code():
+    e, _ = build_entries({"ຮັກ": 8}, {}, [("ຮັກ", "huk")])
+    assert DictEntry("ຮັກ", "hak", 8) in e and DictEntry("ຮັກ", "huk", 8) in e
+
+
+def test_override_for_unromanizable_word_not_skipped():
+    e, skipped = build_entries({"ເຟສບຸກ": 0}, {}, [("ເຟສບຸກ", "fet buk")])
+    assert e == [DictEntry("ເຟສບຸກ", "fet buk", 0)] and skipped == []
+
+
+def test_render_dict_header_and_rows():
+    out = render_dict([DictEntry("ລາວ", "lao", 50)], "2026.12.14")
+    assert out.startswith("# Rime dictionary\n---\nname: lao_karaoke\nversion: \"2026.12.14\"\nsort: by_weight\n")
+    assert "use_preset_vocabulary: false\n" in out
+    assert out.endswith("...\n\nລາວ\tlao\t50\n")
+
+
+def test_load_counts_floor(tmp_path):
+    wc = tmp_path / "wc.tsv"
+    wc.write_text("word\tcount\nລາວ\t10\nມິສ\t500\nຂ້ອຍ\t0\n", encoding="utf-8")
+    wl = tmp_path / "wl.txt"
+    wl.write_text("ລາວ\nຂ້ອຍ\nຮັກ\n", encoding="utf-8")
+    c = load_counts(wc, wl)
+    assert c["ລາວ"] == 10
+    assert c["ຂ້ອຍ"] == 1      # wordlist word with count 0
+    assert c["ມິສ"] == 1       # not in wordlist: noise
+    assert c["ຮັກ"] == 1       # wordlist word absent from counts

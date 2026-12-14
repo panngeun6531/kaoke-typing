@@ -1,0 +1,12 @@
+# Kaoke Typing
+
+A romanized ("karaoke") Lao input method built on RIME: type Lao the way people
+write it in chat (`sabaidi`) and get Lao script (ສະບາຍດີ).
+
+This repository holds the Lao dictionary builder, the RIME schema and their tests.
+
+- Design spec: [docs/superpowers/specs/2026-12-14-lao-karaoke-ime-design.md](docs/superpowers/specs/2026-12-14-lao-karaoke-ime-design.md)
+- Plan 1 (dictionary and schema): [docs/superpowers/plans/2026-12-14-plan1-lao-dictionary-and-schema.md](docs/superpowers/plans/2026-12-14-plan1-lao-dictionary-and-schema.md)
+- Guide for the Lao helper filling the golden set: [docs/helpers/golden-guide.md](docs/helpers/golden-guide.md)
+
+Licensed under GPL-3.0 (see `LICENSE`).

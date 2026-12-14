@@ -1,0 +1,99 @@
+# Kaoke Typing - Lao karaoke input schema
+schema:
+  schema_id: lao_karaoke
+  name: "Kaoke Typing (Lao)"
+  version: "0.1.0"
+  author:
+    - Kaoke Typing
+  description: |
+    Romanized (karaoke) Lao input. Type e.g. sabaidi and pick Lao words.
+  dependencies:
+    - lao_karaoke_abbrev  # builds the table used by table_translator@abbrev
+
+switches:
+  - name: ascii_mode
+    reset: 0
+    states: [ ລາວ, ABC ]
+
+engine:
+  processors:
+    - ascii_composer
+    - recognizer
+    - key_binder
+    - speller
+    - selector
+    - navigator
+    - express_editor
+  segmentors:
+    - ascii_segmentor
+    - matcher
+    - abc_segmentor
+    - fallback_segmentor
+  translators:
+    - script_translator
+    - table_translator@abbrev
+    - table_translator@custom_phrase
+  filters:
+    - uniquifier
+
+speller:
+  alphabet: "abcdefghijklmnopqrstuvwxyz"
+  delimiter: " '"
+  algebra:
+    - derive/^ny/y/
+    - derive/^ny/gn/
+    - derive/^j/ch/
+    - derive/^s/x/
+    - derive/^s/z/
+    - derive/^v/w/
+    - derive/^kh/k/
+    - derive/^ph/p/
+    - derive/^th/t/
+    - derive/p$/b/
+    - derive/t$/d/
+    - derive/k$/g/
+    - derive/ae/e/
+    - derive/uea$/ua/
+    - derive/ue/eu/
+    - derive/ai$/ay/
+    - derive/ao$/au/
+    - derive/oe/eu/
+    - derive/a/aa/
+    - derive/o/oo/
+    - derive/i$/ee/
+    - derive/i$/ii/
+    - abbrev/^([a-z]).+$/$1/
+
+translator:
+  dictionary: lao_karaoke
+  enable_user_dict: true
+  enable_sentence: true
+  enable_completion: true
+
+abbrev:
+  dictionary: lao_karaoke_abbrev
+  enable_sentence: false
+  enable_completion: false
+  enable_user_dict: false
+  initial_quality: 2
+
+custom_phrase:
+  dictionary: ""
+  user_dict: lao_karaoke_custom_phrase
+  db_class: stabledb
+  enable_completion: false
+  enable_sentence: false
+  initial_quality: 1
+
+menu:
+  page_size: 9
+
+ascii_composer:
+  switch_key:
+    Shift_L: commit_code
+    Shift_R: commit_code
+
+key_binder:
+  bindings:
+    - { when: has_menu, accept: minus, send: Page_Up }
+    - { when: has_menu, accept: equal, send: Page_Down }

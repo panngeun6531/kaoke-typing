@@ -33,9 +33,10 @@ sys.path.insert(0, str(REPO / "dict-builder" / "src"))
 
 from kaoke_dict.tsv_files import GoldenRow, load_golden  # noqa: E402
 
-PRELUDE_BASE_URL = "https://raw.githubusercontent.com/rime/rime-prelude/master/"
+PRELUDE_SHA = "cdda3e9a58eb8e980004c69daecd7692df48c02b"  # rime/rime-prelude, pinned
+PRELUDE_BASE_URL = f"https://raw.githubusercontent.com/rime/rime-prelude/{PRELUDE_SHA}/"
 PRELUDE_FILES = ("default.yaml", "key_bindings.yaml", "punctuation.yaml")
-PRELUDE_CACHE = REPO / "rime-work" / "_cache"
+PRELUDE_CACHE = REPO / "rime-work" / "_cache" / PRELUDE_SHA[:12]
 HELPER_MIN_ROWS = 200
 
 

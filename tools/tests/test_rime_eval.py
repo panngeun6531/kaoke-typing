@@ -144,3 +144,26 @@ def test_learning_promotes_choice(rime):       # spec 5.5; keep last: it writes 
 ])
 def test_long_vowel_spellings(rime, keys, expected):   # spec 5.2: aa<->a, oo<->o
     assert rime.first(keys) == expected
+
+
+@pytest.mark.rime
+def test_menu_page_size_is_nine(rime):         # spec: at most 9 candidates per page
+    assert len(rime.menu("k")) == 9
+
+
+@pytest.mark.rime
+def test_space_commits_first_candidate(rime):
+    assert rime.commit("sabai ") == rime.first("sabai")
+
+
+@pytest.mark.rime
+def test_equal_key_pages_forward(rime):
+    page1 = rime.menu("k")
+    page2 = rime.menu("k=")
+    assert page2 and page2 != page1 and not set(page1) & set(page2)
+
+
+def test_prelude_is_pinned_to_a_commit():
+    from rime_eval import PRELUDE_BASE_URL, PRELUDE_CACHE, PRELUDE_SHA
+    assert len(PRELUDE_SHA) == 40 and "master" not in PRELUDE_BASE_URL
+    assert PRELUDE_SHA in PRELUDE_BASE_URL and PRELUDE_SHA[:12] in str(PRELUDE_CACHE)

@@ -9,11 +9,14 @@ from datetime import date
 from pathlib import Path
 
 from .lao_text import normalize
-from .romanize import UnsupportedLao, romanize_word
+from .romanize import UnsupportedLao, romanize_word, u_variant
 from .tsv_files import load_boost, load_overrides
 
 SOURCES = Path(__file__).resolve().parents[2] / "sources"
 REPORT_MIN_COUNT = 50  # skipped words this frequent are listed on stderr
+# The u spelling of a ັ word (ຮັກ -> huk) gets weight // 4 (at least 1), so real
+# u-vowel words with the same code (ຮູບ hup vs ຮັບ) keep first place.
+U_VARIANT_DIVISOR = 4
 
 
 @dataclass(frozen=True)
@@ -38,8 +41,10 @@ def build_entries(
     for word in words:
         weight = max(counts.get(word, 0), boost.get(word, 0))
         codes: list[str] = []
+        variant: str | None = None
         try:
             codes.append(romanize_word(word))
+            variant = u_variant(word)
         except UnsupportedLao:
             if word not in extra:
                 skipped.append(word)
@@ -47,6 +52,8 @@ def build_entries(
         codes.extend(extra.get(word, []))
         for code in codes:
             entries.add(DictEntry(word, code, weight))
+        if variant is not None and variant not in codes:
+            entries.add(DictEntry(word, variant, max(1, weight // U_VARIANT_DIVISOR)))
 
     ordered = sorted(entries, key=lambda e: (-e.weight, e.text, e.code))
     skipped.sort(key=lambda w: (-max(counts.get(w, 0), boost.get(w, 0)), w))

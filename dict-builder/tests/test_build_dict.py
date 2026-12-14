@@ -18,6 +18,18 @@ def test_override_adds_alternate_code():
     assert DictEntry("ຮັກ", "hak", 8) in e and DictEntry("ຮັກ", "huk", 8) in e
 
 
+def test_short_a_word_gets_u_variant_at_quarter_weight():
+    e, _ = build_entries({"ຮັກ": 353, "ຮາກ": 100, "ຮັກສາ": 3}, {}, [])
+    assert DictEntry("ຮັກ", "hak", 353) in e and DictEntry("ຮັກ", "huk", 88) in e
+    assert DictEntry("ຮັກສາ", "huk sa", 1) in e          # floor of 1
+    assert [x.code for x in e if x.text == "ຮາກ"] == ["hak"]  # long a: no variant
+
+
+def test_u_variant_not_duplicated_when_override_has_same_code():
+    e, _ = build_entries({"ຮັກ": 8}, {}, [("ຮັກ", "huk")])
+    assert sorted((x.code, x.weight) for x in e) == [("hak", 8), ("huk", 8)]
+
+
 def test_override_for_unromanizable_word_not_skipped():
     e, skipped = build_entries({"ເຟສບຸກ": 0}, {}, [("ເຟສບຸກ", "fet buk")])
     assert e == [DictEntry("ເຟສບຸກ", "fet buk", 0)] and skipped == []

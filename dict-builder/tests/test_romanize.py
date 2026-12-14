@@ -2,7 +2,7 @@ import re
 
 import pytest
 
-from kaoke_dict.romanize import UnsupportedLao, romanize_syllable, romanize_word
+from kaoke_dict.romanize import UnsupportedLao, romanize_syllable, romanize_word, u_variant
 
 
 @pytest.mark.parametrize("word,code", [
@@ -76,3 +76,27 @@ def test_lone_ro_is_still_l():
 def test_pathological_input_is_unsupported_not_recursion_error():
     with pytest.raises(UnsupportedLao):
         romanize_word("ແກວງ" * 2000)
+
+
+# Short-a (ັ) syllables may also be typed with u in chat: ຮັກ -> huk.
+@pytest.mark.parametrize("word,variant", [
+    ("ຮັກ", "huk"),
+    ("ຮັກສາ", "huk sa"),        # only the ັ syllable changes
+    ("ສາລັບ", "sa lup"),
+    ("ພຣັກ", "phruk"),
+    ("ຂ້ອຍຮັກເຈົ້າ", "khoi huk jao"),
+    ("ຮາກ", None),              # long າ + final
+    ("ຄຳ", None),               # ຳ
+    ("ເປັນ", None),             # ເ-ັ
+    ("ແຂັງ", None),             # ແ-ັ
+    ("ຄັອມ", None),             # ັອ
+    ("ຄວັນ", None),             # ັ after medial ວ (khuan) is left alone
+    ("ລາວ", None),
+])
+def test_u_variant(word, variant):
+    assert u_variant(word) == variant
+
+
+def test_u_variant_unsupported_raises():
+    with pytest.raises(UnsupportedLao):
+        u_variant("ຆັກ")

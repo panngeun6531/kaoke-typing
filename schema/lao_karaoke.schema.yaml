@@ -41,7 +41,6 @@ speller:
   delimiter: " '"
   algebra:
     - derive/^([a-z]+)r/$1/        # r-clusters typed without r: phra -> pha (lone ຣ is l)
-    - derive/^([^aeiou]*)a(k|p|t|n|m|ng)$/$1u$2/  # closed a typed as u: hak -> huk
     - derive/^ny/y/
     - derive/^ny/gn/
     - derive/^j/ch/

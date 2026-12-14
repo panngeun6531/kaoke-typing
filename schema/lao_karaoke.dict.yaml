@@ -228,6 +228,7 @@ use_preset_vocabulary: false
 ຖະໜົນ	tha non	731
 ດັ່ງກ່າວ	dang kao	729
 ຈຳນວນ	jam nuan	717
+ພຣະ	phra	717
 ຊາຍ	sai	716
 ທາ	tha	716
 ປະຊາກອນ	pa sa kon	716
@@ -316,6 +317,7 @@ use_preset_vocabulary: false
 ເຢຍລະມັນ	yia la man	571
 ຄະນະ	kha na	570
 ສັດ	sat	570
+ຝຣັ່ງ	frang	569
 ໃສ່	sai	569
 ສິ່ງ	sing	566
 ຫຼິ້ນ	lin	566
@@ -374,6 +376,7 @@ use_preset_vocabulary: false
 ພາຍໃຕ້	phai tai	509
 ອາຫານ	a han	509
 ແມ່ນ້ຳ	mae nam	509
+ແກຣນ	kraen	505
 ຈີ	ji	502
 ອາກາດ	a kat	502
 ສະຫະລັດ	sa ha lat	501
@@ -1002,6 +1005,7 @@ use_preset_vocabulary: false
 ເຖິງແມ່ນວ່າ	thoeng maen va	182
 ຄວາມຮູ້	khuam hu	181
 ທະນາຄານ	tha na khan	181
+ພຣະອົງ	phra ong	181
 ລຸ້ນ	lun	181
 ເດີນທາງ	doen thang	181
 ໂທ	tho	181
@@ -1179,6 +1183,7 @@ use_preset_vocabulary: false
 ແຕກ	taek	149
 ກາຕູນ	ka tun	148
 ບາງຄັ້ງ	bang khang	148
+ພຣະເຈົ້າ	phra jao	148
 ອາທິດ	a thit	148
 ອິນໂດເນເຊຍ	in do ne sia	148
 ເກົ່າແກ່	kao kae	148
@@ -1224,6 +1229,7 @@ use_preset_vocabulary: false
 ດຳເນີນການ	dam noen kan	141
 ນ້ອງ	nong	141
 ບັນນານຸກົມ	ban na nu kom	141
+ພຣະພຸດ	phra phut	141
 ພະທາດ	pha that	141
 ຢາກ	yak	141
 ວິສາຫະກິດ	vi sa ha kit	141
@@ -1251,6 +1257,7 @@ use_preset_vocabulary: false
 ຍົມ	nyom	137
 ທີ່ເກີດ	thi koet	137
 ວິທະຍາ	vi tha nya	137
+ອາຟຣິກາ	a fri ka	137
 ຮ່າ	ha	137
 ເດິ	doe	137
 ເບຍ	bia	137
@@ -1301,6 +1308,7 @@ use_preset_vocabulary: false
 ທະສາ	tha sa	130
 ນອກຈາກ	nok jak	130
 ປິດ	pit	130
+ພຣີເມຍ	phri mia	130
 ພະເວດ	pha vet	130
 ພິທີກອນ	phi thi kon	130
 ເອີລົບ	oe lop	130
@@ -1445,6 +1453,7 @@ use_preset_vocabulary: false
 ກຳກັບ	kam kap	116
 ຄວາມສຳພັນ	khuam sam phan	116
 ດາລາ	da la	116
+ພຣະສົງ	phra song	116
 ຣາມ	lam	116
 ໂຮ່	ho	116
 ຊອກ	sok	115
@@ -1894,6 +1903,7 @@ use_preset_vocabulary: false
 ຕົວເອງ	tua eng	82
 ທອງຄຳ	thong kham	82
 ບູລະນະ	bu la na	82
+ປະເທດຝຣັ່ງ	pa thet frang	82
 ປົກປ້ອງ	pok pong	82
 ພະພຸດທະຮູບ	pha phut tha hup	82
 ພາລະກິດ	pha la kit	82
@@ -2038,6 +2048,7 @@ use_preset_vocabulary: false
 ຫວັງ	vang	75
 ຮົບ	hop	75
 ແນະນຳ	nae nam	75
+ໂປຣແກຣມ	pro kraem	75
 ໄວຣັດ	vai lat	75
 ໝູ	mu	75
 ຄາມ	kham	74
@@ -2280,6 +2291,7 @@ use_preset_vocabulary: false
 ນິເວດວິທະຍາ	ni vet vi tha nya	64
 ປະສາດ	pa sat	64
 ຜົວ	phua	64
+ພຣີ	phri	64
 ພະສົງ	pha song	64
 ພູພຽງ	phu phiang	64
 ລິ້ງ	ling	64
@@ -2306,6 +2318,7 @@ use_preset_vocabulary: false
 ກຳແພງ	kam phaeng	63
 ຄວາມຮັກ	khuam hak	63
 ຄືກັນ	khue kan	63
+ຕຣີ	tri	63
 ຖາວອນ	tha von	63
 ທາງອາກາດ	thang a kat	63
 ນັ້ນເອງ	nan eng	63
@@ -2500,6 +2513,7 @@ use_preset_vocabulary: false
 ການຮັບ	kan hap	56
 ການເກັບ	kan kep	56
 ຂະໜານ	kha nan	56
+ຄຣິດ	khrit	56
 ຄວາມຈິງ	khuam jing	56
 ຄອບຄອງ	khop khong	56
 ຊູຊົກ	su sok	56
@@ -2573,6 +2587,7 @@ use_preset_vocabulary: false
 ນາງແອ່ນ	nang aen	54
 ນິວຢອກ	nio yok	54
 ນ້ຳໜັກ	nam nak	54
+ພຣະພຸດທະເຈົ້າ	phra phut tha jao	54
 ພົມແດນ	phom daen	54
 ມິຕິ	mi ti	54
 ວານ	van	54
@@ -2767,6 +2782,7 @@ use_preset_vocabulary: false
 ບຸກຄະລິກກະພາບ	buk kha lik ka phap	49
 ບໍລິໂພກ	bo li phok	49
 ຝາກ	fak	49
+ພຣະບາງ	phra bang	49
 ພຶດຕິກຳ	phuet ti kam	49
 ພໍ່ຂຸນ	pho khun	49
 ພໍ້	pho	49
@@ -2882,6 +2898,7 @@ use_preset_vocabulary: false
 ສາລະວັນ	sa la van	46
 ຫຼານ	lan	46
 ອານຸ	a nu	46
+ອາຟຣິກາໃຕ້	a fri ka tai	46
 ອາລີ	a li	46
 ອົກ	ok	46
 ເຊັ່ນນັ້ນ	sen nan	46
@@ -2984,6 +3001,7 @@ use_preset_vocabulary: false
 ເບີກ	boek	44
 ເມືອງພວນ	mueang phuan	44
 ແກ່ນ	kaen	44
+ແບຣນ	braen	44
 ໃຕ້ດິນ	tai din	44
 ໄຮ້	hai	44
 ການດູແລ	kan du lae	43
@@ -3026,6 +3044,7 @@ use_preset_vocabulary: false
 ອະດຸນ	a dun	43
 ອະນຸສອນ	a nu son	43
 ອາເລັກ	a lek	43
+ອູແກຣນ	u kraen	43
 ເຂັ້ມແຂງ	khem khaeng	43
 ເຊັກ	sek	43
 ເຊົ່າ	sao	43
@@ -3681,6 +3700,7 @@ use_preset_vocabulary: false
 ໂດຍອັດ	doi at	32
 ໂບຮານ	bo han	32
 ໄປສະນີ	pai sa ni	32
+ໄມໂຄຣຊອບ	mai khro sop	32
 ການພິມ	kan phim	31
 ຂັບເຄື່ອນ	khap khuean	31
 ຂານ	khan	31
@@ -3830,6 +3850,7 @@ use_preset_vocabulary: false
 ແຈ	jae	30
 ແບບຈຳລອງ	baep jam long	30
 ໂມນ	mon	30
+ໂອຕຣິດ	o trit	30
 ໃຫ້ທ່ານ	hai than	30
 ໜາດ	nat	30
 ກັບຄຳ	kap kham	29
@@ -4121,6 +4142,7 @@ use_preset_vocabulary: false
 ຜ່ອງ	phong	26
 ຝັ່ງທະເລ	fang tha le	26
 ຝູງ	fung	26
+ພຣະມະຫາກະສັດ	phra ma ha ka sat	26
 ພະຕຳໜັກ	pha tam nak	26
 ພັບ	phap	26
 ພາລາ	pha la	26
@@ -4434,6 +4456,7 @@ use_preset_vocabulary: false
 ວຽງໄຊ	viang sai	23
 ສວັນ	suan	23
 ສອກ	sok	23
+ສະຕຣີມ	sa trim	23
 ສະປາ	sa pa	23
 ສະຫວັນນະຄົດ	sa van na khot	23
 ສັນຈອນ	san jon	23
@@ -4465,6 +4488,7 @@ use_preset_vocabulary: false
 ແມ້ວ່າ	mae va	23
 ໂສ້	so	23
 ໃຊ້ອຳນາດ	sai am nat	23
+ໄມໂຄຣ	mai khro	23
 ໄໝ້	mai	23
 ໜຸ່ມນ້ອຍ	num noi	23
 ໜຽວ	niao	23
@@ -4628,6 +4652,7 @@ use_preset_vocabulary: false
 ນະຄອນພະນົມ	na khon pha nom	21
 ນະຄອນສີທຳມະລາດ	na khon si tham ma lat	21
 ນັກສືບ	nak suep	21
+ບຣູໄນ	bru nai	21
 ບາກ	bak	21
 ບ່ອນພັກ	bon phak	21
 ບໍ່ພໍໃຈ	bo pho jai	21
@@ -4642,6 +4667,7 @@ use_preset_vocabulary: false
 ຜູກພັນ	phuk phan	21
 ຜູກມັດ	phuk mat	21
 ຜູ້ໃດ	phu dai	21
+ຝຣັ່ງເສດ	frang set	21
 ຝຸ່ນ	fun	21
 ພະຈັນ	pha jan	21
 ພະລາຊາ	pha la sa	21
@@ -4649,6 +4675,7 @@ use_preset_vocabulary: false
 ພາງ	phang	21
 ພາຣາ	pha la	21
 ພິນິດ	phi nit	21
+ຟຣັງ	frang	21
 ຟ້າງຸ່ມ	fa ngum	21
 ມະຫາດເລັກ	ma hat lek	21
 ມາກທີ່ສຸດ	mak thi sut	21
@@ -4713,6 +4740,7 @@ use_preset_vocabulary: false
 ໃນຍາມ	nai nyam	21
 ໄວ້ໃຫ້	vai hai	21
 ໜ້ອຍໜຶ່ງ	noi nueng	21
+ກຣີ	kri	20
 ກະຕ່າຍ	ka tai	20
 ກາງເວັນ	kang ven	20
 ການກະບົດ	kan ka bot	20
@@ -4919,6 +4947,7 @@ use_preset_vocabulary: false
 ຜາສາດ	pha sat	19
 ຝັ່ງຂວາ	fang khua	19
 ຝ່າຍຊ້າຍ	fai sai	19
+ພຣະອາຈານ	phra a jan	19
 ພັນຕີ	phan ti	19
 ມອດ	mot	19
 ມອບອຳນາດ	mop am nat	19
@@ -4983,6 +5012,7 @@ use_preset_vocabulary: false
 ໄຊງ່ອນ	sai ngon	19
 ໄດ້ຜົນ	dai phon	19
 ໄປມາ	pai ma	19
+ໄຮໂດຣເຈນ	hai dro jen	19
 ໝວກ	muak	19
 ໝັດ	mat	19
 ໝຸດ	mut	19
@@ -5394,6 +5424,7 @@ use_preset_vocabulary: false
 ຜູ້ອ່ານ	phu an	16
 ຜົງ	phong	16
 ຜ່າ	pha	16
+ພຣະແກ້ວ	phra kaeo	16
 ພະທາດຫຼວງ	pha that luang	16
 ພະເອກ	pha ek	16
 ພະໄທ	pha thai	16
@@ -5465,6 +5496,7 @@ use_preset_vocabulary: false
 ເນັດເວີກ	net voek	16
 ເນື້ອເພງ	nuea pheng	16
 ເບື້ອງຊ້າຍ	bueang sai	16
+ເມໂທຣ	me thro	16
 ເສດຖະກິດຕົກຕ່ຳ	set tha kit tok tam	16
 ເສຕະ	se ta	16
 ເຫງົາ	ngao	16
@@ -5479,6 +5511,7 @@ use_preset_vocabulary: false
 ໂລງ	long	16
 ໃຫຍ່ຂຶ້ນ	nyai khuen	16
 ໄດ້ຟັງ	dai fang	16
+ໄຕຣປິດົກ	trai pi dok	16
 ໄວ້ແລ້ວ	vai laeo	16
 ກວາງຕຸ້ງ	kuang tung	15
 ກະເພາະອາຫານ	ka pho a han	15
@@ -5580,6 +5613,7 @@ use_preset_vocabulary: false
 ຜູ້ທຳອິດ	phu tham it	15
 ຜົນສະທ້ອນ	phon sa thon	15
 ຝ່າຍຄ້ານ	fai khan	15
+ພຣະພຸດທະຮູບ	phra phut tha hup	15
 ພວກທີ່	phuak thi	15
 ພອຍ	phoi	15
 ພະລາຊະອານາຈັກ	pha la sa a na jak	15
@@ -5691,6 +5725,8 @@ use_preset_vocabulary: false
 ໄວທີ່ສຸດ	vai thi sut	15
 ໄວ້ກ່ອນ	vai kon	15
 ໜີໄປ	ni pai	15
+ກຣີກ	krik	14
+ກຣົວຊີ	krua si	14
 ກວາງຊີ	kuang si	14
 ກວ່າໝູ່	kua mu	14
 ກະຊວງການເງິນ	ka suang kan ngoen	14
@@ -5782,6 +5818,7 @@ use_preset_vocabulary: false
 ຜຸ	phu	14
 ຝັ່ງຊ້າຍ	fang sai	14
 ຝຶກສອນ	fuek son	14
+ພຣະບາດ	phra bat	14
 ພະຊົນມະພັນສາ	pha son ma phan sa	14
 ພະຍົມ	pha nyom	14
 ພັນທະສັນຍາ	phan tha san nya	14
@@ -5895,6 +5932,7 @@ use_preset_vocabulary: false
 ແລ້ວບໍ່	laeo bo	14
 ໂຊກດີ	sok di	14
 ໂດຍສະເພາະຢ່າງຍິ່ງ	doi sa pho yang nying	14
+ໂປຣດັກຊັນ	pro dak san	14
 ໂປ່ງ	pong	14
 ໂພດ	phot	14
 ໂມກ	mok	14
@@ -5995,6 +6033,7 @@ use_preset_vocabulary: false
 ທົງໄຊ	thong sai	13
 ນອກແວ	nok vae	13
 ນິມິດ	ni mit	13
+ນິວຕຣອນ	nio tron	13
 ນ້ອມ	nom	13
 ນ້ຳງື່ມ	nam nguem	13
 ນໍລະ	no la	13
@@ -6018,6 +6057,8 @@ use_preset_vocabulary: false
 ຜູ້ນຳທາງ	phu nam thang	13
 ຜູ້ຮູ້	phu hu	13
 ຝ້າຍ	fai	13
+ພຣະທັມ	phra tham	13
+ພຣະສີ	phra si	13
 ພະນາ	pha na	13
 ພະຣາຊະ	pha la sa	13
 ພະລາຊິນີ	pha la si ni	13
@@ -6143,6 +6184,7 @@ use_preset_vocabulary: false
 ໃບໄມ້ປົ່ງ	bai mai pong	13
 ໃໝ່ອີກ	mai ik	13
 ໄນກີ້	nai ki	13
+ໄນໂຕຣເຈນ	nai tro jen	13
 ໄປທ່ຽວ	pai thiao	13
 ໄມຕີ	mai ti	13
 ໄຫ້	hai	13
@@ -6151,6 +6193,7 @@ use_preset_vocabulary: false
 ໝັນ	man	13
 ໝາກນາວ	mak nao	13
 ໝົດໄປ	mot pai	13
+ກຣຸບ	krup	12
 ກອດ	kot	12
 ກອນຈະ	kon ja	12
 ກະບິນລະພົມ	ka bin la phom	12
@@ -6346,6 +6389,7 @@ use_preset_vocabulary: false
 ອັນໃຫຍ່	an nyai	12
 ອາຊີວະສຶກສາ	a si va suek sa	12
 ອານາຄົດ	a na khot	12
+ອາຟຣິກກາ	a frik ka	12
 ອາຣາເບຍ	a la bia	12
 ອາລັກຂາ	a lak kha	12
 ອິດສະລາແອນ	it sa la aen	12
@@ -6396,6 +6440,7 @@ use_preset_vocabulary: false
 ແມ້ແຕ່	mae tae	12
 ໂດຍບໍ່ຄຳນຶງເຖິງ	doi bo kham nueng thoeng	12
 ໂຕແທນ	to thaen	12
+ໂປຣເຈັກ	pro jek	12
 ໂລມ	lom	12
 ໂສກ	sok	12
 ໂຫ	ho	12
@@ -6668,6 +6713,7 @@ use_preset_vocabulary: false
 ອັດສະວິນ	at sa vin	11
 ອາຍນ້ຳ	ai nam	11
 ອານເຊຣີ	an se li	11
+ອາຟຣິກາກາງ	a fri ka kang	11
 ອາຣາ	a la	11
 ອາລັກ	a lak	11
 ອາຮາມ	a ham	11
@@ -6713,6 +6759,7 @@ use_preset_vocabulary: false
 ເຫັນຊອບ	hen sop	11
 ເອີນ	oen	11
 ເອົາເງິນ	ao ngoen	11
+ເອເລັກຕຣົງ	e lek trong	11
 ເຮັດນາ	het na	11
 ເຮືອນພັກ	huean phak	11
 ເໝ	me	11
@@ -6879,6 +6926,7 @@ use_preset_vocabulary: false
 ຜູກຂາດ	phuk khat	10
 ຜ່ອນຄາຍ	phon khai	10
 ຜ່ານແດນ	phan daen	10
+ພຣະທາດພະນົມ	phra that pha nom	10
 ພວກເຈົ້າ	phuak jao	10
 ພວກເພິ່ນ	phuak phoen	10
 ພະຍານາກ	pha nya nak	10
@@ -7079,6 +7127,7 @@ use_preset_vocabulary: false
 ໃຫ້ລົງ	hai long	10
 ໃຫ້ເຮັດ	hai het	10
 ໃໝ້	mai	10
+ໄຕຣ	trai	10
 ໄຕ່	tai	10
 ໄພຂົ່ມຂູ່	phai khom khu	10
 ໄພບູນ	phai bun	10
@@ -7087,6 +7136,7 @@ use_preset_vocabulary: false
 ໜ້ານີ້	na ni	10
 ໝາດ	mat	10
 ໝູນ	mun	10
+ກຣາຟິກ	kra fik	9
 ກວາດລ້າງ	kuat lang	9
 ກວ່າງ	kuang	9
 ກວ່າຈະ	kua ja	9
@@ -7192,6 +7242,7 @@ use_preset_vocabulary: false
 ຍິບ	nyip	9
 ຍຸດທະວິທີ	nyut tha vi thi	9
 ຍົກສູງ	nyok sung	9
+ດຣີມ	drim	9
 ດວງໃຈ	duang jai	9
 ດອມ	dom	9
 ດຸດ	dut	9
@@ -7289,6 +7340,7 @@ use_preset_vocabulary: false
 ຜ່ານພື້ນ	phan phuen	9
 ຝິ່ນ	fin	9
 ຝ່າຍໃນ	fai nai	9
+ພຣະເຢຊູ	phra ye su	9
 ພວກໜຶ່ງ	phuak nueng	9
 ພະຄຳພີ	pha kham phi	9
 ພະຄິນີ	pha khi ni	9
@@ -7584,6 +7636,7 @@ use_preset_vocabulary: false
 ຄັ້ງກ່ອນ	khang kon	8
 ຄາທໍລິກ	kha tho lik	8
 ຄານທີ	khan thi	8
+ຄາໂບໄຮເດຣດ	kha bo hai dret	8
 ຄຳຂໍ	kham kho	8
 ຄຳເກີດ	kham koet	8
 ຄຳໝັ້ນສັນຍາ	kham man san nya	8
@@ -7621,6 +7674,7 @@ use_preset_vocabulary: false
 ດັ່ງເຊັ່ນ	dang sen	8
 ດີວ່າ	di va	8
 ດຸໝັ່ນ	du man	8
+ດົນຕຣີ	don tri	8
 ຕອນແຮກ	ton haek	8
 ຕະຖາຄົດ	ta tha khot	8
 ຕະຫຼອດມາ	ta lot ma	8
@@ -7719,6 +7773,7 @@ use_preset_vocabulary: false
 ຜູ້ແຕ່ງ	phu taeng	8
 ຝາແຝດ	fa faet	8
 ຝົນຕົກໜັກ	fon tok nak	8
+ພຣະທາດຫຼວງ	phra that luang	8
 ພວກນີ້	phuak ni	8
 ພະກະ	pha ka	8
 ພະຍອດ	pha nyot	8
@@ -8105,6 +8160,7 @@ use_preset_vocabulary: false
 ຍົກກອງທັບ	nyok kong thap	7
 ຍົກຕົວຢ່າງ	nyok tua yang	7
 ຍ້ອມ	nyom	7
+ດຣາກອນ	dra kon	7
 ດວນ	duan	7
 ດັ້ງ	dang	7
 ດຳເນີນຄະດີ	dam noen kha di	7
@@ -8188,6 +8244,7 @@ use_preset_vocabulary: false
 ບໍ່ສະດວກ	bo sa duak	7
 ບໍ່ສະບາຍ	bo sa bai	7
 ບໍ່ເທົ່າກັນ	bo thao kan	7
+ປຣາກ	prak	7
 ປອກໂຕ	pok to	7
 ປະກັນໄພ	pa kan phai	7
 ປະກາດສົງຄາມ	pa kat song kham	7
@@ -8228,6 +8285,9 @@ use_preset_vocabulary: false
 ຜົນບວກ	phon buak	7
 ຝັກໃຝ່	fak fai	7
 ຝືກ	fuek	7
+ພຣະນາມ	phra nam	7
+ພຣະວິຫານ	phra vi han	7
+ພຣະສູດ	phra sut	7
 ພວງມາລາ	phuang ma la	7
 ພະທຳ	pha tham	7
 ພະນະທ່ານ	pha na than	7
@@ -8489,6 +8549,7 @@ use_preset_vocabulary: false
 ແວ່ນແຍງ	vaen nyaeng	7
 ແອກ	aek	7
 ໂກກ	kok	7
+ໂຄຣໂມໂຊມ	khro mo som	7
 ໂຊມ	som	7
 ໂດຍກຳເນີດ	doi kam noet	7
 ໂດຍກົດໝາຍ	doi kot mai	7
@@ -8535,6 +8596,7 @@ use_preset_vocabulary: false
 ໝາກເຫັບ	mak hep	7
 ໝີ່	mi	7
 ໝູປ່າ	mu pa	7
+ກຣາມ	kram	6
 ກະຊັບ	ka sap	6
 ກະດຸມ	ka dum	6
 ກະຕູ	ka tu	6
@@ -9092,6 +9154,7 @@ use_preset_vocabulary: false
 ເຊເນການ	se ne kan	6
 ເຍຍລະມັນ	nyia la man	6
 ເຍົາວະ	nyao va	6
+ເດິເກຣ	doe kre	6
 ເດືອດຮ້ອນ	dueat hon	6
 ເດືອນກ່ອນ	duean kon	6
 ເຕຊະ	te sa	6
@@ -9126,6 +9189,7 @@ use_preset_vocabulary: false
 ເລີ່ມລົງມື	loem long mue	6
 ເວດຊາ	vet sa	6
 ເວລາກາງຄືນ	ve la kang khuen	6
+ເວັບບຣາວເຊີ	vep brao soe	6
 ເວັ້ນຈາກ	ven jak	6
 ເສກສັນ	sek san	6
 ເສຍສະຫຼະ	sia sa la	6
@@ -9332,6 +9396,7 @@ use_preset_vocabulary: false
 ຄອນເວນຊັນ	khon ven san	5
 ຄັກແນ່	khak nae	5
 ຄັດລອກ	khat lok	5
+ຄັນທຣີ	khan thri	5
 ຄາດການ	khat kan	5
 ຄາຖາ	kha tha	5
 ຄານະ	kha na	5
@@ -9596,6 +9661,8 @@ use_preset_vocabulary: false
 ຜ້າຂາວ	pha khao	5
 ຝັງຢູ່ໃນ	fang yu nai	5
 ຝາກຂອງ	fak khong	5
+ພຣະຄຳພີ	phra kham phi	5
+ພຣະຊົນ	phra son	5
 ພະຍັກ	pha nyak	5
 ພະຍາຍົມ	pha nya nyom	5
 ພະຍາດຫົວໃຈ	pha nyat hua jai	5
@@ -9989,6 +10056,7 @@ use_preset_vocabulary: false
 ແຫກ	haek	5
 ໂຄງຮ່າງ	khong hang	5
 ໂຄຕະ	kho ta	5
+ໂຄຣມຽມ	khro miam	5
 ໂຄສະນາເຜີຍແຜ່	kho sa na phoei phae	5
 ໂຊເຟຍ	so fia	5
 ໂຍດ	nyot	5
@@ -10026,6 +10094,7 @@ use_preset_vocabulary: false
 ໄຖ	thai	5
 ໄພອັນຕະລາຍ	phai an ta lai	5
 ໄຟປ່າ	fai pa	5
+ໄມຕຣີ	mai tri	5
 ໄມຕີຈິດ	mai ti jit	5
 ໄມ້ປ່ອງ	mai pong	5
 ໄວຍະກອນ	vai nya kon	5
@@ -10143,6 +10212,7 @@ use_preset_vocabulary: false
 ຂໍທານ	kho than	4
 ຂໍພອນ	kho phon	4
 ຂໍອະນຸຍາດ	kho a nu nyat	4
+ຄຣິດສະຕຽນ	khrit sa tian	4
 ຄວັດ	khuat	4
 ຄວາມຄຽດແຄ້ນ	khuam khiat khaen	4
 ຄວາມຍາກຈົນ	khuam nyak jon	4
@@ -10535,6 +10605,7 @@ use_preset_vocabulary: false
 ຝາຍ	fai	4
 ຝຶກງານ	fuek ngan	4
 ຝູງສັດ	fung sat	4
+ພຣະຣາຊວັງ	phra la suang	4
 ພະຄະ	pha kha	4
 ພະຍາງດຽວ	pha nyang diao	4
 ພະຍາບາດ	pha nya bat	4
@@ -10891,6 +10962,7 @@ use_preset_vocabulary: false
 ຮ້ອງໃຫ້	hong hai	4
 ຮ້ອຍປີ	hoi pi	4
 ເກງ	keng	4
+ເກຣນ	kren	4
 ເກຣາ	ke la	4
 ເກສີ	ke si	4
 ເກາະຮາວາຍ	ko ha vai	4
@@ -10906,6 +10978,7 @@ use_preset_vocabulary: false
 ເຂົ້າໃຈຜິດ	khao jai phit	4
 ເຂົ້າໜົມຄົກ	khao nom khok	4
 ເຂົ້າໜົມຫວານ	khao nom van	4
+ເຄຣດິດ	khre dit	4
 ເຄັງ	kheng	4
 ເຄີຍໄປ	khoei pai	4
 ເຄີບ	khoep	4
@@ -11089,6 +11162,7 @@ use_preset_vocabulary: false
 ໂນນສະຫວ່າງ	non sa vang	4
 ໂປກ	pok	4
 ໂປງ	pong	4
+ໂປຣໂຕ	pro to	4
 ໂປເຕໂຕ້	po te to	4
 ໂພທິຍານ	pho thi nyan	4
 ໂມຣິດ	mo lit	4
@@ -11297,10 +11371,12 @@ use_preset_vocabulary: false
 ຂໍນຳ	kho nam	3
 ຂໍລາ	kho la	3
 ຂໍ່	kho	3
+ຂໍ້ພຣະຄຳພີ	kho phra kham phi	3
 ຂໍ້ມື	kho mue	3
 ຂໍ້ສອບ	kho sop	3
 ຂໍ້ໂຕ້ຖຽງ	kho to thiang	3
 ຂໍ້ໂຕ້ແຍ້ງ	kho to nyaeng	3
+ຄຣິກເກັດ	khrik ket	3
 ຄວາມກ້າ	khuam ka	3
 ຄວາມຄາດໝາຍ	khuam khat mai	3
 ຄວາມຍາກລຳບາກ	khuam nyak lam bak	3
@@ -11486,6 +11562,7 @@ use_preset_vocabulary: false
 ຍົກໄປ	nyok pai	3
 ຍ່າງເຂົ້າໄປ	nyang khao pai	3
 ຍ່ຽວ	nyiao	3
+ດຣາມ່າ	dra ma	3
 ດອກຄູນ	dok khun	3
 ດອກງິ້ວ	dok ngio	3
 ດອຍສຸເທບ	doi su thep	3
@@ -11575,6 +11652,7 @@ use_preset_vocabulary: false
 ຖ່າຍຮູບເງົາ	thai hup ngao	3
 ທອງຫຼໍ່	thong lo	3
 ທອງເຫຼືອງ	thong lueang	3
+ທອດພຣະເນດ	thot phra net	3
 ທັງຕົວ	thang tua	3
 ທັງເມືອງ	thang mueang	3
 ທັດສະນາ	that sa na	3
@@ -11860,6 +11938,11 @@ use_preset_vocabulary: false
 ຝັງດິນ	fang din	3
 ຝືດເຄືອງ	fuet khueang	3
 ຝ້າ	fa	3
+ພຣະທຳ	phra tham	3
+ພຣະບິດາ	phra bi da	3
+ພຣະປະທານ	phra pa than	3
+ພຣະໄທ	phra thai	3
+ພຣາຍ	phrai	3
 ພະຂັນ	pha khan	3
 ພະຍັນຊະນະປະສົມ	pha nyan sa na pa som	3
 ພະຍາດປອດ	pha nyat pot	3
@@ -11912,6 +11995,7 @@ use_preset_vocabulary: false
 ພໍແລ້ວ	pho laeo	3
 ພໍໃຫ້	pho hai	3
 ພໍໄດ້	pho dai	3
+ຟຣີແລນ	fri laen	3
 ຟັກທອງ	fak thong	3
 ຟັງເທດ	fang thet	3
 ຟັດ	fat	3
@@ -12159,6 +12243,7 @@ use_preset_vocabulary: false
 ສັນຍາເຊົ່າ	san nya sao	3
 ສັນຕິສຸກ	san ti suk	3
 ສັນຖະວະໄມຕີ	san tha va mai ti	3
+ສັນສະກຣິດ	san sa krit	3
 ສັນເສິນ	san soen	3
 ສັບພະສັດ	sap pha sat	3
 ສັມປະທາ	sam pa tha	3
@@ -12302,6 +12387,7 @@ use_preset_vocabulary: false
 ອາຍຸໄຂ	a nyu khai	3
 ອາດຊະຍາກອນ	at sa nya kon	3
 ອາດຫານ	at han	3
+ອາຝຣິກາ	a fri ka	3
 ອາພາ	a pha	3
 ອາມິດ	a mit	3
 ອາຣະເບຍ	a la bia	3
@@ -12316,6 +12402,7 @@ use_preset_vocabulary: false
 ອິດສະລາ	it sa la	3
 ອິນທຸ	in thu	3
 ອີເມວ	i meo	3
+ອີເລັກໂທຣນິກ	i lek thro nik	3
 ອຶດອັດ	uet at	3
 ອຸດທິຍານ	ut thi nyan	3
 ອຸດສະເບກິສະຖານ	ut sa be ki sa than	3
@@ -12626,6 +12713,7 @@ use_preset_vocabulary: false
 ໂບອິ້ງ	bo ing	3
 ໂບຮານສະຖານ	bo han sa than	3
 ໂປດປານ	pot pan	3
+ໂປຣໂມຊັນ	pro mo san	3
 ໂປສະ	po sa	3
 ໂພດຽມ	pho diam	3
 ໂຟກ	fok	3
@@ -12707,6 +12795,7 @@ use_preset_vocabulary: false
 ໝົດສິດ	mot sit	3
 ໝໍດູ	mo du	3
 ໝໍ່	mo	3
+ກຣຽງ	kriang	2
 ກວດເບິ່ງ	kuat boeng	2
 ກວັນ	kuan	2
 ກວາງຊາຍ	kuang sai	2
@@ -12963,6 +13052,7 @@ use_preset_vocabulary: false
 ຂໍ້ສຳຄັນ	kho sam khan	2
 ຂໍ້ສົງໄສ	kho song sai	2
 ຂໍ້ແມ້	kho mae	2
+ຄຣິດຕະຈັກ	khrit ta jak	2
 ຄວດ	khuat	2
 ຄວນກິນ	khuan kin	2
 ຄວາຍປ່າ	khuai pa	2
@@ -13310,6 +13400,7 @@ use_preset_vocabulary: false
 ດົ້ງ	dong	2
 ດົ້ນ	don	2
 ດ້ວຍວ່າ	duai va	2
+ຕຣຽງ	triang	2
 ຕວງ	tuang	2
 ຕອງນ້ຳ	tong nam	2
 ຕອນໃດ	ton dai	2
@@ -13403,6 +13494,7 @@ use_preset_vocabulary: false
 ຖ່າຍນ້ຳ	thai nam	2
 ຖ່ານໄມ້	than mai	2
 ຖ້າແມ່ນ	tha maen	2
+ທຣູແມນ	thru maen	2
 ທວຍ	thuai	2
 ທວນລົມ	thuan lom	2
 ທອກ	thok	2
@@ -13817,6 +13909,11 @@ use_preset_vocabulary: false
 ຝ່າຍເປັນກາງ	fai pen kang	2
 ຝ່າຝືນ	fa fuen	2
 ຝ່າມື	fa mue	2
+ພຣະນະເຣສວນ	phra na le suan	2
+ພຣະບຸດ	phra but	2
+ພຣະວິນຍານ	phra vin nyan	2
+ພຣົມ	phrom	2
+ພຣົມວິຫານ	phrom vi han	2
 ພວງມາໄລ	phuang ma lai	2
 ພອຍໄພລິນ	phoi phai lin	2
 ພອນທິບ	phon thip	2
@@ -14209,6 +14306,7 @@ use_preset_vocabulary: false
 ສະທ້ານ	sa than	2
 ສະນາມ	sa nam	2
 ສະນີຍະບັດ	sa ni nya bat	2
+ສະປຣິງ	sa pring	2
 ສະພາການຄ້າ	sa pha kan kha	2
 ສະພາທີ່ປຶກສາ	sa pha thi puek sa	2
 ສະມອນ	sa mon	2
@@ -14323,6 +14421,7 @@ use_preset_vocabulary: false
 ສິລາແລງ	si la laeng	2
 ສິ່ງທໍ	sing tho	2
 ສິ່ວ	sio	2
+ສິ້ນພຣະຊົນ	sin phra son	2
 ສິ້ນລົງ	sin long	2
 ສິ້ນອາຍຸ	sin a nyu	2
 ສິ້ນເຊິງ	sin soeng	2
@@ -14767,6 +14866,7 @@ use_preset_vocabulary: false
 ເມືອງອຸດສາຫະກຳ	mueang ut sa ha kam	2
 ເມືອເຮືອນ	muea huean	2
 ເມ່ນ	men	2
+ເຢຊູຄຣິດ	ye su khrit	2
 ເຢຍຣະມັນ	yia la man	2
 ເຢັນດີ	yen di	2
 ເຢັນລົງ	yen long	2
@@ -14980,6 +15080,7 @@ use_preset_vocabulary: false
 ໂນລາ	no la	2
 ໂນອາ	no a	2
 ໂນເກຍ	no kia	2
+ໂປຣໂໝດ	pro mot	2
 ໂປະ	po	2
 ໂປ໊ະ	po	2
 ໂຜ	pho	2
@@ -15080,6 +15181,7 @@ use_preset_vocabulary: false
 ໄຝ່	fai	2
 ໄພສົນ	phai son	2
 ໄພໂຣດ	phai lot	2
+ໄມໂຄຣໂຟນ	mai khro fon	2
 ໄມ້ກາງເຂນ	mai kang khen	2
 ໄມ້ຍາງ	mai nyang	2
 ໄມ້ອໍ້	mai o	2
@@ -15134,6 +15236,15 @@ use_preset_vocabulary: false
 ໝົດມື້	mot mue	2
 ໝົ່ນ	mon	2
 ໝໍໂໜ	mo no	2
+ກຣັງລີເອີ	krang li oe	1
+ກຣັມ	kram	1
+ກຣິກິສະຕັງ	kri ki sa tang	1
+ກຣິດາ	kri da	1
+ກຣິ໊ງ	kring	1
+ກຣີນທີ	krin thi	1
+ກຣີ໊ດ	krit	1
+ກຣຸງສີ	krung si	1
+ກຣຸງໄທ	krung thai	1
 ກວງກົວຮີ	kuang kua hi	1
 ກວງນອນ	kuang non	1
 ກວຍຕາແຫຼວ	kuai ta laeo	1
@@ -16529,6 +16640,7 @@ use_preset_vocabulary: false
 ການກ່ຽວຂ້ອງ	kan kiao khong	1
 ການກ່ຽວເຂົ້າ	kan kiao khao	1
 ການກ້ຽວສາວ	kan kiao sao	1
+ການຂອບພຣະຄຸນ	kan khop phra khun	1
 ການຂັດສົນ	kan khat son	1
 ການຂັດແຍ້ງກັນ	kan khat nyaeng kan	1
 ການຂັບລົດ	kan khap lot	1
@@ -16600,6 +16712,7 @@ use_preset_vocabulary: false
 ການຈົ່ມ	kan jom	1
 ການຈຽມຕົວ	kan jiam tua	1
 ການຊອບທຳ	kan sop tham	1
+ການຊອບພຣະໄທ	kan sop phra thai	1
 ການຊັກຊ້າ	kan sak sa	1
 ການຊັ່ງ	kan sang	1
 ການຊັ່ງຕວງວັດ	kan sang tuang vat	1
@@ -16856,6 +16969,7 @@ use_preset_vocabulary: false
 ການພິເຄາະໂຮກ	kan phi kho hok	1
 ການພຸ້ງຂຶ້ນ	kan phung khuen	1
 ການພູ້ນ	kan phun	1
+ການຟື້ນພຣະຊົນ	kan fuen phra son	1
 ການຟ້າວ	kan fao	1
 ການມີລິດ	kan mi lit	1
 ການມີໄຊ	kan mi sai	1
@@ -17042,6 +17156,7 @@ use_preset_vocabulary: false
 ການອຸດໜຸນຊ່ວຍເຫຼືອເກື້ອກູນ	kan ut nun suai luea kuea kun	1
 ການອຸທິດ	kan u thit	1
 ການອຸບາຍ	kan u bai	1
+ການອົດກັ້ນພຣະໄທ	kan ot kan phra thai	1
 ການອົດທົນ	kan ot thon	1
 ການອົດຫຼັບອົດນອນ	kan ot lap ot non	1
 ການອົດອາຫານ	kan ot a han	1
@@ -17199,6 +17314,7 @@ use_preset_vocabulary: false
 ການໂນ	kan no	1
 ການໂຜດຍົກບາບ	kan phot nyok bap	1
 ການໂມທະນາ	kan mo tha na	1
+ການໂມທະນາພຣະຄຸນ	kan mo tha na phra khun	1
 ການໂລບ	kan lop	1
 ການໂສເພນີ	kan so phe ni	1
 ການໂສໂຄກ	kan so khok	1
@@ -17277,6 +17393,7 @@ use_preset_vocabulary: false
 ກາບໝາກສາລີ	kap mak sa li	1
 ກາປະທັບ	ka pa thap	1
 ກາປາໂດເກຍ	ka pa do kia	1
+ກາມກຣີທາ	kam kri tha	1
 ກາມຄຸນ	kam khun	1
 ກາມຕັນຫາ	kam tan ha	1
 ກາມທີນົບ	kam thi nop	1
@@ -17425,6 +17542,7 @@ use_preset_vocabulary: false
 ກາເຣັບ	ka lep	1
 ກາເຣເຕ	ka le te	1
 ກາເລັບ	ka lep	1
+ກາເລັບເອຟຣາທາ	ka lep e fra tha	1
 ກາເລົາ	ka lao	1
 ກາເລເອດ	ka le et	1
 ກາເລເອັດ	ka le et	1
@@ -17886,6 +18004,7 @@ use_preset_vocabulary: false
 ກຸດຕີ	kut ti	1
 ກຸດຖັງ	kut thang	1
 ກຸດມຸດ	kut mut	1
+ກຸດສຣາດ	kut srat	1
 ກຸດສະຫຼາດ	kut sa lat	1
 ກຸດັງ	ku dang	1
 ກຸດີ	ku di	1
@@ -18176,6 +18295,7 @@ use_preset_vocabulary: false
 ກົງຊົມພູ	kong som phu	1
 ກົງດິນ	kong din	1
 ກົງດີດ	kong dit	1
+ກົງຕຣາ	kong tra	1
 ກົງຕັກ	kong tak	1
 ກົງຕາດິນ	kong ta din	1
 ກົງຕໍ່ເວລາ	kong to ve la	1
@@ -18924,6 +19044,7 @@ use_preset_vocabulary: false
 ຂອບຂ່າຍ	khop khai	1
 ຂອບຄຳ	khop kham	1
 ຂອບຄຸນ	khop khun	1
+ຂອບພຣະຄຸນ	khop phra khun	1
 ຂອບຟ້າ	khop fa	1
 ຂອບສະພັງ	khop sa phang	1
 ຂອບຮູບ	khop hup	1
@@ -20018,6 +20139,7 @@ use_preset_vocabulary: false
 ຂ້າເກົ່າ	kha kao	1
 ຂ້າເວລາ	kha ve la	1
 ຂ້າເສິກ	kha soek	1
+ຂ້າແດ່ພຣະເຈົ້າ	kha dae phra jao	1
 ຂ້າແຜ່ນດິນ	kha phaen din	1
 ຂ້າໂຕ້	kha to	1
 ຂ້າໄທ	kha thai	1
@@ -20144,6 +20266,14 @@ use_preset_vocabulary: false
 ຂໍ້ໂຕ້ຕອບ	kho to top	1
 ຂໍ້ໄຂ	kho khai	1
 ຂໍ້ໜຶ່ງຂໍ້ໃດ	kho nueng kho dai	1
+ຄຣາວ	khrao	1
+ຄຣິດມາດ	khrit mat	1
+ຄຣິສະຕຽນ	khri sa tian	1
+ຄຣິສ໌	khri	1
+ຄຣິສ໌ຕະຈັກ	khri ta jak	1
+ຄຣິສ໌ຕຽນ	khri tian	1
+ຄຣີມ	khrim	1
+ຄຣຸ	khru	1
 ຄວກ	khuak	1
 ຄວງກຽວ	khuang kiao	1
 ຄວງຈານ	khuang jan	1
@@ -20289,6 +20419,7 @@ use_preset_vocabulary: false
 ຄວາມບໍ່ຊື່ສັດ	khuam bo sue sat	1
 ຄວາມບໍ່ດີ	khuam bo di	1
 ຄວາມບໍ່ພຽງພໍ	khuam bo phiang pho	1
+ຄວາມບໍ່ພໍພຣະໄທ	khuam bo pho phra thai	1
 ຄວາມບໍ່ສະບາຍໃຈ	khuam bo sa bai jai	1
 ຄວາມບໍ່ສະອາດ	khuam bo sa at	1
 ຄວາມບໍ່ສຸພາບ	khuam bo su phap	1
@@ -20322,6 +20453,7 @@ use_preset_vocabulary: false
 ຄວາມພິໂລດ	khuam phi lot	1
 ຄວາມພຽງພໍ	khuam phiang pho	1
 ຄວາມພຽນພະຍາຍາມ	khuam phian pha nya nyam	1
+ຄວາມພໍພຣະໄທ	khuam pho phra thai	1
 ຄວາມຟື້ນ	khuam fuen	1
 ຄວາມຟົກຊ້ຳດຳຂຽວ	khuam fok sam dam khiao	1
 ຄວາມມັກໃຫຍ່ໄຝ່ສູງ	khuam mak nyai fai sung	1
@@ -20453,6 +20585,7 @@ use_preset_vocabulary: false
 ຄວາມອຸກໃຈ	khuam uk jai	1
 ຄວາມອຸປະຖຳ	khuam u pa tham	1
 ຄວາມອົດກັ້ນ	khuam ot kan	1
+ຄວາມອົດກັ້ນພຣະໄທ	khuam ot kan phra thai	1
 ຄວາມອົດກັ້ນໃຈ	khuam ot kan jai	1
 ຄວາມອົ່ງ	khuam ong	1
 ຄວາມອ່ອນກຳລັງ	khuam on kam lang	1
@@ -20467,10 +20600,12 @@ use_preset_vocabulary: false
 ຄວາມຮົກຮ້າງ	khuam hok hang	1
 ຄວາມຮຽນຮູ້	khuam hian hu	1
 ຄວາມຮ້ອຍແຮງ	khuam hoi haeng	1
+ຄວາມຮ້ອນພຣະໄທ	khuam hon phra thai	1
 ຄວາມຮ້ອນຮົນ	khuam hon hon	1
 ຄວາມຮ້ອນໃຈ	khuam hon jai	1
 ຄວາມຮ້າງເປົ່າ	khuam hang pao	1
 ຄວາມເກົ່າມາເລົ່າໃໝ່	khuam kao ma lao mai	1
+ຄວາມເຂົ້າພຣະໄທ	khuam khao phra thai	1
 ຄວາມເຄືອງແຄ້ນ	khuam khueang khaen	1
 ຄວາມເຈດຕະນາ	khuam jet ta na	1
 ຄວາມເຈັບປວດຮຸນແຮງ	khuam jep puat hun haeng	1
@@ -20614,6 +20749,8 @@ use_preset_vocabulary: false
 ຄອຍເອົາໃຈ	khoi ao jai	1
 ຄອດລອດ	khot lot	1
 ຄອດລູກ	khot luk	1
+ຄອນກຣີດ	khon krit	1
+ຄອນກຣີດອັດແຮງ	khon krit at haeng	1
 ຄອນກີດ	khon kit	1
 ຄອນຊູມເມີ	khon sum moe	1
 ຄອນຟິກ	khon fik	1
@@ -20635,6 +20772,8 @@ use_preset_vocabulary: false
 ຄອນໂຊນ	khon son	1
 ຄອນໂດ	khon do	1
 ຄອນໂດມິນຽມ	khon do mi niam	1
+ຄອນໂທຣ	khon thro	1
+ຄອນໂທຣເລີ	khon thro loe	1
 ຄອບຄູ່	khop khu	1
 ຄອບຟີ່ເມດ	khop fi met	1
 ຄອບເປີ	khop poe	1
@@ -20653,6 +20792,7 @@ use_preset_vocabulary: false
 ຄອມແບັດ	khom baet	1
 ຄອມໂບ	khom bo	1
 ຄອມໂບ້	khom bo	1
+ຄະກຣີທາ	kha kri tha	1
 ຄະຄິດ	kha khit	1
 ຄະຍີ	kha nyi	1
 ຄະດີຂາດອາຍຸຄວາມ	kha di khat a nyu khuam	1
@@ -20681,6 +20821,7 @@ use_preset_vocabulary: false
 ຄະນະມະການ	kha na ma kan	1
 ຄະນະມົນຕີຄວາມໝັ້ນຄົງ	kha na mon ti khuam man khong	1
 ຄະນະສັງຄະມົນຕີ	kha na sang kha mon ti	1
+ຄະນະສັງມົນຕຣີ	kha na sang mon tri	1
 ຄະນະສັນຕິພາບ	kha na san ti phap	1
 ຄະນະສຽງ	kha na siang	1
 ຄະນະສຽງຕໍ່ກັນ	kha na siang to kan	1
@@ -20995,12 +21136,14 @@ use_preset_vocabulary: false
 ຄຳກິຣິຍາວິເສດ	kham ki li nya vi set	1
 ຄຳກິລິຍາວິເສດ	kham ki li nya vi set	1
 ຄຳກ່າວຫາ	kham kao ha	1
+ຄຳຂອບພຣະຄຸນ	kham khop phra khun	1
 ຄຳຂູ່	kham khu	1
 ຄຳຂູ່ເຂັນ	kham khu khen	1
 ຄຳຂົມຂື່ນ	kham khom khuen	1
 ຄຳຂຽວ	kham khiao	1
 ຄຳຂໍອາໄພ	kham kho a phai	1
 ຄຳຂໍຮ້ອງ	kham kho hong	1
+ຄຳຄຣຸ	kham khru	1
 ຄຳຄວາມ	kham khuam	1
 ຄຳຄະລຸ	kham kha lu	1
 ຄຳຄັດຄ້ານ	kham khat khan	1
@@ -21331,6 +21474,7 @@ use_preset_vocabulary: false
 ຄືນດີກັນບໍ່ໄດ້	khuen di kan bo dai	1
 ຄືນດີກັນໄດ້	khuen di kan dai	1
 ຄືນນີ້	khuen ni	1
+ຄືນພຣະຊົນ	khuen phra son	1
 ຄືນວານ	khuen van	1
 ຄືນວານນີ້	khuen van ni	1
 ຄືນແລ້ວ	khuen laeo	1
@@ -21538,6 +21682,7 @@ use_preset_vocabulary: false
 ຄົນກ່ຽວເຂົ້າ	khon kiao khao	1
 ຄົນກ້າຫານ	khon ka han	1
 ຄົນຂອງດາວິດ	khon khong da vit	1
+ຄົນຂອງພຣະເຈົ້າ	khon khong phra jao	1
 ຄົນຂະຫຍັນ	khon kha nyan	1
 ຄົນຂະຫຍັນຂັນແຂງ	khon kha nyan khan khaeng	1
 ຄົນຂັດສົນ	khon khat son	1
@@ -21588,6 +21733,7 @@ use_preset_vocabulary: false
 ຄົນຊານລູມ	khon san lum	1
 ຄົນຊາບາຢິມ	khon sa ba yim	1
 ຄົນຊາມມູອາ	khon sam mu a	1
+ຄົນຊາວກຣີກ	khon sao krik	1
 ຄົນຊາວກີຣິຢາດອາຣີມ	khon sao ki li yat a lim	1
 ຄົນຊາວກີຣິຢາດເຢອາຣີມ	khon sao ki li yat ye a lim	1
 ຄົນຊາວຕີເຣອາ	khon sao ti le a	1
@@ -21901,6 +22047,7 @@ use_preset_vocabulary: false
 ຄົນອິດເມື່ອຍ	khon it mueai	1
 ຄົນອິດໂດ	khon it do	1
 ຄົນອິມເມ	khon im me	1
+ຄົນອິສຣາເອນ	khon i sra en	1
 ຄົນອີທາມາ	khon i tha ma	1
 ຄົນອີ່ມອົກອີ່ມໃຈ	khon im ok im jai	1
 ຄົນອຶດຢາກ	khon uet yak	1
@@ -22042,6 +22189,7 @@ use_preset_vocabulary: false
 ຄົນເສອີ	khon se i	1
 ຄົນເຫັນແກ່ເງິນ	khon hen kae ngoen	1
 ຄົນເອທີໂອເປຍ	khon e thi o pia	1
+ຄົນເອຟຣາຢິມ	khon e fra yim	1
 ຄົນເອມີມ	khon e mim	1
 ຄົນເອຢິບ	khon e yip	1
 ຄົນເອລາມ	khon e lam	1
@@ -22066,6 +22214,7 @@ use_preset_vocabulary: false
 ຄົນແລກປ່ຽນເງິນ	khon laek pian ngoen	1
 ຄົນແລ່ນໄວ	khon laen vai	1
 ຄົນແຫ່ງການບາບ	khon ngae kan bap	1
+ຄົນແຫ່ງພຣະເຈົ້າ	khon ngae phra jao	1
 ຄົນໂກຣາ	khon ko la	1
 ຄົນໂກຮາດ	khon ko hat	1
 ຄົນໂງ່ຈ້າ	khon ngo ja	1
@@ -22108,6 +22257,7 @@ use_preset_vocabulary: false
 ຄົນໃຈຮ້ອນ	khon jai hon	1
 ຄົນໃຈແຂງ	khon jai khaeng	1
 ຄົນໃຈໜັກແໜ້ນ	khon jai nak naen	1
+ຄົນໃຊ້ປະຈຳພຣະວິຫານ	khon sai pa jam phra vi han	1
 ຄົນໃຊ້ເວດມົນ	khon sai vet mon	1
 ຄົນໃດຄົນໜື່ງ	khon dai khon nueng	1
 ຄົນໃບ້	khon bai	1
@@ -22711,6 +22861,7 @@ use_preset_vocabulary: false
 ຈອມໂຫດ	jom hot	1
 ຈອມໃຈ	jom jai	1
 ຈອມໄຕ	jom tai	1
+ຈອມໄຕຣ	jom trai	1
 ຈອມໄທ	jom thai	1
 ຈອມໄທ້	jom thai	1
 ຈະກວດ	ja kuat	1
@@ -22741,6 +22892,7 @@ use_preset_vocabulary: false
 ຈະຕຸລະເທບ	ja tu la thep	1
 ຈະຕຸລາລິຍະສັດ	ja tu la li nya sat	1
 ຈະຕຸລົງ	ja tu long	1
+ຈະຕຸລົງຄະກຣີທາ	ja tu long kha kri tha	1
 ຈະຕຸລົງຄະກີທາ	ja tu long kha ki tha	1
 ຈະຕຸລົງຄະທັນ	ja tu long kha than	1
 ຈະຕຸລົງຄະເສນາ	ja tu long kha se na	1
@@ -23242,6 +23394,7 @@ use_preset_vocabulary: false
 ຈິດໜຶ່ງ	jit nueng	1
 ຈິດໜື່ງ	jit nueng	1
 ຈິດໜື່ງໃຈດຽວ	jit nueng jai diao	1
+ຈິຕຣະກຳ	ji tra kam	1
 ຈິຕະເວດ	ji ta vet	1
 ຈິນດາມະນີ	jin da ma ni	1
 ຈິນດາໄມ	jin da mai	1
@@ -23671,6 +23824,7 @@ use_preset_vocabulary: false
 ຈ່າຍແຈກ	jai jaek	1
 ຈ່າຍແລ້ວ	jai laeo	1
 ຈ່າຍໂອນ	jai on	1
+ຈ່າຕຣີ	ja tri	1
 ຈ່າຕີ	ja ti	1
 ຈ່ານ	jan	1
 ຈ່ານພ່ານ	jan phan	1
@@ -23824,6 +23978,7 @@ use_preset_vocabulary: false
 ຊອນໄປ	son pai	1
 ຊອບກົນ	sop kon	1
 ຊອບຊອບ	sop sop	1
+ຊອບພຣະໄທ	sop phra thai	1
 ຊອບພໍ	sop pho	1
 ຊອບລອບ	sop lop	1
 ຊອບໃຈ	sop jai	1
@@ -24057,6 +24212,7 @@ use_preset_vocabulary: false
 ຊັ້ນຊົ່ວ	san sua	1
 ຊັ້ນດີ	san di	1
 ຊັ້ນດຽວ	san diao	1
+ຊັ້ນຕຣີ	san tri	1
 ຊັ້ນທາງສັງຄົມ	san thang sang khom	1
 ຊັ້ນນຶ່ງ	san nueng	1
 ຊັ້ນບັນດາສັກ	san ban da sak	1
@@ -24094,6 +24250,7 @@ use_preset_vocabulary: false
 ຊາຊູ່ຕົ້ນ	sa su ton	1
 ຊາຍຈວງ	sai juang	1
 ຊາຍຊະກັນ	sai sa kan	1
+ຊາຍຊາຕຣີ	sai sa tri	1
 ຊາຍຊູ່	sai su	1
 ຊາຍຊູ້	sai su	1
 ຊາຍຍິງ	sai nying	1
@@ -24212,6 +24369,7 @@ use_preset_vocabulary: false
 ຊາລື	sa lue	1
 ຊາລ່ອງຄອງ	sa long khong	1
 ຊາລ່າ	sa la	1
+ຊາວກຣິກ	sao krik	1
 ຊາວກັດ	sao kat	1
 ຊາວກັນລີມ	sao kan lim	1
 ຊາວກາຊາ	sao ka sa	1
@@ -24251,6 +24409,7 @@ use_preset_vocabulary: false
 ຊາວຊູເລມ	sao su lem	1
 ຊາວດອຍ	sao doi	1
 ຊາວດີນາ	sao di na	1
+ຊາວຕຣິນີດັດ	sao tri ni dat	1
 ຊາວຕາເວັນອອກ	sao ta ven ok	1
 ຊາວຕີມນາ	sao tim na	1
 ຊາວຕີສະເບ	sao ti sa be	1
@@ -24309,6 +24468,7 @@ use_preset_vocabulary: false
 ຊາວອາແຖນ	sao a thaen	1
 ຊາວອາໂຮອາ	sao a ho a	1
 ຊາວອິດສະຣາເອນ	sao it sa la en	1
+ຊາວອີຣີເຕຣຍ	sao i li tria	1
 ຊາວຮັກຣີ	sao hak li	1
 ຊາວຮາດິດ	sao ha dit	1
 ຊາວຮາມັດ	sao ha mat	1
@@ -24322,6 +24482,7 @@ use_preset_vocabulary: false
 ຊາວເກຟີຣາ	sao ke fi la	1
 ຊາວເກອີລາ	sao ke i la	1
 ຊາວເກາະກະເຣເຕ	sao ko ka le te	1
+ຊາວເກາະໄຊປຣັດ	sao ko sai prat	1
 ຊາວເກົ້າ	sao kao	1
 ຊາວເຄຣາຊາ	sao khe la sa	1
 ຊາວເຈັດ	sao jet	1
@@ -24345,6 +24506,8 @@ use_preset_vocabulary: false
 ຊາວເສຟາວາຢິມ	sao se fa va yim	1
 ຊາວເອຊະຕາໂອນ	sao e sa ta on	1
 ຊາວເອທີໂອເປຍ	sao e thi o pia	1
+ຊາວເອຟຣາທາ	sao e fra tha	1
+ຊາວເອຟຣາຢິມ	sao e fra yim	1
 ຊາວເອຢິບ	sao e yip	1
 ຊາວເອລາມ	sao e lam	1
 ຊາວເອເຟໂຊ	sao e fe so	1
@@ -24360,6 +24523,7 @@ use_preset_vocabulary: false
 ຊາວໂຊບາ	sao so ba	1
 ຊາວໂຊຣາດ	sao so lat	1
 ຊາວໂຕເມ	sao to me	1
+ຊາວໂຕເມເອແປຣຊີບ	sao to me e prae sip	1
 ຊາວໂບຊະກາດ	sao bo sa kat	1
 ຊາວໂມອາບ	sao mo ap	1
 ຊາວໂຣມ	sao lom	1
@@ -24406,6 +24570,7 @@ use_preset_vocabulary: false
 ຊາເອັຍ	sa ei	1
 ຊາເອົາຫົວຊາ	sa ao hua sa	1
 ຊາເຮັຍ	sa hei	1
+ຊາແກຣບ	sa kraep	1
 ຊາໂກນ	sa kon	1
 ຊາໂຄກ	sa khok	1
 ຊາໂດກ	sa dok	1
@@ -24463,6 +24628,7 @@ use_preset_vocabulary: false
 ຊິນຊາ	sin sa	1
 ຊິນຕີເຂ	sin ti khe	1
 ຊິນນະບຸດ	sin na but	1
+ຊິນນະພຣາມ	sin na phram	1
 ຊິນນະພາມ	sin na pham	1
 ຊິນນາມອນ	sin na mon	1
 ຊິນລາ	sin la	1
@@ -24488,6 +24654,7 @@ use_preset_vocabulary: false
 ຊິບໂບເລັດ	sip bo let	1
 ຊິບໂປ	sip po	1
 ຊິບໂປຣາ	sip po la	1
+ຊິຟຣາ	si fra	1
 ຊິຟີໂອນ	si fi on	1
 ຊິມກາດ	sim kat	1
 ຊິມຊາຍ	sim sai	1
@@ -24523,6 +24690,7 @@ use_preset_vocabulary: false
 ຊິແຈ້ງ	si jaeng	1
 ຊິໂນຣົດ	si no lot	1
 ຊິໂນລົດ	si no lot	1
+ຊິໂຟຣນ	si fron	1
 ຊິໂຣນ	si lon	1
 ຊິໂລ	si lo	1
 ຊິໃຊ້	si sai	1
@@ -24571,6 +24739,7 @@ use_preset_vocabulary: false
 ຊີປ່າ	si pa	1
 ຊີຜ້າຂາວ	si pha khao	1
 ຊີພະຈອນ	si pha jon	1
+ຊີຟຣາ	si fra	1
 ຊີຟາ	si fa	1
 ຊີຟີໂອນ	si fi on	1
 ຊີມັງ	si mang	1
@@ -24635,6 +24804,7 @@ use_preset_vocabulary: false
 ຊີໂຄກ	si khok	1
 ຊີໂດນ	si don	1
 ຊີໂດມ	si dom	1
+ຊີໂຟຣນ	si fron	1
 ຊີໂມນ	si mon	1
 ຊີໂລ	si lo	1
 ຊີໂລອາ	si lo a	1
@@ -25490,12 +25660,14 @@ use_preset_vocabulary: false
 ຍື່ນໄປສະໝັກ	nyuen pai sa mak	1
 ຍື່ນໜ້າ	nyuen na	1
 ຍື້	nyue	1
+ຍຸກກຣິດາຍຸກ	nyuk kri da nyuk	1
 ຍຸກກະລີຍຸກ	nyuk ka li nyuk	1
 ຍຸກຄັນຕະ	nyuk khan ta	1
 ຍຸກຕິ	nyuk ti	1
 ຍຸກທວາປະຣະຍຸກ	nyuk thua pa la nyuk	1
 ຍຸກສະໃໝ	nyuk sa mai	1
 ຍຸກເຂັນ	nyuk khen	1
+ຍຸກໄຕຣດາຍຸກ	nyuk trai da nyuk	1
 ຍຸຄະ	nyu kha	1
 ຍຸຄັນຕະ	nyu khan ta	1
 ຍຸຄັນທອນ	nyu khan thon	1
@@ -25732,6 +25904,8 @@ use_preset_vocabulary: false
 ຍໍ່ແຍ້	nyo nyae	1
 ຍໍ້ທໍ້	nyo tho	1
 ຍໍ້ຫຍັນ	nyo nyan	1
+ດຣາກອນບອນ	dra kon bon	1
+ດຣີມທີມ	drim thim	1
 ດວກ	duak	1
 ດວກດວກ	duak duak	1
 ດວງກາ	duang ka	1
@@ -26155,6 +26329,7 @@ use_preset_vocabulary: false
 ດິມນາ	dim na	1
 ດິວ	dio	1
 ດິວຕີ້	dio ti	1
+ດິວຕີ້ຟຣີ	dio ti fri	1
 ດິເລອານ	di le an	1
 ດິ່ນ	din	1
 ດິ້ງຄຳ	ding kham	1
@@ -26396,6 +26571,7 @@ use_preset_vocabulary: false
 ດົນບັນດານໃຫ້ຄິດຂຶ້ນ	don ban dan hai khit khuen	1
 ດົນບັນດານໃຫ້ເປັນໄປເຊັ່ນນັ້ນ	don ban dan hai pen pai sen nan	1
 ດົນປານໃດ	don pan dai	1
+ດົນພຣະໄທ	don phra thai	1
 ດົນເຕີບ	don toep	1
 ດົນເທົ່າໃດ	don thao dai	1
 ດົບ	dop	1
@@ -26497,6 +26673,11 @@ use_preset_vocabulary: false
 ດ້ຽນ	dian	1
 ດໍ່	do	1
 ດໍ້ແດ້	do dae	1
+ຕຣິນີດັດ	tri ni dat	1
+ຕຣີເອການຸພາບ	tri e ka nu phap	1
+ຕຣີໂປລີ	tri po li	1
+ຕຣຸມເປັດ	trum pet	1
+ຕຣຸມໂບນ	trum bon	1
 ຕວກ	tuak	1
 ຕວກຕ້ວຍ	tuak tuai	1
 ຕວກເມນິດສະຕັງ	tuak me nit sa tang	1
@@ -28249,6 +28430,7 @@ use_preset_vocabulary: false
 ຖະວາຍໃຫ້ຊົມ	tha vai hai som	1
 ຖະວິນ	tha vin	1
 ຖະວິນໄຫວ້	tha vin vai	1
+ຖະຫວາຍພຣະພອນ	tha vai phra phon	1
 ຖະຫຼອກ	tha lok	1
 ຖະຫຼາ	tha la	1
 ຖະຫຼຳ	tha lam	1
@@ -28281,6 +28463,7 @@ use_preset_vocabulary: false
 ຖະໜັດມື	tha nat mue	1
 ຖະໜັດໃຈ	tha nat jai	1
 ຖະໜິນ	tha nin	1
+ຖະໜົນຄອນກຣີດ	tha non khon krit	1
 ຖະໜົນຍຸດທະສາດ	tha non nyut tha sat	1
 ຖະໜົນຢູ່ດິນຊີມັງ	tha non yu din si mang	1
 ຖະໜົນຢູ່ຫິນ	tha non yu hin	1
@@ -28643,6 +28826,10 @@ use_preset_vocabulary: false
 ຖໍ່	tho	1
 ຖໍ່ເຮືອ	tho huea	1
 ຖໍ້ຖອຍ	tho thoi	1
+ທຣິບ	thrip	1
+ທຣູມູບ	thru mup	1
+ທຣູວິຊັນ	thru vi san	1
+ທຣູສະປອດ	thru sa pot	1
 ທວກ	thuak	1
 ທວກກຽນ	thuak kian	1
 ທວງກັນແຕກຕາຍ	thuang kan taek tai	1
@@ -28851,6 +29038,7 @@ use_preset_vocabulary: false
 ທະຫະລະ	tha ha la	1
 ທະຫານກອງກຽດຕິຍົດ	tha han kong kiat ti nyot	1
 ທະຫານກໍ່ສ້າງ	tha han ko sang	1
+ທະຫານຄຸ້ມກັນພຣະອົງ	tha han khum kan phra ong	1
 ທະຫານຊ່ວຍຣົບ	tha han suai lop	1
 ທະຫານຊ່າງ	tha han sang	1
 ທະຫານດາບ	tha han dap	1
@@ -30579,8 +30767,10 @@ use_preset_vocabulary: false
 ນາວຮີ	nao hi	1
 ນາວາກະ	na va ka	1
 ນາວາກີ	na va ki	1
+ນາວາຕຣີ	na va tri	1
 ນາວາຕີ	na va ti	1
 ນາວາອາກາດ	na va a kat	1
+ນາວາອາກາດຕຣີ	na va a kat tri	1
 ນາວາອາກາດເອກ	na va a kat ek	1
 ນາວາອາກາດໂທ	na va a kat tho	1
 ນາວາເອກ	na va ek	1
@@ -30827,6 +31017,7 @@ use_preset_vocabulary: false
 ນິຮົມ	ni hom	1
 ນິເຄາະ	ni kho	1
 ນິເທດສິນ	ni thet sin	1
+ນິໂກຣ	ni kro	1
 ນິໂກລາຍເຕ	ni ko lai te	1
 ນິໂກໂປລີ	ni ko po li	1
 ນິໂຣດທະສະມາບາດ	ni lot tha sa ma bat	1
@@ -30850,6 +31041,7 @@ use_preset_vocabulary: false
 ນິ້ວຊີ້	nio si	1
 ນິ້ວທ໌	nio	1
 ນິ້ວນາງ	nio nang	1
+ນິ້ວພຣະຫັດ	nio phra hat	1
 ນິ້ວໂປ້	nio po	1
 ນີກ	nik	1
 ນີກາໂນ	ni ka no	1
@@ -31272,6 +31464,8 @@ use_preset_vocabulary: false
 ນ້ຳປາກ	nam pak	1
 ນ້ຳປູນ	nam pun	1
 ນ້ຳປົ່ນ	nam pon	1
+ນ້ຳພຣະເນດ	nam phra net	1
+ນ້ຳພຣະໄທ	nam phra thai	1
 ນ້ຳພິກ	nam phik	1
 ນ້ຳພີ້	nam phi	1
 ນ້ຳຟ້າ	nam fa	1
@@ -31396,6 +31590,19 @@ use_preset_vocabulary: false
 ນໍ່	no	1
 ນໍ້	no	1
 ນໍ້ເຕົ້າ	no tao	1
+ບຣອດເວ	brot ve	1
+ບຣາຊາວວິນເລ	bra sao vin le	1
+ບຣາຊາວັນ	bra sa van	1
+ບຣາຊິນເລຍ	bra sin lia	1
+ບຣາຊີນ	bra sin	1
+ບຣາຊີເລີຍ	bra si loei	1
+ບຣາຕິດສະລາວາ	bra tit sa la va	1
+ບຣາວ	brao	1
+ບຣາວເຊີ	brao soe	1
+ບຣາໂວ່	bra vo	1
+ບຣຸກແຊນ	bruk saen	1
+ບຣູແຊນ	bru saen	1
+ບຣ໊ະເຈົ້າ	bra jao	1
 ບວກຄວາຍ	buak khuai	1
 ບວກນ້ຳ	buak nam	1
 ບວກເກັດ	buak ket	1
@@ -32897,6 +33104,11 @@ use_preset_vocabulary: false
 ບໍ້ຮູ້ໝົດ	bo hu mot	1
 ບໍ໊	bo	1
 ບໍ໋	bo	1
+ປຣາຄາ	pra kha	1
+ປຣາຍຢາ	prai ya	1
+ປຣາຍວາ	prai va	1
+ປຣິນິບພານ	pri nip phan	1
+ປຣູໂຕນຽມ	pru to niam	1
 ປວກນ້ຳນອງ	puak nam nong	1
 ປວຍ	puai	1
 ປວຍຣ໌	puai	1
@@ -32925,6 +33137,7 @@ use_preset_vocabulary: false
 ປອກຄໍ	pok kho	1
 ປອກມື	pok mue	1
 ປອກລຸຍ	pok lui	1
+ປອກອູແປຣງເຊ	pok u praeng se	1
 ປອກເປືອກ	pok pueak	1
 ປອກແຂນ	pok khaen	1
 ປອກໝອນ	pok mon	1
@@ -35186,10 +35399,18 @@ use_preset_vocabulary: false
 ຜູ້ຊິມໃສ່ຫູ	phu sim sai hu	1
 ຜູ້ຊື້ຂາຍ	phu sue khai	1
 ຜູ້ຊົງຊອບທຳ	phu song sop tham	1
+ຜູ້ຊົງດຳລົງພຣະຊົນ	phu song dam long phra son	1
 ຜູ້ຊົງດຳລົງຢູ່	phu song dam long yu	1
+ຜູ້ຊົງຕັ້ງພຣະບັນຍັດ	phu song tang phra ban nyat	1
 ຜູ້ຊົງປະທານ	phu song pa than	1
 ຜູ້ຊົງປັ້ນ	phu song pan	1
 ຜູ້ຊົງປູກ	phu song puk	1
+ຜູ້ຊົງພຣະຄຸນ	phu song phra khun	1
+ຜູ້ຊົງພຣະຈະເລີນ	phu song phra ja loen	1
+ຜູ້ຊົງພຣະຊົນ	phu song phra son	1
+ຜູ້ຊົງພຣະຊົນຢູ່	phu song phra son yu	1
+ຜູ້ຊົງພຣະຊົນຢູ່ເປັນນິດ	phu song phra son yu pen nit	1
+ຜູ້ຊົງພຣະປັນຍາ	phu song phra pan nya	1
 ຜູ້ຊົງພິພາກສາ	phu song phi phak sa	1
 ຜູ້ຊົງມີຊີວິດ	phu song mi si vit	1
 ຜູ້ຊົງລິດ	phu song lit	1
@@ -35295,6 +35516,7 @@ use_preset_vocabulary: false
 ຜູ້ບໍ່ມີຝີມື	phu bo mi fi mue	1
 ຜູ້ບໍ່ເຂົ້າພິທີຕັດ	phu bo khao phi thi tat	1
 ຜູ້ປະກັນ	phu pa kan	1
+ຜູ້ປະກາດພຣະທຳ	phu pa kat phra tham	1
 ຜູ້ປະກາດພະທຳ	phu pa kat pha tham	1
 ຜູ້ປະຕິບັດງານ	phu pa ti bat ngan	1
 ຜູ້ປະທັບ	phu pa thap	1
@@ -35514,6 +35736,7 @@ use_preset_vocabulary: false
 ຜູ້ໃຫ້ຮັບບັບຕິດສະມາ	phu hai hap bap tit sa ma	1
 ຜູ້ໄກ່ເກັ່ຍ	phu kai kei	1
 ຜູ້ໄດ້ຜົນ	phu dai phon	1
+ຜູ້ໄດ້ຮັບພຣະພອນ	phu dai hap phra phon	1
 ຜູ້ໄດ້ຮັບພອນ	phu dai hap phon	1
 ຜູ້ໄດ້ຮັບອະນຸຍາດ	phu dai hap a nu nyat	1
 ຜູ້ໄຖນາ	phu thai na	1
@@ -35860,6 +36083,9 @@ use_preset_vocabulary: false
 ຝີດາດ	fi dat	1
 ຝີດິບ	fi dip	1
 ຝີປາກ	fi pak	1
+ຝີພຣະບາດ	fi phra bat	1
+ຝີພຣະຫັດ	fi phra hat	1
+ຝີພຣະໂອດ	fi phra ot	1
 ຝີມືວິເສດ	fi mue vi set	1
 ຝີລະລອກ	fi la lok	1
 ຝີຫົວເຝືອນ	fi hua fuean	1
@@ -35943,6 +36169,79 @@ use_preset_vocabulary: false
 ຝ້າຍອີ້ວ	fai io	1
 ຝ້າຍເຮືອ	fai huea	1
 ຝໍ່	fo	1
+ພຣະກະລຸນາ	phra ka lu na	1
+ພຣະກຸມມານ	phra kum man	1
+ພຣະຂະໂໜງ	phra kha nong	1
+ພຣະຄຣິດ	phra khrit	1
+ພຣະຄຳ	phra kham	1
+ພຣະຄຸນ	phra khun	1
+ພຣະຄູນ	phra khun	1
+ພຣະຈັນ	phra jan	1
+ພຣະຊົງຜູ້ສ້າງ	phra song phu sang	1
+ພຣະທີ່ນັ່ງ	phra thi nang	1
+ພຣະນິມິດ	phra ni mit	1
+ພຣະນິເວດ	phra ni vet	1
+ພຣະນີມິດ	phra ni mit	1
+ພຣະບັນຍັດ	phra ban nyat	1
+ພຣະບາດນ້ຳພຸ	phra bat nam phu	1
+ພຣະປະຖົມ	phra pa thom	1
+ພຣະປະສົງ	phra pa song	1
+ພຣະຜູ່ເປັນເຈົ້າ	phra phu pen jao	1
+ພຣະຜູ້ຊົງທຳ	phra phu song tham	1
+ພຣະຜູ້ຊົງພຣະຊົນຢູ່	phra phu song phra son yu	1
+ພຣະຜູ້ຊົງລ້ຽງດູ	phra phu song liang du	1
+ພຣະຜູ້ຊ່ວຍ	phra phu suai	1
+ພຣະຜູ້ຊ່ວຍໃຫ້ລອດ	phra phu suai hai lot	1
+ພຣະຜູ້ບີບບັງຄັບ	phra phu bip bang khap	1
+ພຣະຜູ້ບໍລິສຸດ	phra phu bo li sut	1
+ພຣະຜູ້ປະທັບ	phra phu pa thap	1
+ພຣະຜູ້ພິພາກສາ	phra phu phi phak sa	1
+ພຣະຜູ້ລ້ຽງ	phra phu liang	1
+ພຣະຜູ້ລ້ຽງໃຫຍ່	phra phu liang nyai	1
+ພຣະຜູ້ສູງສຸດ	phra phu sung sut	1
+ພຣະຜູ້ສ້າງ	phra phu sang	1
+ພຣະຜູ້ເນລະມິດສ້າງ	phra phu ne la mit sang	1
+ພຣະຜູ້ໄຖ່	phra phu thai	1
+ພຣະພອນ	phra phon	1
+ພຣະພັກ	phra phak	1
+ພຣະພິໂລດ	phra phi lot	1
+ພຣະມະຫາກະລຸນາ	phra ma ha ka lu na	1
+ພຣະຣັດຕະນະໄຕຣ	phra lat ta na trai	1
+ພຣະຣາດຊະທານ	phra lat sa than	1
+ພຣະຣາມ	phra lam	1
+ພຣະລາດຊະກິດ	phra lat sa kit	1
+ພຣະລືສີ	phra lue si	1
+ພຣະວັດຈະນະ	phra vat ja na	1
+ພຣະວາຈາ	phra va ja	1
+ພຣະສັນຍາ	phra san nya	1
+ພຣະຫັດ	phra hat	1
+ພຣະອາແມ່ນ	phra a maen	1
+ພຣະເຄາະ	phra kho	1
+ພຣະເນດ	phra net	1
+ພຣະເປັນເຈົ້າ	phra pen jao	1
+ພຣະເມຊີອາ	phra me si a	1
+ພຣະເມດຕາ	phra met ta	1
+ພຣະເມສານ້ອຍ	phra me sa noi	1
+ພຣະເຢຊູຄຣິດ	phra ye su khrit	1
+ພຣະເຢຊູຄຣິດເຈົ້າ	phra ye su khrit jao	1
+ພຣະເຢຊູເຈົ້າ	phra ye su jao	1
+ພຣະເຢໂຮວາ	phra ye ho va	1
+ພຣະເຢໂຮວາຊາໂລມ	phra ye ho va sa lom	1
+ພຣະເອກ	phra ek	1
+ພຣະແທ້	phra thae	1
+ພຣະໄຕຣປີດົກ	phra trai pi dok	1
+ພຣັອກຊີ່	phrok si	1
+ພຣາມນີ	phram ni	1
+ພຣາໂດ້	phra do	1
+ພຣິນຕິງ	phrin ting	1
+ພຣີມ	phrim	1
+ພຣີເດເຕີ	phri de toe	1
+ພຣີເມຍຫຼີກ	phri mia lik	1
+ພຣີເວດດິງ	phri vet ding	1
+ພຣີໂຫຼດ	phri lot	1
+ພຣຸນ	phrun	1
+ພຣົມຮັກສາ	phrom hak sa	1
+ພຣົມໂລກ	phrom lok	1
 ພວກກິນຜັກ	phuak kin phak	1
 ພວກຂະບົດ	phuak kha bot	1
 ພວກຄັນທັບ	phuak khan thap	1
@@ -36015,6 +36314,7 @@ use_preset_vocabulary: false
 ພະກຸມານ	pha ku man	1
 ພະຂີນາສົບ	pha khi na sop	1
 ພະຂ້ຽວແກ້ວ	pha khiao kaeo	1
+ພະຄຣິດ	pha khrit	1
 ພະຄະວະດີ	pha kha va di	1
 ພະຄະວັດ	pha kha vat	1
 ພະຄະວາ	pha kha va	1
@@ -37200,6 +37500,7 @@ use_preset_vocabulary: false
 ພໍຕົກກາງຄືນມາ	pho tok kang khuen ma	1
 ພໍຕົວ	pho tua	1
 ພໍປະມານນີ້	pho pa man ni	1
+ພໍພຣະໄທ	pho phra thai	1
 ພໍພັກ	pho phak	1
 ພໍພາສົມ	pho pha som	1
 ພໍຢູ່	pho yu	1
@@ -37279,6 +37580,11 @@ use_preset_vocabulary: false
 ພໍ່ໝ້າຍ	pho mai	1
 ພໍ້ວໍ້	pho vo	1
 ພໍ້ວໍ້ແພ້ແວ້	pho vo phae vae	1
+ຟຣິທາວ	fri thao	1
+ຟຣີທາວ	fri thao	1
+ຟຣີແມນ	fri maen	1
+ຟຣີແວ	fri vae	1
+ຟຣຸດ	frut	1
 ຟອກຜ້າ	fok pha	1
 ຟອກມາລິນ	fok ma lin	1
 ຟອກສະບູ	fok sa bu	1
@@ -37523,6 +37829,7 @@ use_preset_vocabulary: false
 ຟໍ່	fo	1
 ຟໍ່ຟໍ່	fo fo	1
 ມວກ	muak	1
+ມວຍກຣາເຕ	muai kra te	1
 ມວຍຕົ້ມ	muai tom	1
 ມວຍຜົມ	muai phom	1
 ມວຍວັດ	muai vat	1
@@ -38023,6 +38330,7 @@ use_preset_vocabulary: false
 ມັນບອກບໍຝັ່ງ	man bok bo fang	1
 ມັນປູ	man pu	1
 ມັນປ່າ	man pa	1
+ມັນຝຣັ່ງ	man frang	1
 ມັນຟ້ອງຂ້ອຍ	man fong khoi	1
 ມັນມື	man mue	1
 ມັນມືດມົວ	man muet mua	1
@@ -38111,6 +38419,7 @@ use_preset_vocabulary: false
 ມາດຕາວັດທາງຍາວ	mat ta vat thang nyao	1
 ມາດຕາສ່ວນ	mat ta suan	1
 ມາດຕາສ້າງຕວງວັດ	mat ta sang tuang vat	1
+ມາດຕາເມຕຣິກ	mat ta me trik	1
 ມາດມາດ	mat mat	1
 ມາດວ່າ	mat va	1
 ມາດສະດ້າ	mat sa da	1
@@ -38120,6 +38429,7 @@ use_preset_vocabulary: false
 ມາດເຮັດ	mat het	1
 ມາດແມ່ນ	mat maen	1
 ມາດໝາຍ	mat mai	1
+ມາຕຣີ	ma tri	1
 ມາຕັງ	ma tang	1
 ມາຕາມນັດ	ma tam nat	1
 ມາຕາມະຫະ	ma ta ma ha	1
@@ -38284,6 +38594,7 @@ use_preset_vocabulary: false
 ມິກໂດນ	mik don	1
 ມິກໂຣນ	mik lon	1
 ມິກໂລດ	mik lot	1
+ມິຄຣອນ	mi khron	1
 ມິຄະລຸທະກະ	mi kha lu tha ka	1
 ມິຄະລຸທິກະ	mi kha lu thi ka	1
 ມິຄະສັນຍີ	mi kha san nyi	1
@@ -38367,6 +38678,8 @@ use_preset_vocabulary: false
 ມິຫຍັງ	mi nyang	1
 ມິເຊຍ	mi sia	1
 ມິເລໂທ	mi le tho	1
+ມິໂຄຣກຣາມ	mi khrok lam	1
+ມິໂຄຣລິດ	mi khro lit	1
 ມິໃຊ້	mi sai	1
 ມິ່ງມະເຫສີ	ming ma he si	1
 ມິ່ງມະເຫຼັກ	ming ma lek	1
@@ -38511,6 +38824,7 @@ use_preset_vocabulary: false
 ມີແທ້	mi thae	1
 ມີແນວເປັນໄປ	mi naeo pen pai	1
 ມີແວວ	mi vaeo	1
+ມີໂກຣໂຟນ	mi kro fon	1
 ມີໃຈເຜື່ອແຜ່	mi jai phuea phae	1
 ມີໃຈໃສ່	mi jai sai	1
 ມີໃຈໃຫຍ່	mi jai nyai	1
@@ -39557,6 +39871,7 @@ use_preset_vocabulary: false
 ຣັດດາຍ	lat dai	1
 ຣັດຕະນະບັນລັງ	lat ta na ban lang	1
 ຣັດຕະນະໄຕ	lat ta na tai	1
+ຣັດຕະນະໄຕຣ	lat ta na trai	1
 ຣັດຖະການ	lat tha kan	1
 ຣັດຖະສາດ	lat tha sat	1
 ຣັດສະພາ	lat sa pha	1
@@ -39893,6 +40208,7 @@ use_preset_vocabulary: false
 ລະມານ	la man	1
 ລະມີ	la mi	1
 ລະມຸດ	la mut	1
+ລະມຸດຝຣັ່ງ	la mut frang	1
 ລະມຸນ	la mun	1
 ລະມ່ອຍ	la moi	1
 ລະຢ່າງ	la yang	1
@@ -40041,6 +40357,7 @@ use_preset_vocabulary: false
 ລັດທິນາຍທືນ	lat thi nai thuen	1
 ລັດທິນິຍົມຊາດ	lat thi ni nyom sat	1
 ລັດທິປະຊາທິປະໄຕ	lat thi pa sa thi pa tai	1
+ລັດທິພຣາມ	lat thi phram	1
 ລັດທິລົ້ມເລີກ	lat thi lom loek	1
 ລັດທິລ່າເມືອງຂຶ້ນ	lat thi la mueang khuen	1
 ລັດທີແກ້	lat thi kae	1
@@ -40219,6 +40536,7 @@ use_preset_vocabulary: false
 ລາດຊາວັງ	lat sa vang	1
 ລາດຕະວັນ	lat ta van	1
 ລາດນ້ຳ	lat nam	1
+ລາດພຣ້າວ	lat phrao	1
 ລາດຟາດ	lat fat	1
 ລາດຢາງ	lat yang	1
 ລາດສະບັນລັງ	lat sa ban lang	1
@@ -40427,6 +40745,7 @@ use_preset_vocabulary: false
 ລີເກຍ	li kia	1
 ລີເຊຍ	li sia	1
 ລີເດຍ	li dia	1
+ລີເບຣວິນເລ	li bre vin le	1
 ລີເບີເຣັຍ	li boe lei	1
 ລີເບເຣັຍ	li be lei	1
 ລີເລືອ	li luea	1
@@ -41050,6 +41369,7 @@ use_preset_vocabulary: false
 ວອກແວກ	vok vaek	1
 ວອງແວງ	vong vaeng	1
 ວອຍ	voi	1
+ວອຍພຣະພອນ	voi phra phon	1
 ວອຍວອຍ	voi voi	1
 ວອດລ້ອມ	vot lom	1
 ວອດວາຍ	vot vai	1
@@ -41591,6 +41911,7 @@ use_preset_vocabulary: false
 ວິລະບູລຸດ	vi la bu lut	1
 ວິລະມະນະ	vi la ma na	1
 ວິລະວະ	vi la va	1
+ວິລະສັດຕຣີ	vi la sat tri	1
 ວິລັດ	vi lat	1
 ວິລາຄະ	vi la kha	1
 ວິລານ	vi lan	1
@@ -41835,6 +42156,8 @@ use_preset_vocabulary: false
 ວໍໂລເດຍ	vo lo dia	1
 ວໍ່	vo	1
 ວໍ້	vo	1
+ສຣະບຸຣີ	sra bu li	1
+ສຣິລັງກາ	sri lang ka	1
 ສວກສະເນ	suak sa ne	1
 ສວຍລວຍ	suai luai	1
 ສວຍເອົາ	suai ao	1
@@ -41974,6 +42297,7 @@ use_preset_vocabulary: false
 ສອບແສບ	sop saep	1
 ສອບໄລ່	sop lai	1
 ສອມລອມ	som lom	1
+ສະກຣີນ	sa krin	1
 ສະກອຍ	sa koi	1
 ສະກະຕະ	sa ka ta	1
 ສະກະທາຄາມີ	sa ka tha kha mi	1
@@ -42098,6 +42422,8 @@ use_preset_vocabulary: false
 ສະດົນ	sa don	1
 ສະດົມ	sa dom	1
 ສະດໍ	sa do	1
+ສະຕຣີ	sa tri	1
+ສະຕຣີດ	sa trit	1
 ສະຕະກະ	sa ta ka	1
 ສະຕະນາຄະນະຫຸດ	sa ta na kha na hut	1
 ສະຕະບາດ	sa ta bat	1
@@ -42254,6 +42580,7 @@ use_preset_vocabulary: false
 ສະບາຍດີຕອນເຊົ້າ	sa bai di ton sao	1
 ສະບາຍດີຕອນແລງ	sa bai di ton laeng	1
 ສະບາຍດີບໍ່	sa bai di bo	1
+ສະບາຍພຣະໄທ	sa bai phra thai	1
 ສະບານ	sa ban	1
 ສະບານນ້ຳ	sa ban nam	1
 ສະບາບ	sa bap	1
@@ -42319,9 +42646,11 @@ use_preset_vocabulary: false
 ສະພາຣາດ	sa pha lat	1
 ສະພາລັດຖະມຸນຕີ	sa pha lat tha mun ti	1
 ສະພາລາຊະມົນຕີ	sa pha la sa mon ti	1
+ສະພາລາດຊະມົນຕຣີ	sa pha lat sa mon tri	1
 ສະພາລາສະດອນ	sa pha la sa don	1
 ສະພາວະການ	sa pha va kan	1
 ສະພາສາມັນ	sa pha sa man	1
+ສະພາອົງຄະມົນຕຣີ	sa pha ong kha mon tri	1
 ສະພາຮ່າງລັດຖະທຳມະນູນ	sa pha hang lat tha tham ma nun	1
 ສະພາເທດສະບານ	sa pha thet sa ban	1
 ສະພາເສດຖະກິດແຫ່ງຊາດ	sa pha set tha kit ngae sat	1
@@ -42588,6 +42917,7 @@ use_preset_vocabulary: false
 ສະຫງວນລິກຂະສິດ	sa nguan lik kha sit	1
 ສະຫງວນສິດທິ	sa nguan sit thi	1
 ສະຫງວນອາຊີບ	sa nguan a sip	1
+ສະຫງວນເງິນຕຣາຕ່າງປະເທດ	sa nguan ngoen tra tang pa thet	1
 ສະຫງວນເງິນຕາຕ່າງປະເທດ	sa nguan ngoen ta tang pa thet	1
 ສະຫງວນໃດສະຫງວນໜຶ່ງ	sa nguan dai sa nguan nueng	1
 ສະຫງັນງັນ	sa ngan ngan	1
@@ -42798,9 +43128,12 @@ use_preset_vocabulary: false
 ສະເນ່ຫາ	sa ne ha	1
 ສະເບັງ	sa beng	1
 ສະເບີຍ	sa boei	1
+ສະເປກຕຣຳ	sa pek tram	1
+ສະເປຣດຊີດ	sa pret sit	1
 ສະເປີມ	sa poem	1
 ສະເພາະຄາວ	sa pho khao	1
 ສະເພາະນັກຮຽນ	sa pho nak hian	1
+ສະເພາະພຣະພັກ	sa pho phra phak	1
 ສະເພາະລາຍ	sa pho lai	1
 ສະເພາະເດັກນ້ອຍ	sa pho dek noi	1
 ສະເພາະເໝາະສົມ	sa pho mo som	1
@@ -43158,6 +43491,7 @@ use_preset_vocabulary: false
 ສັງທາຣີນມະສົບ	sang tha lin ma sop	1
 ສັງທໍຄຳ	sang tho kham	1
 ສັງບອນ	sang bon	1
+ສັງມົນຕຣີ	sang mon tri	1
 ສັງລາລະວັດ	sang la la vat	1
 ສັງວັດ	sang vat	1
 ສັງວັດທະຍາຍ	sang vat tha nyai	1
@@ -43302,6 +43636,7 @@ use_preset_vocabulary: false
 ສັດສະຍະ	sat sa nya	1
 ສັດສະດີ	sat sa di	1
 ສັດສະດົກ	sat sa dok	1
+ສັດສະຕຣະ	sat sa tra	1
 ສັດສະຕະ	sat sa ta	1
 ສັດສະຕະກຳ	sat sa ta kam	1
 ສັດສະຕະທິດຖິ	sat sa ta thit thi	1
@@ -43546,6 +43881,7 @@ use_preset_vocabulary: false
 ສັມພັດສະຣະ	sam phat sa la	1
 ສັມພັນທະກາຣົກ	sam phan tha ka lok	1
 ສັມພັນທະພາບ	sam phan tha phap	1
+ສັມພັນທະໄມຕຣີ	sam phan tha mai tri	1
 ສັມພັນທາງໃຈ	sam phan thang jai	1
 ສັມພາດໜັງສືພິມ	sam phat nang sue phim	1
 ສັມພາຣະ	sam pha la	1
@@ -43687,6 +44023,7 @@ use_preset_vocabulary: false
 ສາຍບັນທັດ	sai ban that	1
 ສາຍບົວ	sai bua	1
 ສາຍປ່ານ	sai pan	1
+ສາຍພຣະເນດ	sai phra net	1
 ສາຍພວນ	sai phuan	1
 ສາຍພາຍ	sai phai	1
 ສາຍພານ	sai phan	1
@@ -43756,6 +44093,7 @@ use_preset_vocabulary: false
 ສາດນ້ຳ	sat nam	1
 ສາດຟູກ	sat fuk	1
 ສາດວິສຸວັດ	sat vi su vat	1
+ສາດສະຕຣາ	sat sa tra	1
 ສາດສະນາ	sat sa na	1
 ສາດສະນິຍະ	sat sa ni nya	1
 ສາດສະໂນວາດ	sat sa no vat	1
@@ -44097,6 +44435,7 @@ use_preset_vocabulary: false
 ສຳພັນທະ	sam phan tha	1
 ສຳພັນທະກາຣົກ	sam phan tha ka lok	1
 ສຳພັນທະພາບ	sam phan tha phap	1
+ສຳພັນທະໄມຕຣີ	sam phan tha mai tri	1
 ສຳພັນທະໄມຕີ	sam phan tha mai ti	1
 ສຳພັນທາງການທູດ	sam phan thang kan thut	1
 ສຳພັນທາງໃຈ	sam phan thang jai	1
@@ -44322,6 +44661,7 @@ use_preset_vocabulary: false
 ສິນໄຖ່	sin thai	1
 ສິນໄໝ	sin mai	1
 ສິນໄໝທົດແທນ	sin mai thot thaen	1
+ສິບຕຣີ	sip tri	1
 ສິບບອກ	sip bok	1
 ສິບປາຍ	sip pai	1
 ສິບປີປາຍ	sip pi pai	1
@@ -44501,6 +44841,7 @@ use_preset_vocabulary: false
 ສີນ້ຳມັນ	si nam man	1
 ສີບໍ່ຕົກ	si bo tok	1
 ສີປາກ	si pak	1
+ສີພຣະຫັດ	si phra hat	1
 ສີພອຍ	si phoi	1
 ສີຟ້າທະເລ	si fa tha le	1
 ສີຟ້າອ່ອນ	si fa on	1
@@ -44906,6 +45247,7 @@ use_preset_vocabulary: false
 ສຸຣິຍະເຄາະ	su li nya kho	1
 ສຸຣິຍັນ	su li nyan	1
 ສຸຣິຍຸ	su li nyu	1
+ສຸຣິຍຸປຣາຄາ	su li nyu pra kha	1
 ສຸຣິຍົ່ງ	su li nyong	1
 ສຸຣິນາເມ	su li na me	1
 ສຸຣິໂຍ	su li nyo	1
@@ -45088,8 +45430,10 @@ use_preset_vocabulary: false
 ສົນທັດ	son that	1
 ສົນທິດ	son thit	1
 ສົນທິສັນຍາທາງທະຫານ	son thi san nya thang tha han	1
+ສົນທິສັນຍາທາງໄມຕຣີ	son thi san nya thang mai tri	1
 ສົນທິສັນຍາປ້ອງກັນເອເຊຍຕະເວັນອອກສຽງໃຕ້	son thi san nya pong kan e sia ta ven ok siang tai	1
 ສົນທົນ	son thon	1
+ສົນພຣະໄທ	son phra thai	1
 ສົນລົນສົນລ້າວ	son lon son lao	1
 ສົນສໍ້	son so	1
 ສົນເຂັມ	son khem	1
@@ -45296,6 +45640,8 @@ use_preset_vocabulary: false
 ສຽງຈັກຈັ່ນ	siang jak jan	1
 ສຽງຊະໂກ	siang sa ko	1
 ສຽງຊ້າງແຜດ	siang sang phaet	1
+ສຽງດົນຕຣີ	siang don tri	1
+ສຽງຕຣີ	siang tri	1
 ສຽງຕົບມື	siang top mue	1
 ສຽງທອງ	siang thong	1
 ສຽງນົກເຂົາ	siang nok khao	1
@@ -45629,6 +45975,7 @@ use_preset_vocabulary: false
 ຫຍ້າບົ້ງຫານ	nya bong han	1
 ຫຍ້າປາວ	nya pao	1
 ຫຍ້າປ້ອງ	nya pong	1
+ຫຍ້າຝຣັ່ງ	nya frang	1
 ຫຍ້າມເກົ່າ	nyam kao	1
 ຫຍ້າຫຼັບມືນ	nya lap muen	1
 ຫຍ້າເຂົ້ານົກ	nya khao nok	1
@@ -45858,9 +46205,15 @@ use_preset_vocabulary: false
 ຫີນແດງ	hin daeng	1
 ຫີນໂມ້	hin mo	1
 ຫີນໂມ້ແປ້ງ	hin mo paeng	1
+ຫີບຂອງພຣະຜູ້ເປັນເຈົ້າ	hip khong phra phu pen jao	1
+ຫີບຂອງພຣະເຈົ້າ	hip khong phra jao	1
+ຫີບຂອງພຣະເຢໂຮວາ	hip khong phra ye ho va	1
+ຫີບພຣະໂອວາດ	hip phra o vat	1
 ຫີບພັນທະສັນຍາ	hip phan tha san nya	1
 ຫີບສົບ	hip sop	1
 ຫີບສຽງ	hip siang	1
+ຫີບແຫ່ງພຣະເຈົ້າ	hip ngae phra jao	1
+ຫີບແຫ່ງພຣະເຢໂຮວາ	hip ngae phra ye ho va	1
 ຫີວ	hio	1
 ຫີເຕົ່າ	hi tao	1
 ຫີ່	hi	1
@@ -46690,6 +47043,7 @@ use_preset_vocabulary: false
 ອະໄວຍະວະຫາຍໃຈ	a vai nya va hai jai	1
 ອະໄຫຼ່	a lai	1
 ອະໜາດ	a nat	1
+ອັກກຣາ	ak kra	1
 ອັກກາດ	ak kat	1
 ອັກກຸບ	ak kup	1
 ອັກຂະ	ak kha	1
@@ -46866,6 +47220,7 @@ use_preset_vocabulary: false
 ອັດທະພາກ	at tha phak	1
 ອັດທະມາດ	at tha mat	1
 ອັດທະມົນທົນ	at tha mon thon	1
+ອັດທະສຣະ	at tha sra	1
 ອັດທາຍຸ	at tha nyu	1
 ອັດທີ່	at thi	1
 ອັດນາ	at na	1
@@ -46922,6 +47277,7 @@ use_preset_vocabulary: false
 ອັນຍະເດຍລະຖີ	an nya dia la thi	1
 ອັນດາໂຣນີໂກ	an da lo ni ko	1
 ອັນດີເອນ	an di en	1
+ອັນຕຣາຊາວ	an tra sao	1
 ອັນຕະຄັດ	an ta khat	1
 ອັນຕະພານ	an ta phan	1
 ອັນຕະລະທານ	an ta la than	1
@@ -47021,6 +47377,7 @@ use_preset_vocabulary: false
 ອາຂະຍານ	a kha nyan	1
 ອາຂີມ	a khim	1
 ອາຂີໂປ	a khi po	1
+ອາຄຣິປາ	a khri pa	1
 ອາຄະເນ	a kha ne	1
 ອາຄະໂບ	a kha bo	1
 ອາຄາດ	a khat	1
@@ -47059,6 +47416,7 @@ use_preset_vocabulary: false
 ອາຊາເຊັນ	a sa sen	1
 ອາຊາເຣລາ	a sa le la	1
 ອາຊາໄນ	a sa nai	1
+ອາຊິນກຣິດ	a sin krit	1
 ອາຊີຊາ	a si sa	1
 ອາຊີມາ	a si ma	1
 ອາຊີວົກ	a si vok	1
@@ -47222,6 +47580,7 @@ use_preset_vocabulary: false
 ອາພັດສະລະ	a phat sa la	1
 ອາພັບ	a phap	1
 ອາພາກອນ	a pha kon	1
+ອາຟຣິກັນ	a fri kan	1
 ອາຟັກຊາດ	a fak sat	1
 ອາຟາຣາ	a fa la	1
 ອາຟີຢາ	a fi ya	1
@@ -47458,6 +47817,7 @@ use_preset_vocabulary: false
 ອາໄຫຼ່	a lai	1
 ອາໝວຍ	a muai	1
 ອຳທຳ	am tham	1
+ອຳນວຍພຣະພອນ	am nuai phra phon	1
 ອຳນວຍພອນ	am nuai phon	1
 ອຳພັນທອງ	am phan thong	1
 ອຳຟີໂປລີ	am fi po li	1
@@ -47577,6 +47937,7 @@ use_preset_vocabulary: false
 ອິວ	io	1
 ອິວະໂນວິດ	i va no vit	1
 ອິວາໂນວິດ	i va no vit	1
+ອິສຣາເອນ	i sra en	1
 ອິສະກາ	i sa ka	1
 ອິສະກາຣີອົດ	i sa ka li ot	1
 ອິສະມາກີຢາ	i sa ma ki ya	1
@@ -47634,6 +47995,7 @@ use_preset_vocabulary: false
 ອີຣາວັດດີ	i la vat di	1
 ອີຣີ	i li	1
 ອີຣີຢາ	i li ya	1
+ອີຣີເຕຣຍ	i li tria	1
 ອີຣູ	i lu	1
 ອີລາຍ	i lai	1
 ອີລີນາ	i li na	1
@@ -47906,19 +48268,23 @@ use_preset_vocabulary: false
 ອົງຜູ້ບໍລິສຸດ	ong phu bo li sut	1
 ອົງຜູ້ສູງສຸດ	ong phu sung sut	1
 ອົງຜູ້ສູງເດັ່ນ	ong phu sung den	1
+ອົງພຣະຜູ້ເປັນເຈົ້າ	ong phra phu pen jao	1
 ອົງຣາຊະ	ong la sa	1
 ອົງສັນຕິລາດ	ong san ti lat	1
 ອົງສູງສຸດ	ong sung sut	1
 ອົງອານຸພາບ	ong a nu phap	1
 ອົງເພັດຊະຄາດ	ong phet sa khat	1
 ອົງໜຶ່ງອົງໃດ	ong nueng ong dai	1
+ອົດກັ້ນພຣະໄທ	ot kan phra thai	1
 ອົດກັ້ນໃຈ	ot kan jai	1
 ອົດຕາຍ	ot tai	1
 ອົດຕາວາ	ot ta va	1
 ອົດທິພົນ	ot thi phon	1
+ອົດພຣະໄທ	ot phra thai	1
 ອົດສະໂລ	ot sa lo	1
 ອົດສາ	ot sa	1
 ອົດສູ	ot su	1
+ອົດສໍຕຣາລີ	ot so tra li	1
 ອົດຫຼັບອົດນອນ	ot lap ot non	1
 ອົດອອມ	ot om	1
 ອົດອາຫານ	ot a han	1
@@ -48095,6 +48461,7 @@ use_preset_vocabulary: false
 ຮອງຜູ້ບັນຊາການທະຫານບົກ	hong phu ban sa kan tha han bok	1
 ຮອງຜູ້ບັນຊາການທະຫານອາກາດ	hong phu ban sa kan tha han a kat	1
 ຮອງຜູ້ບັນຊາການທະຫານເຮືອ	hong phu ban sa kan tha han huea	1
+ຮອງພຣະບາດ	hong phra bat	1
 ຮອງພື້ນ	hong phuen	1
 ຮອງລັດຖະມົນຕີຊ່ວຍວ່າການ	hong lat tha mon ti suai va kan	1
 ຮອງອະທິການບໍດີ	hong a thi kan bo di	1
@@ -48932,6 +49299,7 @@ use_preset_vocabulary: false
 ຮ້ອຍໜຶ່ງ	hoi nueng	1
 ຮ້ອນຕົວ	hon tua	1
 ຮ້ອນທ້ອງ	hon thong	1
+ຮ້ອນພຣະໄທ	hon phra thai	1
 ຮ້ອນຟ້າວ	hon fao	1
 ຮ້ອນອາດ	hon at	1
 ຮ້ອນອົກ	hon ok	1
@@ -49035,6 +49403,8 @@ use_preset_vocabulary: false
 ເກມາລີ	ke ma li	1
 ເກມູເອນ	ke mu en	1
 ເກມເມີ	kem moe	1
+ເກຣ	kre	1
+ເກຣດເດນ	kret den	1
 ເກຣະ	ke la	1
 ເກຣານ	ke lan	1
 ເກຣິຊີມ	ke li sim	1
@@ -49491,6 +49861,7 @@ use_preset_vocabulary: false
 ເຂົ້າງັນ	khao ngan	1
 ເຂົ້າຈີ່ຕົກມືລິງ	khao ji tok mue ling	1
 ເຂົ້າຈີ່ໄຮ້ເຊື້ອແປ້ງ	khao ji hai suea paeng	1
+ເຂົ້າຈີ່ໜ້າພຣະພັກ	khao ji na phra phak	1
 ເຂົ້າຈ້າວ	khao jao	1
 ເຂົ້າຈ້ຳ	khao jam	1
 ເຂົ້າຊົງ	khao song	1
@@ -49545,6 +49916,7 @@ use_preset_vocabulary: false
 ເຂົ້າຜຽນ	khao phian	1
 ເຂົ້າຝັກ	khao fak	1
 ເຂົ້າຝັງ	khao fang	1
+ເຂົ້າພຣະໄທ	khao phra thai	1
 ເຂົ້າພອງ	khao phong	1
 ເຂົ້າພະເຂົ້ານາງ	khao pha khao nang	1
 ເຂົ້າພັກໂຮງແຮມ	khao phak hong haem	1
@@ -49711,6 +50083,8 @@ use_preset_vocabulary: false
 ເຄມາຣິມ	khe ma lim	1
 ເຄມີພັນ	khe mi phan	1
 ເຄມົດ	khe mot	1
+ເຄຣ	khre	1
+ເຄຣດິດກາດ	khre dit kat	1
 ເຄຣະຊາ	khe la sa	1
 ເຄຣາຊາ	khe la sa	1
 ເຄຣຸບ	khe lup	1
@@ -49936,6 +50310,7 @@ use_preset_vocabulary: false
 ເຄື່ອງທີວີ	khueang thi vi	1
 ເຄື່ອງທຽບສຽງ	khueang thiap siang	1
 ເຄື່ອງນອນ	khueang non	1
+ເຄື່ອງນຸ່ງຂອງພຣະອົງ	khueang nung khong phra ong	1
 ເຄື່ອງນ້ຳມັນ	khueang nam man	1
 ເຄື່ອງນ້ຳອົບ	khueang nam op	1
 ເຄື່ອງບວງສວງ	khueang buang suang	1
@@ -49957,6 +50332,7 @@ use_preset_vocabulary: false
 ເຄື່ອງບູຊາແກວ່ງ	khueang bu sa kuaeng	1
 ເຄື່ອງບູຊາແກວ່ງຖວາຍ	khueang bu sa kuaeng thuai	1
 ເຄື່ອງບູຊາໂມທະນາ	khueang bu sa mo tha na	1
+ເຄື່ອງບູຊາໂມທະນາພຣະຄຸນ	khueang bu sa mo tha na phra khun	1
 ເຄື່ອງບູຊາໄຖ່ການລະເມີດ	khueang bu sa thai kan la moet	1
 ເຄື່ອງບູຊາໄຖ່ບາບ	khueang bu sa thai bap	1
 ເຄື່ອງບູຊາໄຖ່ບາບລຶບລ້າງມົນທິນ	khueang bu sa thai bap luep lang mon thin	1
@@ -50074,6 +50450,7 @@ use_preset_vocabulary: false
 ເຄື່ອງໂທລະສັບ	khueang tho la sap	1
 ເຄື່ອງໂທລະສັບພ່ວງ	khueang tho la sap phuang	1
 ເຄື່ອງໂທລະເລກ	khueang tho la lek	1
+ເຄື່ອງໂມທະນາພຣະຄຸນ	khueang mo tha na phra khun	1
 ເຄື່ອງໂມ້	khueang mo	1
 ເຄື່ອງໂສໂຄກ	khueang so khok	1
 ເຄື່ອງໃຈ	khueang jai	1
@@ -50600,6 +50977,7 @@ use_preset_vocabulary: false
 ເຊີວິດ	soe vit	1
 ເຊີເຊີມ	soe soem	1
 ເຊີເວ	soe ve	1
+ເຊີໄພຣ້	soe phrai	1
 ເຊີໄພ້	soe phai	1
 ເຊີ່	soe	1
 ເຊີ່ນ	soen	1
@@ -50824,6 +51202,8 @@ use_preset_vocabulary: false
 ເດບີ	de bi	1
 ເດມາ	de ma	1
 ເດມາຣີອົນ	de ma li on	1
+ເດຣ	dre	1
+ເດຣຍ໌	dre	1
 ເດຣະສານ	de la san	1
 ເດຣະເບ	de la be	1
 ເດຣ໌	de	1
@@ -50982,6 +51362,7 @@ use_preset_vocabulary: false
 ເຕບາລີຢາ	te ba li ya	1
 ເຕມາ	te ma	1
 ເຕມານ	te man	1
+ເຕຣ	tre	1
 ເຕຣະຕຽວ	te la tiao	1
 ເຕຣາ	te la	1
 ເຕຣາຕຽວ	te la tiao	1
@@ -51223,6 +51604,7 @@ use_preset_vocabulary: false
 ເທພະມົນ	the pha mon	1
 ເທມ	them	1
 ເທມາເສັກ	the ma sek	1
+ເທຣ	thre	1
 ເທວ	theo	1
 ເທວະຊີບ	the va sip	1
 ເທວະທັດ	the va that	1
@@ -51230,6 +51612,7 @@ use_preset_vocabulary: false
 ເທວະທັມ	the va tham	1
 ເທວະທຳ	the va tham	1
 ເທວະທິດາ	the va thi da	1
+ເທວະນາຄຣີ	the va na khri	1
 ເທວະນາຄີ	the va na khi	1
 ເທວະບຸດ	the va but	1
 ເທວະພາວະ	the va pha va	1
@@ -51501,6 +51884,7 @@ use_preset_vocabulary: false
 ເບດັດ	be dat	1
 ເບດານ	be dan	1
 ເບທູເອນ	be thu en	1
+ເບນກຣາດ	ben krat	1
 ເບນກັນລະຍານີ	ben kan la nya ni	1
 ເບນຈາງຄະປະດິດ	ben jang kha pa dit	1
 ເບນຈາມິນ	ben ja min	1
@@ -51524,6 +51908,7 @@ use_preset_vocabulary: false
 ເບບີ້ມາຍ	be bi mai	1
 ເບບີ້ອອຍ	be bi oi	1
 ເບບີ້ໂຮມ	be bi hom	1
+ເບຣ	bre	1
 ເບຣາກາ	be la ka	1
 ເບຣາຢາ	be la ya	1
 ເບຣິ	be li	1
@@ -51830,9 +52215,11 @@ use_preset_vocabulary: false
 ເປມ	pem	1
 ເປມສັກ	pem sak	1
 ເປມິກາ	pe mi ka	1
+ເປຣ	pre	1
 ເປຣາຊີມ	pe la sim	1
 ເປຣິຊີ	pe li si	1
 ເປຣູດາ	pe lu da	1
+ເປຣໂຕເຣຍ	pre to lia	1
 ເປລາຕີຢາ	pe la ti ya	1
 ເປລາຢາ	pe la ya	1
 ເປລາລີຢາ	pe la li ya	1
@@ -52278,6 +52665,7 @@ use_preset_vocabulary: false
 ເພນນິນຊູລ່າ	phen nin su la	1
 ເພນເຮົ້າ	phen hao	1
 ເພບ	phep	1
+ເພຣ	phre	1
 ເພຣີ	phe li	1
 ເພລາ	phe la	1
 ເພລີ	phe li	1
@@ -52396,6 +52784,7 @@ use_preset_vocabulary: false
 ເຟດສ໌	fet	1
 ເຟນ	fen	1
 ເຟມ	fem	1
+ເຟຣ	fre	1
 ເຟວິເຢ	fe vi ye	1
 ເຟັກ	fek	1
 ເຟັນແຂ້ວ	fen khaeo	1
@@ -52456,6 +52845,8 @@ use_preset_vocabulary: false
 ເມດີເຕລະເນ	me di te la ne	1
 ເມດເຊນເຈີ	met sen joe	1
 ເມດໄຕ	met tai	1
+ເມຕຣິກ	me trik	1
+ເມຕຣີ	me tri	1
 ເມຕາໄບຊັນໄຟ	me ta bai san fai	1
 ເມຖຸນາ	me thu na	1
 ເມທະ	me tha	1
@@ -52541,6 +52932,7 @@ use_preset_vocabulary: false
 ເມືອງນອກ	mueang nok	1
 ເມືອງນອນ	mueang non	1
 ເມືອງນ້ອງ	mueang nong	1
+ເມືອງຝຣັ່ງ	mueang frang	1
 ເມືອງຟ້າ	mueang fa	1
 ເມືອງຫໍ້	mueang ho	1
 ເມືອງຮ່ອນ	mueang hon	1
@@ -53430,6 +53822,7 @@ use_preset_vocabulary: false
 ເສຟາຣາດ	se fa lat	1
 ເສຟາວາຢິມ	se fa va yim	1
 ເສມຫະ	sem ha	1
+ເສຣ	sre	1
 ເສຣາ	se la	1
 ເສຣາຢາ	se la ya	1
 ເສຣີຊົນ	se li son	1
@@ -53966,6 +54359,11 @@ use_preset_vocabulary: false
 ເອປາໂຟດີໂຕ	e pa fo di to	1
 ເອປິຄູຣຽນ	e pi khu lian	1
 ເອປີກູຣຽວ	e pi ku liao	1
+ເອຟຣາດ	e frat	1
+ເອຟຣາທາ	e fra tha	1
+ເອຟຣາຢິມ	e fra yim	1
+ເອຟຣາຢີມ	e fra yim	1
+ເອຟຣາອີມ	e fra im	1
 ເອຟະລານ	e fa lan	1
 ເອຟະໂຣນ	e fa lon	1
 ເອຟາ	e fa	1
@@ -54084,6 +54482,7 @@ use_preset_vocabulary: false
 ເອິ	oe	1
 ເອິກແຕກ	oek taek	1
 ເອິງ	oeng	1
+ເອິຟຣາດ	oe frat	1
 ເອິ້ນ	oen	1
 ເອີນີ້ນ້າ	oe ni na	1
 ເອີມ	oem	1
@@ -54538,6 +54937,11 @@ use_preset_vocabulary: false
 ແກບເຂົ້າ	kaep khao	1
 ແກມອົ້ນ	kaem on	1
 ແກມໂກງ	kaem kong	1
+ແກຣ	krae	1
+ແກຣນວິວ	kraen vio	1
+ແກຣນິດ	krae nit	1
+ແກຣມມີ່	kraem mi	1
+ແກຣມມ່າ	kraem ma	1
 ແກລົດ	kae lot	1
 ແກວງ	kuaeng	1
 ແກວດ	kuaet	1
@@ -54682,6 +55086,7 @@ use_preset_vocabulary: false
 ແກ້ວນ້ຳ	kaeo nam	1
 ແກ້ວນ້ຳຄັ່ງ	kaeo nam khang	1
 ແກ້ວຜະລຶກ	kaeo pha luek	1
+ແກ້ວພຣະເນດ	kaeo phra net	1
 ແກ້ວພິທູນ	kaeo phi thun	1
 ແກ້ວພິນ	kaeo phin	1
 ແກ້ວພິລາ	kaeo phi la	1
@@ -54835,6 +55240,8 @@ use_preset_vocabulary: false
 ແຄຝອຍ	khae foi	1
 ແຄມປິ້ງ	khaem ping	1
 ແຄມປ໌	khaem	1
+ແຄມຟຣັອກ	khaem frok	1
+ແຄຣ	khrae	1
 ແຄຣອດ	khae lot	1
 ແຄຣັກເກີ	khae lak koe	1
 ແຄຣາຍ	khae lai	1
@@ -55124,6 +55531,7 @@ use_preset_vocabulary: false
 ແຕບ	taep	1
 ແຕບແຕ້ງ	taep taeng	1
 ແຕບແໝບ	taep maep	1
+ແຕຣ	trae	1
 ແຕຣ໌	tae	1
 ແຕວ	taeo	1
 ແຕສັ່ງ	tae sang	1
@@ -55290,6 +55698,7 @@ use_preset_vocabulary: false
 ແທບເປັນບ້າ	thaep pen ba	1
 ແທມ	thaem	1
 ແທມມາຣີນ	thaem ma lin	1
+ແທຣ	thrae	1
 ແທວ	thaeo	1
 ແທັກຊີ່	thaek si	1
 ແທັງ	thaeng	1
@@ -55364,6 +55773,7 @@ use_preset_vocabulary: false
 ແບດເຕີຮາວ	baet toe hao	1
 ແບດເທີນ	baet thoen	1
 ແບດເທີນຊິບ	baet thoen sip	1
+ແບນກຣາດ	baen krat	1
 ແບນຊີນ	baen sin	1
 ແບນຕີນແບນມື	baen tin baen mue	1
 ແບນມື	baen mue	1
@@ -55379,6 +55789,9 @@ use_preset_vocabulary: false
 ແບບໂຄະເຄະ	baep kho khe	1
 ແບມື	bae mue	1
 ແບມືຂໍ	bae mue kho	1
+ແບຣ	brae	1
+ແບຣນດອນ	braen don	1
+ແບຣນເນມ	braen nem	1
 ແບຣີ່	bae li	1
 ແບຣ໌	bae	1
 ແບລັກລິດ	bae lak lit	1
@@ -55486,6 +55899,8 @@ use_preset_vocabulary: false
 ແປພັກ	pae phak	1
 ແປມ	paem	1
 ແປມປາ	paem pa	1
+ແປຣ	prae	1
+ແປຣງ	praeng	1
 ແປວຄວັນ	paeo khuan	1
 ແປວຈົງອາງ	paeo jong ang	1
 ແປວນ້ຳ	paeo nam	1
@@ -55636,6 +56051,7 @@ use_preset_vocabulary: false
 ແພພົມ	phae phom	1
 ແພມົນ	phae mon	1
 ແພມ່ານ	phae man	1
+ແພຣງຊີບ	phraeng sip	1
 ແພວນ້ຳ	phaeo nam	1
 ແພວພາວ	phaeo phao	1
 ແພສະໃບບ່ຽງໂຕ່ງ	phae sa bai biang tong	1
@@ -55678,6 +56094,7 @@ use_preset_vocabulary: false
 ແຟນຊີ	faen si	1
 ແຟບ	faep	1
 ແຟມິລີ່	fae mi li	1
+ແຟຣ	frae	1
 ແຟັກ	faek	1
 ແຟ້ນ	faen	1
 ແມກ	maek	1
@@ -56163,6 +56580,7 @@ use_preset_vocabulary: false
 ແອກນ້ອຍ	aek noi	1
 ແອງຊິນ	aeng sin	1
 ແອດແລດ	aet laet	1
+ແອນດຣອຍ	aen droi	1
 ແອນດີ້	aen di	1
 ແອນດ໌	aen	1
 ແອນນິຕ້າ	aen ni ta	1
@@ -56173,6 +56591,7 @@ use_preset_vocabulary: false
 ແອບເຂົ້າ	aep khao	1
 ແອບເປີ້ນ	aep poen	1
 ແອບແອ	aep ae	1
+ແອຟຣິກາ	ae fri ka	1
 ແອຟີ	ae fi	1
 ແອຣ໌	ae	1
 ແອວກິ່ວ	aeo kio	1
@@ -56328,10 +56747,12 @@ use_preset_vocabulary: false
 ໂກມຸດ	ko mut	1
 ໂກມົນ	ko mon	1
 ໂກຢິມ	ko yim	1
+ໂກຣ	kro	1
 ໂກຣະບານ	ko la ban	1
 ໂກຣາ	ko la	1
 ໂກຣິນໂທ	ko lin tho	1
 ໂກຣີນໂທ	ko lin tho	1
+ໂກຣເກ້	kro ke	1
 ໂກລະບານ	ko la ban	1
 ໂກລະຫົນ	ko la hon	1
 ໂກລານ	ko lan	1
@@ -56463,10 +56884,12 @@ use_preset_vocabulary: false
 ໂຄມເຈ້ຍ	khom jia	1
 ໂຄມໄຟສາຍ	khom fai sai	1
 ໂຄມ່າ	kho ma	1
+ໂຄຣ	khro	1
 ໂຄຣາຊານ	kho la san	1
 ໂຄຣາດ	kho lat	1
 ໂຄຣົດ	kho lot	1
 ໂຄຣົບ	kho lop	1
+ໂຄຣເຊ	khro se	1
 ໂຄລະໂຄທາ	kho la kho tha	1
 ໂຄລົດ	kho lot	1
 ໂຄລົບ	kho lop	1
@@ -56745,6 +57168,7 @@ use_preset_vocabulary: false
 ໂດມ	dom	1
 ໂດມອນ	do mon	1
 ໂດມີນີກັນ	do mi ni kan	1
+ໂດຣ	dro	1
 ໂດຣະກາ	do la ka	1
 ໂດລ່າ	do la	1
 ໂດວສ໌	doo	1
@@ -56789,6 +57213,9 @@ use_preset_vocabulary: false
 ໂຕບົ້ງ	to bong	1
 ໂຕມ	tom	1
 ໂຕມອນ	to mon	1
+ໂຕຣ	tro	1
+ໂຕຣກີລ່ຽມ	tro ki liam	1
+ໂຕຣລັກ	tro lak	1
 ໂຕຣ໌	to	1
 ໂຕລາດ	to lat	1
 ໂຕສັ່ນ	to san	1
@@ -56880,6 +57307,8 @@ use_preset_vocabulary: false
 ໂທມະນັດ	tho ma nat	1
 ໂທມະນາດ	tho ma nat	1
 ໂທມາ	tho ma	1
+ໂທຣ	thro	1
+ໂທຣຈັນ	thro jan	1
 ໂທລະພິມ	tho la phim	1
 ໂທລະມະນາຄົມ	tho la ma na khom	1
 ໂທລະໂຄ່ງ	tho la khong	1
@@ -56947,6 +57376,8 @@ use_preset_vocabulary: false
 ໂບຕັ໋ນ	bo tan	1
 ໂບນ	bon	1
 ໂບມ	bom	1
+ໂບຣ	bro	1
+ໂບຣກເກີ	brok koe	1
 ໂບຣານ	bo lan	1
 ໂບລິ່ງ	bo ling	1
 ໂບວ	boo	1
@@ -56981,7 +57412,15 @@ use_preset_vocabulary: false
 ໂປຕີເຟຣາ	po ti fe la	1
 ໂປຕີໂອລອຍ	po ti o loi	1
 ໂປນ	pon	1
+ໂປຣ	pro	1
+ໂປຣກຣາມ	prok lam	1
+ໂປຣດັກ	pro dak	1
 ໂປຣາທາ	po la tha	1
+ໂປຣເຈັກເຕີ	pro jek toe	1
+ໂປຣແກຣມເມີ	pro kraem moe	1
+ໂປຣແກັມ	pro kaem	1
+ໂປຣແຄຣຊີອົງ	pro khrae si ong	1
+ໂປຣໂຄໂຣ	pro kho lo	1
 ໂປລານະ	po la na	1
 ໂປລິດ	po lit	1
 ໂປລິໂອ	po li o	1
@@ -57160,6 +57599,7 @@ use_preset_vocabulary: false
 ໂມເສໂຣດ	mo se lot	1
 ໂມເອໂຣ	mo e lo	1
 ໂມແມ	mo mae	1
+ໂມໂຄຣຊອບ	mo khro sop	1
 ໂມໂຣນີ	mo lo ni	1
 ໂມໂຫໂທໂສ	mo ho tho so	1
 ໂມ່	mo	1
@@ -57489,6 +57929,7 @@ use_preset_vocabulary: false
 ໂອດນີເອນ	ot ni en	1
 ໂອດເອດ	ot et	1
 ໂອດໂປດ	ot pot	1
+ໂອຕຣີດ	o trit	1
 ໂອຕັບປະ	o tap pa	1
 ໂອຕາວາ	o ta va	1
 ໂອທະການ	o tha kan	1
@@ -57513,6 +57954,7 @@ use_preset_vocabulary: false
 ໂອປາ	o pa	1
 ໂອພາດ	o phat	1
 ໂອພາປາໄສ	o pha pa sai	1
+ໂອຟຣາ	o fra	1
 ໂອຟະນີ	o fa ni	1
 ໂອຟີ	o fi	1
 ໂອມພ້ຽງ	om phiang	1
@@ -57698,6 +58140,7 @@ use_preset_vocabulary: false
 ໂຮມເຂົ້າ	hom khao	1
 ໂຮມເຂົ້າກັນ	hom khao kan	1
 ໂຮມເບ້ຍ	hom bia	1
+ໂຮມໂປຣ	hom pro	1
 ໂຮມໃຈຄວາມ	hom jai khuam	1
 ໂຮຣາມ	ho lam	1
 ໂຮຣິ	ho li	1
@@ -58290,6 +58733,8 @@ use_preset_vocabulary: false
 ໄຊຕ໌	sai	1
 ໄຊທ໌	sai	1
 ໄຊບື	sai bue	1
+ໄຊປຣັດສ໌	sai prat	1
+ໄຊປຣາດ	sai prat	1
 ໄຊມົງຄົນ	sai mong khon	1
 ໄຊມ່ອນ	sai mon	1
 ໄຊຣັດ	sai lat	1
@@ -58347,8 +58792,16 @@ use_preset_vocabulary: false
 ໄຕພາຄີ	tai pha khi	1
 ໄຕພູມ	tai phum	1
 ໄຕພົບ	tai phop	1
+ໄຕຣດາ	trai da	1
+ໄຕຣພາກ	trai phak	1
+ໄຕຣພູມ	trai phum	1
+ໄຕຣວິຊາ	trai vi sa	1
+ໄຕຣສະຣະນະຄົມ	trai sa la na khom	1
+ໄຕຣສິກຂາ	trai sik kha	1
 ໄຕຣັດ	tai lat	1
 ໄຕຣົງ	tai long	1
+ໄຕຣເວດ	trai vet	1
+ໄຕຣໂລກ	trai lok	1
 ໄຕລັກ	tai lak	1
 ໄຕລ໌	tai	1
 ໄຕວະຕິງ	tai va ting	1
@@ -58477,6 +58930,7 @@ use_preset_vocabulary: false
 ໄປບໍ່ບຸ	pai bo bu	1
 ໄປປ່າຊ້າ	pai pa sa	1
 ໄປພຸ້ນ	pai phun	1
+ໄປຣໂຕຣຽນ	prai to lian	1
 ໄປລາດຕະເວນ	pai lat ta ven	1
 ໄປວິດ	pai vit	1
 ໄປວຽກ	pai viak	1
@@ -58547,6 +59001,7 @@ use_preset_vocabulary: false
 ໄພຣັດ	phai lat	1
 ໄພຣຳ	phai lam	1
 ໄພຣິນ	phai lin	1
+ໄພຣເວດ	phrai vet	1
 ໄພຣ໌	phai	1
 ໄພລັດ	phai lat	1
 ໄພລຳ	phai lam	1
@@ -58607,7 +59062,12 @@ use_preset_vocabulary: false
 ໄມຕີພາບ	mai ti phap	1
 ໄມຕີ້ເອັກ	mai ti ek	1
 ໄມລອຍ	mai loi	1
+ໄມເກຣນ	mai kren	1
 ໄມເນິ	mai noe	1
+ໄມໂກຣໂຟນ	mai kro fon	1
+ໄມໂຄຣຊິບ	mai khro sip	1
+ໄມໂຄຣຊິມ	mai khro sim	1
+ໄມໂຄຣເວບ	mai khro vep	1
 ໄມ່	mai	1
 ໄມ້ກວັນ	mai kuan	1
 ໄມ້ກວາດ	mai kuat	1
@@ -58950,6 +59410,8 @@ use_preset_vocabulary: false
 ໄຮເນເກັ້ນ	hai ne ken	1
 ໄຮເຮືອດ	hai hueat	1
 ໄຮໂດຊັນໄຟ	hai do san fai	1
+ໄຮໂດຣລິກ	hai dro lik	1
+ໄຮໂດຣເຈັນ	hai dro jen	1
 ໄຮໄກ່	hai kai	1
 ໄຮໄຟ	hai fai	1
 ໄຮ່ນາຮົ້ວສວນ	hai na hua suan	1
@@ -59424,6 +59886,7 @@ use_preset_vocabulary: false
 ໝາຍກະບາດ	mai ka bat	1
 ໝາຍກຳນົດການ	mai kam not kan	1
 ໝາຍຕີນກາ	mai tin ka	1
+ໝາຍພຣະໄທ	mai phra thai	1
 ໝາຍລົບ	mai lop	1
 ໝາຍສຳຄັນ	mai sam khan	1
 ໝາຍຫົວ	mai hua	1

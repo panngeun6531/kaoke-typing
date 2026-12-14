@@ -119,3 +119,18 @@ def test_boost_and_overrides_words_are_normalized(tmp_path):
     o = write(tmp_path, "o.tsv", "word\tcode\nຫນ້າ\tna\n")
     assert load_boost(b) == {"ໜ້າ": 5}
     assert load_overrides(o) == [("ໜ້າ", "na")]
+
+
+# ໆ, ຯ and Lao digits are in the Lao block but never inside a dictionary word.
+@pytest.mark.parametrize("word", ["ຫຼາຍໆ", "ຯລຯ", "ກາ໑", "໒໐"])
+def test_boost_rejects_non_syllable_lao(tmp_path, word):
+    p = write(tmp_path, "b.tsv", f"word\tweight\nລາວ\t5\n{word}\t5\n")
+    with pytest.raises(TsvError, match=r"b\.tsv:3"):
+        load_boost(p)
+
+
+@pytest.mark.parametrize("word", ["ຫຼາຍໆ", "ຯລຯ", "ກາ໑", "໒໐"])
+def test_overrides_rejects_non_syllable_lao(tmp_path, word):
+    p = write(tmp_path, "o.tsv", f"word\tcode\nລາວ\tlao\n{word}\tlai\n")
+    with pytest.raises(TsvError, match=r"o\.tsv:3"):
+        load_overrides(p)

@@ -26,6 +26,8 @@ POST = frozenset("\u0eb0\u0eb2\u0eb3\u0ebd")  # ະ າ ຳ ຽ
 LO_SUBSCRIPT = "\u0ebc"  # ຼ
 FINALS = frozenset("ກງດນບມຍວ")
 H_CLUSTER = frozenset("ງຍນມລວຣ")  # consonants that ຫ can lead
+R_CLUSTER = frozenset("ກຂຄຕທປພຟຝບດສ")  # consonants that can lead ຣ (ພຣະ, ໂປຣ)
+RO = "ຣ"
 
 SYLLABLE_CHARS = CONSONANTS | LEAD | ABOVE_BELOW | TONE | POST | {LO_SUBSCRIPT}
 _MARKS = ABOVE_BELOW | TONE | POST | {LO_SUBSCRIPT}  # cannot start a syllable
@@ -129,8 +131,21 @@ def _is_h_cluster(text: str, j: int, has_lead: bool) -> bool:
     return True
 
 
+def _has_own_vowel(text: str, i: int) -> bool:
+    """True if ``text[i:]`` is (tone)* then a vowel sign or the carrier ອ."""
+    while _at(text, i) in TONE:
+        i += 1
+    return _at(text, i) in ABOVE_BELOW | POST | {_O}
+
+
 def _core(text: str, i: int) -> _Core:
-    """Scan lead vowel, onset, vowel signs and vowel carrier from ``i``."""
+    """Scan lead vowel, onset, vowel signs and vowel carrier from ``i``.
+
+    A consonant + ຣ onset (ພຣະ, ໂປຣ) is tried first and kept only if the
+    syllable then has a vowel; otherwise ຣ starts the next syllable. After a
+    lead vowel, a ຣ with its own vowel sign or ອ starts the next syllable
+    too (ເສ|ຣີ|ພາບ, ໂທ|ຣະ|ເລກ, ກາ|ໂບ|ຣອນ, but ໂປຣ, ແກຣມ).
+    """
     j = i
     lead = _at(text, j) if _at(text, j) in LEAD else ""
     j += bool(lead)
@@ -143,8 +158,18 @@ def _core(text: str, i: int) -> _Core:
 
     initial = text[j]
     j += 1
-    if initial == _HO and j < len(text) and _is_h_cluster(text, j, bool(lead)):
+    if initial in R_CLUSTER and _at(text, j) == RO and not (
+            lead and _has_own_vowel(text, j + 1)):
+        clustered = _core_after_onset(text, j + 1, lead)
+        if clustered.has_vowel:
+            return clustered
+    elif initial == _HO and j < len(text) and _is_h_cluster(text, j, bool(lead)):
         j += 1
+    return _core_after_onset(text, j, lead)
+
+
+def _core_after_onset(text: str, j: int, lead: str) -> _Core:
+    """Finish :func:`_core` from ``j``, just after the onset consonant(s)."""
     if _at(text, j) == LO_SUBSCRIPT:
         j += 1
     if _at(text, j) == _WO and _is_medial_wo(text, j + 1, lead):

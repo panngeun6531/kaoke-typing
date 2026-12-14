@@ -16,6 +16,8 @@ from kaoke_dict.lao_text import (
     H_CLUSTER,
     LEAD,
     LO_SUBSCRIPT,
+    R_CLUSTER,
+    RO,
     TONE,
     normalize,
     syllables,
@@ -115,6 +117,8 @@ def _onsets(s: str, i: int) -> Iterator[tuple[str, int]]:
             return
         if nxt in H_CLUSTER:
             yield INITIALS[nxt], i + 2  # ຫງ ຫຍ ຫວ ...; ຫວຍ falls back to ຫ
+    if c in R_CLUSTER and s[i + 1:i + 2] == RO:
+        yield INITIALS[c] + "r", i + 2  # ພຣະ -> phra, ໂປຣ -> pro
     if c in INITIALS:
         yield INITIALS[c], i + 1
 

@@ -128,6 +128,18 @@ def test_shift_commits_code(rime, shift):
 
 
 @pytest.mark.rime
+def test_u_for_short_a(rime):                  # ັ is often typed as u in chat
+    assert rime.menu("huk")[0] == "ຮັກ"
+    assert rime.menu("khoihukjao")[0] == "ຂ້ອຍຮັກເຈົ້າ"
+
+
+@pytest.mark.rime
+def test_r_cluster_with_and_without_r(rime):
+    assert "ພຣະ" in rime.menu("phra")
+    assert "ພຣະ" in rime.menu("pha")
+
+
+@pytest.mark.rime
 def test_learning_promotes_choice(rime):       # spec 5.5; keep last: it writes the user dict
     second = rime.menu("khao")[1]
     for _ in range(3):

@@ -13,6 +13,7 @@ from .romanize import UnsupportedLao, romanize_word
 from .tsv_files import load_boost, load_overrides
 
 SOURCES = Path(__file__).resolve().parents[2] / "sources"
+REPORT_MIN_COUNT = 50  # skipped words this frequent are listed on stderr
 
 
 @dataclass(frozen=True)
@@ -95,8 +96,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--version", default=date.today().strftime("%Y.%m.%d"))
     ap.add_argument("--sources", type=Path, default=SOURCES)
     args = ap.parse_args(argv)
-    if hasattr(sys.stdout, "reconfigure"):
-        sys.stdout.reconfigure(encoding="utf-8")
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8")
 
     counts = load_counts(args.sources / "word_counts.tsv", args.sources / "wordlist.txt")
     boost = {normalize(w): n for w, n in load_boost(args.sources / "chat_boost.tsv").items()}
@@ -109,8 +111,11 @@ def main(argv: list[str] | None = None) -> int:
     with args.out.open("w", encoding="utf-8", newline="\n") as f:
         f.write(render_dict(entries, args.version))
     print(f"entries: {len(entries)}")
-    print(f"skipped: {len(skipped)}")
-    print("first 20 skipped:", " ".join(skipped[:20]))
+    for word in skipped:  # most frequent first
+        count = counts.get(word, 0)
+        if count >= REPORT_MIN_COUNT:
+            print(f"skipped (count>={REPORT_MIN_COUNT}): {word}\t{count}", file=sys.stderr)
+    print(f"skipped: {len(skipped)} words", file=sys.stderr)
     return 0
 
 

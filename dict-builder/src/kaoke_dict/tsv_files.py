@@ -6,7 +6,7 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
-from kaoke_dict.lao_text import normalize
+from kaoke_dict.lao_text import is_lao_word, normalize
 
 GOLDEN_HEADER = ["input", "expected", "source", "note"]
 BOOST_HEADER = ["word", "weight"]
@@ -30,6 +30,12 @@ class GoldenRow:
 
 
 def _is_lao(text: str) -> bool:
+    """A dictionary word: Lao syllable letters only (no ໆ, ຯ or Lao digits)."""
+    return is_lao_word(text)
+
+
+def _is_lao_text(text: str) -> bool:
+    """Anything in the Lao block: golden rows may record e.g. ຫຼາຍໆ as a target."""
     return bool(text) and all("\u0e80" <= ch <= "\u0eff" for ch in text)
 
 
@@ -78,7 +84,7 @@ def load_golden(path: Path) -> list[GoldenRow]:
         where = f"{path.name}:{line_no}"
         if not _INPUT_RE.match(inp):
             raise TsvError(f"{where}: input must match [a-z']+, got {inp!r}")
-        if not _is_lao(expected):
+        if not _is_lao_text(expected):
             raise TsvError(f"{where}: expected must be Lao script only, got {expected!r}")
         if source not in GOLDEN_SOURCES:
             raise TsvError(f"{where}: source must be one of {sorted(GOLDEN_SOURCES)}, got {source!r}")
@@ -92,7 +98,9 @@ def load_boost(path: Path) -> dict[str, int]:
         word, weight = normalize(cols[0]), cols[1]
         where = f"{path.name}:{line_no}"
         if not _is_lao(word):
-            raise TsvError(f"{where}: word must be Lao script only, got {word!r}")
+            raise TsvError(
+                f"{where}: word must be Lao letters only (no ໆ, ຯ or Lao digits), got {word!r}"
+            )
         try:
             boost[word] = int(weight)
         except ValueError:
@@ -106,7 +114,9 @@ def load_overrides(path: Path) -> list[tuple[str, str]]:
         word, code = normalize(cols[0]), cols[1]
         where = f"{path.name}:{line_no}"
         if not _is_lao(word):
-            raise TsvError(f"{where}: word must be Lao script only, got {word!r}")
+            raise TsvError(
+                f"{where}: word must be Lao letters only (no ໆ, ຯ or Lao digits), got {word!r}"
+            )
         if not _DICT_CODE_RE.match(code):
             raise TsvError(
                 f"{where}: code must be a-z syllables separated by single spaces, got {code!r}"

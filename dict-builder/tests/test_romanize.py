@@ -55,3 +55,19 @@ def test_romanize_syllable_unsupported(bad):
 
 def test_unsupported_is_value_error():
     assert issubclass(UnsupportedLao, ValueError)
+
+
+# Consonant + ຣ onsets: the first consonant's initial followed by "r".
+@pytest.mark.parametrize("word,code", [
+    ("ພຣະ", "phra"), ("ຝຣັ່ງ", "frang"), ("ໂປຣແກຣມ", "pro kraem"),
+    ("ຄຣິດ", "khrit"),  # brief's ຄຣິສ ends in loanword final ສ, still unsupported
+    ("ພຣະເຈົ້າ", "phra jao"), ("ອາຟຣິກາ", "a fri ka"), ("ຕຣີ", "tri"),
+    ("ບຣູໄນ", "bru nai"), ("ດຣາມ", "dram"), ("ສຣ້າງ", "srang"), ("ກຣີກ", "krik"),
+    ("ທຣາຍ", "thrai"), ("ຂຣາ", "khra"), ("ໄຕຣປິດົກ", "trai pi dok"),
+])
+def test_romanize_r_clusters(word, code):
+    assert romanize_word(word) == code
+
+
+def test_lone_ro_is_still_l():
+    assert romanize_word("ຣາ") == "la"

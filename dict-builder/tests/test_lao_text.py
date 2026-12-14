@@ -52,6 +52,17 @@ def test_syllables(word, expected):
     ("ເຟສບຸກ", ["ເຟສ", "ບຸກ"]),          # loanword final, not a bare ສ
     ("ເວັບໄຊທ໌", ["ເວັບ", "ໄຊທ໌"]),      # silenced consonant stays attached
     ("ສປປ", ["ສ", "ປ", "ປ"]),             # abbreviation: bare consonants
+    # final ກ before ວ: keep it as a final after short vowels, before ວັ,
+    # and in common ກ-final words; the ກວ cluster wins only after open vowels
+    ("ທຸກວັນ", ["ທຸກ", "ວັນ"]),
+    ("ທຸກວັນນີ້", ["ທຸກ", "ວັນ", "ນີ້"]),
+    ("ຮູ້ສຶກວ່າ", ["ຮູ້", "ສຶກ", "ວ່າ"]),
+    ("ນຶກວ່າ", ["ນຶກ", "ວ່າ"]),
+    ("ຫາກວ່າ", ["ຫາກ", "ວ່າ"]),
+    ("ຈາກວ່າ", ["ຈາກ", "ວ່າ"]),
+    ("ລູກວ່າ", ["ລູກ", "ວ່າ"]),
+    ("ຊ້າກວ່າ", ["ຊ້າ", "ກວ່າ"]),
+    ("ປີກວ່າ", ["ປີ", "ກວ່າ"]),
 ])
 def test_syllables_running_text(word, expected):
     assert syllables(word) == expected
@@ -89,6 +100,13 @@ def test_segment_mixed_text():
 
 def test_segment_lao_digits_separate_runs():
     assert segment("ລາວ໑໒ດີ") == [["ລາວ"], ["ດີ"]]
+
+
+def test_segment_zero_width_breaks_runs():
+    # U+200B / U+200C mark word breaks in Lao web text
+    assert segment("ສະບາຍດີ\u200bຂ້ອຍ") == [["ສະ", "ບາຍ", "ດີ"], ["ຂ້ອຍ"]]
+    assert segment("ທຸກ\u200cວັນ") == [["ທຸກ"], ["ວັນ"]]
+    assert segment("ທຸກ\u200bວັນ") == [["ທຸກ"], ["ວັນ"]]
 
 
 def test_segment_old_and_new_forms_equal():

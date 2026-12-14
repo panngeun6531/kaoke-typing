@@ -35,10 +35,16 @@ _SA, _AA, _AM, _NIKHAHIT = "\u0eb0", "\u0eb2", "\u0eb3", "\u0ecd"
 _MAI_KAN, _MAI_KON, _NYO_SIGN = "\u0eb1", "\u0ebb", "\u0ebd"
 _O, _WO, _NYO, _HO = "ອ", "ວ", "ຍ", "ຫ"
 _AI_MAI_MUAN, _AI_MAI_MALAI, _KARAN = "\u0ec3", "\u0ec4", "\u0ecc"
+_SHORT_VOWELS = frozenset("\u0eb4\u0eb6\u0eb8")  # ິ ຶ ຸ
+# common words ending in ກ that are often followed by ວ່າ (ຫາກ|ວ່າ)
+_K_FINAL_WORDS = frozenset(
+    ["ຫ\u0eb2ກ", "ຈ\u0eb2ກ", "ຢ\u0eb2ກ", "ຍ\u0eb2ກ", "\u0ec2ລກ", "ລ\u0eb9ກ"]
+)
 
 # --- normalization -----------------------------------------------------------
 
 _ZERO_WIDTH_RE = re.compile("[\u200b\u200c\u200d\ufeff]")
+_WORD_BREAK_RE = re.compile("[\u200b\u200c]")  # ZWSP / ZWNJ: word breaks
 _TONE_CLS = "".join(sorted(TONE))
 _AB_CLS = "".join(sorted(ABOVE_BELOW))
 _LO_LAST_RE = re.compile(f"([{_AB_CLS}{_TONE_CLS}]+){LO_SUBSCRIPT}")
@@ -184,8 +190,25 @@ def _core(text: str, i: int) -> _Core:
     return _Core(j, has_vowel, needs_final, closed)
 
 
-def _takes_final(text: str, j: int, core: _Core) -> bool:
-    """Decide whether consonant ``text[j]`` closes the syllable ``core``."""
+def _prefers_kw_cluster(text: str, i: int, j: int) -> bool:
+    """Whether ``text[j]`` (ກ, before ວ) should start a ກວ syllable.
+
+    Only for ກວ + (tone)? + າ after a syllable ``text[i:j]`` with a long or
+    open vowel that is not a common ກ-final word: ດີ|ກວ່າ, but ທຸກ|ວັນ,
+    ຮູ້ສຶກ|ວ່າ, ຫາກ|ວ່າ.
+    """
+    k = j + 2
+    while _at(text, k) in TONE:
+        k += 1
+    if _at(text, k) != _AA:
+        return False
+    if any(ch in _SHORT_VOWELS for ch in text[i:j]):
+        return False
+    return "".join(ch for ch in text[i:j + 1] if ch not in TONE) not in _K_FINAL_WORDS
+
+
+def _takes_final(text: str, i: int, j: int, core: _Core) -> bool:
+    """Decide whether consonant ``text[j]`` closes the syllable ``text[i:j]``."""
     nxt = _at(text, j + 1)
     if not nxt:
         return True
@@ -193,8 +216,8 @@ def _takes_final(text: str, j: int, core: _Core) -> bool:
         return False  # it carries a vowel/tone: next syllable's onset
     if core.needs_final:
         return True
-    if text[j] == "ກ" and nxt == _WO and _vowel_after_medial_wo(text, j + 2):
-        return False  # ດີ|ກວ່າ: prefer the ກວ cluster after an open vowel
+    if text[j] == "ກ" and nxt == _WO and _prefers_kw_cluster(text, i, j):
+        return False  # ດີ|ກວ່າ
     if not _core(text, j + 1).has_vowel and _core(text, j).has_vowel:
         return False  # ມາ|ບອກ: the rest cannot stand alone without this onset
     return True
@@ -206,7 +229,7 @@ def _syllable_end(text: str, i: int) -> int:
     x = _at(text, j)
     if core.has_vowel and not core.closed and x in CONSONANTS:
         if x in FINALS:
-            if _takes_final(text, j, core):
+            if _takes_final(text, i, j, core):
                 j += 1
         elif (x not in (_O, _HO) and _at(text, j + 1) not in _MARKS
                 and not _core(text, j).has_vowel):
@@ -246,6 +269,11 @@ def segment(text: str) -> list[list[str]]:
     """Normalize ``text`` and split it into runs of Lao letters, each as syllables.
 
     Anything outside the syllable-building set (spaces, Latin, ASCII and Lao
-    digits, ໆ, ຯ, punctuation) ends a run.
+    digits, ໆ, ຯ, punctuation) ends a run. U+200B and U+200C also end a run:
+    they are split on before ``normalize`` would strip them.
     """
-    return [_split(run) for run in _RUN_RE.findall(normalize(text))]
+    return [
+        _split(run)
+        for chunk in _WORD_BREAK_RE.split(text)
+        for run in _RUN_RE.findall(normalize(chunk))
+    ]

@@ -1,7 +1,43 @@
+import os
+import subprocess
+import sys
+from pathlib import Path
+
 import pytest
 
 from kaoke_dict.tsv_files import GoldenRow
 from rime_eval import PRELUDE_FILES, prepare_workdir, top1_rate
+
+TOOLS = Path(__file__).resolve().parent.parent
+GOLDEN_HEADER = "input\texpected\tsource\tnote\n"
+
+
+def _run_eval(*args: str) -> subprocess.CompletedProcess:
+    """Run tools/rime_eval.py in a child process.
+
+    main() finalizes librime when it ends; doing that in-process would kill
+    the session-scoped ``rime`` fixture used by the other tests.
+    """
+    return subprocess.run(
+        [sys.executable, str(TOOLS / "rime_eval.py"), *args],
+        capture_output=True, text=True, encoding="utf-8", timeout=600,
+        env={**os.environ, "PYTHONIOENCODING": "utf-8"})
+
+
+def _fake_eval(monkeypatch, menus):
+    """rime_eval.main() with RimeSession and prepare_workdir faked (no librime)."""
+    import rime_eval
+    import rime_session
+
+    class Fake:
+        def __init__(self, *a, **k): pass
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def menu(self, word): return menus.get(word, [])
+
+    monkeypatch.setattr(rime_session, "RimeSession", Fake)
+    monkeypatch.setattr(rime_eval, "prepare_workdir", lambda *a, **k: None)
+    return rime_eval
 
 
 def _is_lao(text: str) -> bool:
@@ -143,13 +179,30 @@ def test_u_for_short_a(rime):                  # ັ is often typed as u in chat
 
 
 @pytest.mark.rime
+@pytest.mark.parametrize("keys,expected", [
+    ("hup", "ຮູບ"), ("luk", "ລູກ"), ("sung", "ສູງ"),
+    ("jut", "ຈຸດ"), ("kum", "ກຸ່ມ"), ("sut", "ສຸດ"),
+])
+def test_u_words_beat_u_spelling_of_a_words(rime, keys, expected):
+    # The u spelling is a low-weight extra code of ັ words only, so real
+    # u-vowel words keep first place (ຮູບ over ຮັບ, ສູງ over ສ້າງ).
+    assert rime.menu(keys)[0] == expected
+
+
+@pytest.mark.rime
 def test_r_cluster_with_and_without_r(rime):
     assert "ພຣະ" in rime.menu("phra")
     assert "ພຣະ" in rime.menu("pha")
 
 
 @pytest.mark.rime
-def test_learning_promotes_choice(rime):       # spec 5.5; keep last: it writes the user dict
+def test_khrit_in_menu(rime):
+    assert "ຄຣິດ" in rime.menu("khrit")
+
+
+@pytest.mark.rime
+def test_learning_promotes_choice(rime):       # spec 5.5
+    # Writes the user dict for "khao": no other test may type khao after this.
     second = rime.menu("khao")[1]
     for _ in range(3):
         rime.commit("khao2")
@@ -190,11 +243,6 @@ def test_prelude_is_pinned_to_a_commit():
     assert PRELUDE_SHA in PRELUDE_BASE_URL and PRELUDE_SHA[:12] in str(PRELUDE_CACHE)
 
 
-@pytest.mark.rime
-def test_khrit_in_menu(rime):
-    assert "ຄຣິດ" in rime.menu("khrit")
-
-
 # -- --work guard and marker ---------------------------------------------------
 
 
@@ -231,7 +279,8 @@ def test_work_guard_rejects_existing_dir_without_marker(tmp_path):
     assert work_dir_problem(tmp_path / "new", REPO / "schema") is None
 
 
-def test_main_refuses_unmarked_work_dir(tmp_path):
+def test_main_refuses_unmarked_work_dir(tmp_path, capsys):
+    # Returns before any RimeSession is created, so in-process is safe.
     from rime_eval import REPO, main
 
     work = tmp_path / "precious"
@@ -239,6 +288,8 @@ def test_main_refuses_unmarked_work_dir(tmp_path):
     (work / "file.txt").write_text("keep", encoding="utf-8")
     assert main(["--golden", str(REPO / "tests" / "golden.tsv"), "--work", str(work)]) == 2
     assert (work / "file.txt").exists()
+    err = capsys.readouterr().err
+    assert "delete it yourself or pass a different --work" in err
 
 
 # -- prelude hash verification -------------------------------------------------
@@ -309,13 +360,47 @@ def test_cached_prelude_files_match_pinned_hashes():
 # -- seed gate -----------------------------------------------------------------
 
 
-@pytest.mark.rime
-def test_main_fails_when_seed_rate_below_threshold(rime, tmp_path, capsys):
-    from rime_eval import main
-
+def _golden(tmp_path, rows):
     golden = tmp_path / "g.tsv"
-    golden.write_text("input\texpected\tsource\tnote\nsabaidi\tກ\tseed\t\n", encoding="utf-8")
-    code = main(["--golden", str(golden), "--work", str(tmp_path / "w")])
-    out = capsys.readouterr().out
-    assert code == 1 and "FAIL: seed" in out
-    assert "::warning::helper rows: 0 (< 200); release gate not enforced" in out
+    golden.write_text(GOLDEN_HEADER + "".join(f"{i}\t{e}\t{s}\t\n" for i, e, s in rows),
+                      encoding="utf-8")
+    return golden
+
+
+def _code(prefix: str, n: int) -> str:
+    """A distinct golden input made of letters only (inputs must match [a-z']+)."""
+    return prefix + chr(97 + n // 26) + chr(97 + n % 26)
+
+
+def test_one_wrong_seed_row_fails_even_above_min_top1(tmp_path, monkeypatch, capsys):
+    rows = [(_code("w", n), "ກ", "seed") for n in range(19)] + [("bad", "ຂ", "seed")]
+    menus = {_code("w", n): ["ກ"] for n in range(19)} | {"bad": ["ກ"]}
+    rime_eval = _fake_eval(monkeypatch, menus)
+    args = ["--golden", str(_golden(tmp_path, rows)), "--work", str(tmp_path / "w")]
+    assert rime_eval.main(args + ["--min-top1", "0.90"]) == 1       # 0.95 seed rate
+    assert "FAIL: seed top-1 0.950 < 1.0" in capsys.readouterr().out
+    assert rime_eval.main(args + ["--min-top1", "0.90", "--min-seed-top1", "0.90"]) == 0
+
+
+def test_helper_rows_still_use_min_top1(tmp_path, monkeypatch, capsys):
+    rows = [("s", "ກ", "seed")] + [(_code("h", n), "ກ", "helper") for n in range(200)]
+    menus = {"s": ["ກ"]} | {_code("h", n): ["ກ"] if n >= 15 else ["ຂ"] for n in range(200)}
+    rime_eval = _fake_eval(monkeypatch, menus)
+    args = ["--golden", str(_golden(tmp_path, rows)), "--work", str(tmp_path / "w")]
+    assert rime_eval.main(args + ["--min-top1", "0.90"]) == 0       # helper 0.925
+    assert rime_eval.main(args + ["--min-top1", "0.95"]) == 1
+    assert "FAIL: helper top-1 0.925 < 0.95" in capsys.readouterr().out
+
+
+@pytest.mark.rime
+def test_main_fails_when_one_seed_row_misses(tmp_path):
+    seed = [r for r in (TOOLS.parent / "tests" / "golden.tsv").read_text(
+        encoding="utf-8").splitlines()[1:] if r.split("\t")[2] == "seed"][:9]
+    golden = tmp_path / "g.tsv"
+    golden.write_text(GOLDEN_HEADER + "\n".join(seed) + "\nsabaidi\tກ\tseed\t\n",
+                      encoding="utf-8")
+    res = _run_eval("--golden", str(golden), "--work", str(tmp_path / "w"),
+                    "--min-top1", "0.90")
+    assert res.returncode == 1, res.stdout + res.stderr
+    assert "seed: top-1 0.900 (9/10)" in res.stdout and "FAIL: seed" in res.stdout
+    assert "::warning::helper rows: 0 (< 200); release gate not enforced" in res.stdout

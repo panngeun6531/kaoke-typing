@@ -2,10 +2,12 @@
 
 Usage:
     python tools/rime_eval.py [--rime-dir librime] --golden tests/golden.tsv [--min-top1 0.90]
+                              [--min-seed-top1 1.0]
 
 Reports every row whose first candidate is not the expected word, the top-1
-rate per source (seed / helper / ...), and exits 1 when the ``seed`` top-1 rate, or (with at least
-200 rows) the ``helper`` rate, is below ``--min-top1``.
+rate per source (seed / helper / ...), and exits 1 when the ``seed`` top-1
+rate is below ``--min-seed-top1`` (default 1.0: every seed row must pass), or
+(with at least 200 rows) the ``helper`` rate is below ``--min-top1``.
 
 ``default.yaml`` comes from rime-prelude
 (https://github.com/rime/rime-prelude, LGPL-3.0), together with the two
@@ -114,7 +116,10 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--rime-dir", type=Path, default=REPO / "librime",
                     help="extracted librime release (contains dist/lib/rime.dll)")
     ap.add_argument("--golden", type=Path, required=True)
-    ap.add_argument("--min-top1", type=float, default=0.90)
+    ap.add_argument("--min-top1", type=float, default=0.90,
+                    help="minimum top-1 rate of helper rows")
+    ap.add_argument("--min-seed-top1", type=float, default=1.0,
+                    help="minimum top-1 rate of seed rows (default 1.0)")
     ap.add_argument("--schema-dir", type=Path, default=REPO / "schema")
     ap.add_argument("--work", type=Path, default=REPO / "rime-work" / "eval",
                     help="scratch RIME data dir (recreated on every run)")
@@ -124,7 +129,8 @@ def main(argv: list[str] | None = None) -> int:
 
     problem = work_dir_problem(args.work, args.schema_dir)
     if problem:
-        print(f"error: {problem}; refusing to delete it", file=sys.stderr)
+        print(f"error: {problem}, so it will not be deleted; "
+              "delete it yourself or pass a different --work", file=sys.stderr)
         return 2
     rows = load_golden(args.golden)
     if args.work.exists():
@@ -149,8 +155,8 @@ def main(argv: list[str] | None = None) -> int:
     seed = by_source.get("seed", [])
     if seed:
         rate = top1_rate([rows[i] for i in seed], [menus[i] for i in seed])
-        if rate < args.min_top1:
-            print(f"FAIL: seed top-1 {rate:.3f} < {args.min_top1}")
+        if rate < args.min_seed_top1:
+            print(f"FAIL: seed top-1 {rate:.3f} < {args.min_seed_top1}")
             status = 1
     helper = by_source.get("helper", [])
     if len(helper) >= HELPER_MIN_ROWS:

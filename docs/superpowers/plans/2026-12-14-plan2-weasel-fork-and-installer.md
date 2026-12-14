@@ -1,0 +1,241 @@
+# แผนที่ 2: Fork Weasel + ตัวติดตั้ง Kaoke Typing — Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** ได้ไฟล์ `kaoke-typing-<version>-installer.exe` ที่ติดตั้ง IME ชื่อ "Kaoke Typing" ไว้ใต้ภาษาลาวของ Windows ใช้ schema `lao_karaoke` จากแผนที่ 1 และติดตั้งร่วมกับ Weasel ตัวจริงในเครื่องเดียวกันได้โดยไม่ชนกัน
+
+**Architecture:** Fork `rime/weasel` แท็ก 0.17.4 ไปเป็น repo `kaoke-weasel` แล้วผูกเป็น git submodule ที่ `weasel/` (ตาม spec 5.1) แก้ fork ใน branch `kaoke` ใช้เปลี่ยนตัวตนทั้งหมด (GUID, รีจิสทรี, ช่อง IPC, โฟลเดอร์ข้อมูล) เปลี่ยนภาษาที่ลงทะเบียนเป็นลาว และเปลี่ยนแบรนด์ ตัวติดตั้ง NSIS ของเราอยู่ที่ `installer/` ส่วนการ build ทั้งหมดทำบน GitHub Actions (windows-2022, VS2022) เพราะเครื่องพัฒนาไม่มี C++ toolchain
+
+**Tech Stack:** C++ (Weasel/TSF), NSIS 3, Python 3.13 (สคริปต์เตรียมข้อมูลและตรวจตัวตน), GitHub Actions, librime 1.13.x (ดึงด้วย `get-rime.ps1` ของ Weasel)
+
+**Spec:** [docs/superpowers/specs/2026-12-14-lao-karaoke-ime-design.md](../specs/2026-12-14-lao-karaoke-ime-design.md) (ข้อ 3, 5.4, 6, 7)
+**สิ่งที่ส่งต่อมาจากแผนที่ 1:** [2026-12-14-plan1-followups.md](2026-12-14-plan1-followups.md)
+
+## Global Constraints
+
+- ชื่อที่แสดง: **"Kaoke Typing"** ทุกที่ (รายการภาษาของ Windows, ถาดระบบ, ตัวติดตั้ง, Settings → Apps)
+- ภาษาที่ลงทะเบียน: **Lao (lo-LA), LANGID `0x0454`** = `MAKELANGID(LANG_LAO, SUBLANG_LAO_LAO)` ห้ามลงทะเบียนภาษาจีนเหลืออยู่
+- รองรับ Windows 8.1–11 บน x86, x64 และ ARM64
+- **ต้องอยู่ร่วมกับ Weasel ตัวจริงได้:** ห้ามใช้ CLSID/GUID, named pipe, IPC window class, mutex, รีจิสทรีคีย์ (`Software\Rime`, `Software\Rime\Weasel`), uninstall key, โฟลเดอร์ติดตั้ง หรือโฟลเดอร์ข้อมูลผู้ใช้ (`%AppData%\Rime`) ชุดเดียวกับ Weasel และตัวติดตั้ง/ตัวถอนการติดตั้งของเรา**ห้ามแตะ**คีย์หรือโฟลเดอร์ของ Weasel
+- ค่าตัวตนใหม่ (ใช้ค่านี้เท่านั้น): รีจิสทรี `Software\KaokeTyping`, โฟลเดอร์ข้อมูลผู้ใช้ `%AppData%\KaokeTyping`, โฟลเดอร์ติดตั้ง `$PROGRAMFILES64\KaokeTyping` (x86: `$PROGRAMFILES\KaokeTyping`), uninstall key `Software\Microsoft\Windows\CurrentVersion\Uninstall\KaokeTyping`, pipe `KaokeTypingNamedPipe`, IPC window `KaokeTypingIPCWindow_1.0`, code name `KaokeTyping`
+- ข้อความที่ผู้ใช้พิมพ์ต้องไม่ออกจากเครื่อง ข้อยกเว้นเดียวคือการเช็กอัปเดตของ WinSparkle ซึ่งต้องชี้ไปที่ GitHub Releases ของ `kaoke-typing` และปิดได้จากเมนู
+- UI ของ Weasel เป็นภาษาอังกฤษโดยค่าเริ่มต้น
+- ตัวติดตั้งต้องมีไฟล์ต่อไปนี้: `lao_karaoke.schema.yaml`, `lao_karaoke.dict.yaml`, `lao_karaoke_abbrev.schema.yaml`, `lao_karaoke_abbrev.dict.yaml`, ไฟล์ prelude (`default.yaml` ที่สร้างให้ schema_list มีแค่ `lao_karaoke`, `key_bindings.yaml`, `punctuation.yaml` ใช้ SHA เดียวกับที่ pin ใน `tools/rime_eval.py`), `LICENSE` (GPL-3.0), `dict-builder/sources/LICENSES.md` และ `dict-builder/sources/licenses/*`
+- ห้ามรวม `rime-work/`, `librime/` ของการทดสอบ, plum, `rime-install.bat`, curl, 7z, opencc และ preview ของ Weasel ไว้ในตัวติดตั้ง
+- `default.custom.yaml` ต้อง**ไม่ถูกติดตั้ง** เพราะเป็นของผู้ใช้และ Kaoke Settings (แผนที่ 3) ให้ตั้ง schema_list ผ่าน `default.yaml` ที่สร้างขึ้นแทน
+- งานใน fork ต้อง commit ใน branch `kaoke` ของ `kaoke-weasel` และ repo หลักชี้ submodule ไปที่ commit นั้น
+
+## Review Focus
+
+1. **เครื่องที่มี Weasel ตัวจริงอยู่แล้ว:** ติดตั้ง Kaoke Typing แล้ว Weasel ต้องยังทำงานได้ และถอนการติดตั้ง Kaoke แล้ว Weasel กับข้อมูลใน `%AppData%\Rime` ต้องอยู่ครบ ทดสอบใน Task 3 (ตรวจตัวตนแบบสแตติก) และ Task 7 (ทดสอบด้วยมือ)
+2. **ติดตั้งทับเวอร์ชันเก่า (อัปเกรด):** ข้อมูลที่ระบบเรียนรู้ใน `%AppData%\KaokeTyping` ต้องอยู่ครบ ทดสอบใน Task 5 และ Task 7
+3. **เครื่องที่ยังไม่มีภาษาลาวในรายการภาษา:** หลังติดตั้ง Kaoke Typing ต้องปรากฏให้เลือกด้วย Win+Space ได้ทันที ทดสอบใน Task 4 และ Task 7
+4. **ติดตั้งแบบเงียบ** (`/S`) ซึ่งองค์กรใช้กระจายโปรแกรมให้หลายเครื่อง: ต้องติดตั้งครบและ deploy เสร็จโดยไม่มีหน้าต่างค้าง ทดสอบใน Task 5 และ Task 7
+5. **ถอนการติดตั้งขณะ IME กำลังทำงาน:** ต้องไม่เหลือ service ค้างและไม่เหลือรายการในภาษาลาว ทดสอบใน Task 7
+
+---
+
+## โครงสร้างไฟล์
+
+```text
+weasel/                         # submodule → github.com/<owner>/kaoke-weasel (branch kaoke)
+installer/
+  kaoke.nsi                     # ตัวติดตั้ง (ดัดแปลงจาก weasel/output/install.nsi)
+  prepare_data.py               # สร้าง installer/build/data/ จาก schema/ + prelude ที่ pin ไว้
+  tests/test_prepare_data.py
+  icons/                        # kaoke.ico (+ ขนาดอื่น) ที่สร้างจาก tools/make_icons.py
+tools/
+  check_identity.py             # สแกน weasel/ หา identity เดิมของ Weasel ที่ห้ามมี
+  make_icons.py                 # สร้างไอคอนจากฟอนต์ Noto Sans Lao (OFL)
+  tests/test_check_identity.py
+docs/
+  identity.md                   # GUID ใหม่ทั้งหมด + ค่าตัวตน (ห้ามเปลี่ยนหลังออกเวอร์ชันแรก)
+  testing/manual-install-test.md
+  release/signpath.md           # ขั้นตอนสมัคร SignPath (เจ้าของโปรเจกต์ทำ)
+.github/workflows/
+  ci.yml                        # (แผนที่ 1) + job ตรวจตัวตน
+  build-installer.yml           # build Weasel fork + NSIS → artifact / GitHub Release
+```
+
+---
+
+### Task 1: ตั้ง GitHub repo และ fork Weasel
+
+**Files:**
+- Modify: `.gitmodules` (สร้างใหม่), `README.md`
+- Create: submodule `weasel/`
+
+**Interfaces:**
+- Produces: repo สาธารณะ `<owner>/kaoke-typing` ซึ่ง push `main` แล้ว, repo `<owner>/kaoke-weasel` ซึ่ง fork จาก `rime/weasel` และมี branch `kaoke` เริ่มที่แท็ก `0.17.4`, submodule `weasel/` ที่ชี้ไปที่ branch `kaoke`
+
+- [ ] **Step 1:** ตรวจว่าล็อกอินแล้วด้วย `gh auth status` (ต้องเห็น `Logged in`) ถ้ายังไม่ล็อกอินหรือเชื่อมต่อไม่ได้ ให้หยุดแล้วรายงาน BLOCKED ห้ามล็อกอินแทนผู้ใช้
+- [ ] **Step 2:** `gh repo create kaoke-typing --public --source . --remote origin --description "Kaoke Typing — Lao karaoke input method for Windows (RIME)"` แล้ว `git push -u origin main`
+- [ ] **Step 3:** `gh repo fork rime/weasel --fork-name kaoke-weasel --clone=false` จากนั้น clone ชั่วคราว สร้าง branch `kaoke` จากแท็ก `0.17.4` และ push branch นั้น
+- [ ] **Step 4:** `git submodule add -b kaoke https://github.com/<owner>/kaoke-weasel.git weasel` แล้ว `git submodule update --init --recursive` และตรวจว่าใน `weasel/` มี `weasel.sln`
+- [ ] **Step 5:** รอให้ CI ของแผนที่ 1 รันบน GitHub แล้วดูผลด้วย `gh run watch` ผลที่คาด: ผ่านทุกขั้น ถ้าไม่ผ่าน ให้แก้ก่อนไป Task 2
+- [ ] **Step 6:** เพิ่มลิงก์ repo และสถานะ CI ใน README แล้ว commit ข้อความ `chore: add kaoke-weasel submodule` และ push
+
+---
+
+### Task 2: ตัวตรวจตัวตน (`tools/check_identity.py`)
+
+**Files:**
+- Create: `tools/check_identity.py`, `tools/tests/test_check_identity.py`, `docs/identity.md`
+
+**Interfaces:**
+- Produces:
+  - `LEGACY_PATTERNS: dict[str, str]` (ชื่อ → regex) ครอบคลุม: GUID เดิมทั้ง 4 ตัวจาก `weasel/WeaselTSF/Globals.cpp` ที่แท็ก 0.17.4 (เขียนเป็น regex ของรูปแบบ `{0x..., 0x..., ...}` ที่ใช้ในไฟล์นั้น), `WeaselNamedPipe`, `WeaselIPCWindow`, `Software\\\\Rime`, `%AppData%\\\\Rime`, `Uninstall\\\\Weasel`, `小狼毫`, `0x0804`/`0x0404` ในไฟล์ที่ลงทะเบียนภาษา (`WeaselSetup/imesetup.cpp`, `WeaselTSF/Globals.h`, `WeaselTSF/Register.cpp`)
+  - `scan(root: Path, allow: set[str]) -> list[Finding]` โดย `Finding(path, line, pattern_name, text)` สแกนเฉพาะ `*.cpp *.h *.rc *.nsi *.bat *.ps1 *.js *.yaml` และข้าม `include/ctffunc.h`, `librime/`, `boost/`, `test/` รวมถึงไฟล์ที่อยู่ใน `allow`
+  - CLI `python tools/check_identity.py weasel installer` จะ exit 1 พร้อมพิมพ์ทุก finding ถ้ามีรายการใดเหลืออยู่
+- `docs/identity.md` เก็บ GUID ใหม่ 4 ตัว (สร้างด้วย `python -c "import uuid;print(uuid.uuid4())"`) และค่าตัวตนตาม Global Constraints พร้อมคำเตือนว่าห้ามเปลี่ยนหลังออกเวอร์ชันแรก
+
+- [ ] **Step 1: เขียน test ที่ fail** โดยสร้าง tree จำลองใน `tmp_path` ไว้ทดสอบ:
+
+```python
+def test_detects_legacy_pipe(tmp_path):
+    (tmp_path / "a.h").write_text('#define P L"WeaselNamedPipe"\n', encoding="utf-8")
+    assert [f.pattern_name for f in scan(tmp_path, set())] == ["pipe"]
+def test_detects_legacy_guid(tmp_path): ...      # วาง GUID เดิมจาก Globals.cpp ลงไป → พบ "clsid"
+def test_detects_chinese_langid_only_in_registration_files(tmp_path):
+    ...  # 0x0804 ใน WeaselSetup/imesetup.cpp → พบ; ใน WeaselUI/x.cpp → ไม่พบ
+def test_clean_tree_passes(tmp_path):            # tree ที่ใช้ค่าใหม่ → []
+def test_skips_ctffunc_and_allowlist(tmp_path): ...
+def test_cli_exit_code(tmp_path): ...            # มี finding → 1, ไม่มี → 0
+```
+
+- [ ] **Step 2:** รัน `.venv/Scripts/python -m pytest tools/tests/test_check_identity.py -v` ต้อง FAIL
+- [ ] **Step 3:** เขียน `check_identity.py` แล้วรัน test อีกครั้ง ต้อง PASS
+- [ ] **Step 4:** รัน `.venv/Scripts/python tools/check_identity.py weasel` กับ fork ที่ยังไม่แก้ ผลที่คาด: exit 1 และพบทุก pattern (ยืนยันว่าตัวตรวจจับของจริงได้) บันทึกจำนวนที่พบไว้ในรายงาน
+- [ ] **Step 5:** เพิ่ม job `identity` ใน `.github/workflows/ci.yml` ที่ checkout submodule แล้วรัน CLI แต่ตั้ง `continue-on-error: true` ไว้ชั่วคราวจนกว่า Task 3 จะเสร็จ
+- [ ] **Step 6:** commit ข้อความ `feat(tools): legacy Weasel identity checker` และ push
+
+---
+
+### Task 3: เปลี่ยนตัวตนใน fork
+
+**Files (ใน `weasel/`, branch `kaoke`):**
+- Modify: `include/WeaselConstants.h`, `include/WeaselIPC.h`, `include/WeaselUtility.h`, `RimeWithWeasel/WeaselUtility.cpp`, `WeaselTSF/Globals.cpp`, `WeaselDeployer/SwitcherSettingsDialog.cpp` และทุกไฟล์ที่ `check_identity.py` รายงาน
+- Modify (repo หลัก): ตัวชี้ submodule `weasel`, `.github/workflows/ci.yml` (เอา `continue-on-error` ออก)
+
+**Interfaces:**
+- Consumes: `docs/identity.md` (Task 2)
+- Produces: fork ที่ `check_identity.py weasel` exit 0 (ยกเว้น pattern ภาษา ซึ่งจะผ่านใน Task 4 ให้ใช้ allowlist ชั่วคราวเฉพาะ `imesetup.cpp` และ `Globals.h`) โดยค่าทุกค่าตรงกับ Global Constraints
+
+- [ ] **Step 1:** แทนค่าคงที่ใน `WeaselConstants.h` ด้วย `WEASEL_CODE_NAME "KaokeTyping"`, `WEASEL_REG_KEY L"Software\\KaokeTyping"`, `RIME_REG_KEY L"Software\\KaokeTyping"` และใน `WeaselIPC.h` ด้วย `WEASEL_IPC_WINDOW L"KaokeTypingIPCWindow_1.0"`, `WEASEL_IPC_PIPE_NAME L"KaokeTypingNamedPipe"`
+- [ ] **Step 2:** แก้ path รีจิสทรีและ `%AppData%\\Rime` ที่เขียนตรงๆ ในโค้ด (`RimeWithWeasel/WeaselUtility.cpp:8,23`, `include/WeaselUtility.h:220`, `WeaselDeployer/SwitcherSettingsDialog.cpp:117-119` และที่ checker พบเพิ่ม) ให้ใช้ค่าคงที่จาก Step 1 และใช้ `%AppData%\\KaokeTyping`
+- [ ] **Step 3:** ใส่ GUID ใหม่ 4 ตัวจาก `docs/identity.md` ใน `WeaselTSF/Globals.cpp` แล้วค้นหาชื่อ mutex หรือ window class อื่นที่ขึ้นต้นด้วย `Weasel` (`grep -rn 'L"Weasel' weasel --include=*.cpp --include=*.h`) ถ้าชื่อนั้นถูกสร้างเป็น object ระดับระบบ (mutex, event, window class, service) ให้เปลี่ยนเป็น `KaokeTyping…`
+- [ ] **Step 4:** ชื่อที่แสดงใน `include/WeaselUtility.h:197-199` ทุกภาษาให้เป็น `L"Kaoke Typing"`
+- [ ] **Step 5:** รัน `.venv/Scripts/python tools/check_identity.py weasel` ผลที่คาด: exit 0 (โดยมี allowlist ชั่วคราวตามที่ระบุใน Interfaces)
+- [ ] **Step 6:** commit ใน fork ข้อความ `kaoke: replace Weasel identity (GUIDs, registry, IPC, data dir)` แล้ว push branch `kaoke` อัปเดตตัวชี้ submodule ใน repo หลัก เอา `continue-on-error` ออกจาก job `identity` แล้ว commit ข้อความ `chore: bump weasel (identity)` และ push จากนั้นรอดูด้วย `gh run watch` ว่า job `identity` ผ่าน
+
+---
+
+### Task 4: ลงทะเบียนเป็นภาษาลาว
+
+**Files (ใน `weasel/`):**
+- Modify: `WeaselTSF/Globals.h`, `WeaselTSF/Register.cpp`, `WeaselSetup/imesetup.cpp`, `WeaselSetup/WeaselSetup.cpp`, `WeaselSetup/InstallOptionsDlg.*`
+
+**Interfaces:**
+- Produces: `WeaselSetup.exe /i` ลงทะเบียน TSF profile ใต้ LANGID `0x0454` และเรียก `InstallLayoutOrTip(L"0454:{<CLSID>}{<PROFILE>}", 0)` ซึ่งจะเพิ่มภาษาลาวเข้ารายการภาษาของผู้ใช้ด้วย ส่วน `/u` ยกเลิกการลงทะเบียนทั้งหมด
+
+- [ ] **Step 1:** ใน `Globals.h` ให้กำหนด `TEXTSERVICE_LANGID` เป็น `MAKELANGID(LANG_LAO, SUBLANG_LAO_LAO)` และลบ variant ภาษาจีน (HANT, HONGKONG, MACAU, SINGAPORE) ที่ใช้ตอนลงทะเบียนออก
+- [ ] **Step 2:** ใน `imesetup.cpp` ให้ทำดังนี้:
+  - เอาทางเลือก `hant`/`hans` ออก ให้เหลือ profile ลาวเพียงตัวเดียว
+  - เปลี่ยน `PSZTITLE_*` เป็นสตริงเดียว `0454:{CLSID}{PROFILE}` ที่สร้างจาก GUID ใน `docs/identity.md`
+  - `enable_profile` ต้องใช้ `0x0454`
+  - **ตัดการลงทะเบียน IME แบบเก่า (IMM32, ไฟล์ `.ime`, คีย์ `Keyboard Layouts\E020xxxx`) ออกทั้งหมด** เพราะ Windows 8.1 ขึ้นไปใช้ TSF
+- [ ] **Step 3:** ตัดตัวเลือก "繁體/简体" ออกจากหน้าต่างตัวเลือกการติดตั้งของ `WeaselSetup` และในโหมดเงียบให้ใช้ค่าภาษาลาวเสมอ
+- [ ] **Step 4:** เอา allowlist ชั่วคราวของ Task 3 ออก แล้วรัน `.venv/Scripts/python tools/check_identity.py weasel` ผลที่คาด: exit 0
+- [ ] **Step 5:** commit ใน fork ข้อความ `kaoke: register as Lao (0x0454) TSF profile only` แล้ว push จากนั้น bump ตัวชี้ submodule commit ข้อความ `chore: bump weasel (Lao registration)` push และดูว่า `identity` ผ่าน
+
+---
+
+### Task 5: เตรียมข้อมูลสำหรับตัวติดตั้ง (`installer/prepare_data.py`)
+
+**Files:**
+- Create: `installer/prepare_data.py`, `installer/tests/test_prepare_data.py`
+
+**Interfaces:**
+- Consumes: `schema/*` (แผนที่ 1), `PRELUDE_SHA` และ URL จาก `tools/rime_eval.py`
+- Produces: `prepare(out: Path, schema_dir: Path, prelude_dir: Path) -> list[Path]` สร้าง `out/` ที่มี schema ทั้ง 4 ไฟล์, `default.yaml` (prelude ที่แก้ `schema_list` ให้เหลือ `[{schema: lao_karaoke}]` โดยแก้ทีละบรรทัด ห้ามโหลด YAML แล้วเขียนใหม่ทั้งไฟล์ เพื่อคงคอมเมนต์และลำดับไว้), `key_bindings.yaml`, `punctuation.yaml` ส่วน `out/licenses/` มี `LICENSE`, `LICENSES.md` และ `licenses/*` CLI `python installer/prepare_data.py --out installer/build/data` จะดาวน์โหลด prelude ที่ SHA ที่ pin ไว้
+
+- [ ] **Step 1: เขียน test ที่ fail**
+
+```python
+def test_prepare_copies_required_files(tmp_path):   # ตรวจครบทุกไฟล์ใน Global Constraints
+def test_default_yaml_schema_list_only_lao(tmp_path):
+    # ใช้ default.yaml จำลองที่มี schema_list: [luna_pinyin, cangjie5] → ต้องเหลือแค่ [{schema: lao_karaoke}]
+    # และคอมเมนต์อื่นในไฟล์ยังอยู่
+def test_never_ships_default_custom_yaml(tmp_path): # schema/default.custom.yaml ห้ามอยู่ใน out/
+def test_prelude_sha_matches_rime_eval():           # prepare_data ใช้ PRELUDE_SHA ตัวเดียวกับ tools/rime_eval.py
+```
+
+- [ ] **Step 2:** รัน `.venv/Scripts/python -m pytest installer/tests -v` ต้อง FAIL แล้วเขียน `prepare_data.py` จากนั้นรันอีกครั้ง ต้อง PASS
+- [ ] **Step 3:** รัน `.venv/Scripts/python installer/prepare_data.py --out installer/build/data` แล้วใช้ `rime_deployer.exe --build` จาก `librime/dist/bin` กับโฟลเดอร์นั้น เพื่อยืนยันว่า RIME compile ได้ ผลที่คาด: ได้ `build/lao_karaoke.table.bin` และ `build/lao_karaoke_abbrev.table.bin`
+- [ ] **Step 4:** เพิ่ม `installer/build/` ใน `.gitignore` แล้ว commit ข้อความ `feat(installer): prepare RIME data for packaging`
+
+---
+
+### Task 6: แบรนด์ ไอคอน และสคริปต์ NSIS (`installer/kaoke.nsi`)
+
+**Files:**
+- Create: `tools/make_icons.py`, `installer/icons/kaoke.ico`, `installer/kaoke.nsi`
+- Modify (ใน `weasel/`): ไฟล์ `.rc` ของ WeaselServer, WeaselSetup, WeaselDeployer และ WeaselTSF (ProductName, FileDescription, CompanyName = "Kaoke Typing project"), `resource/*.ico`, URL appcast ของ WinSparkle (ให้ชี้ไปที่ `https://github.com/<owner>/kaoke-typing/releases/latest/download/appcast.xml`) และให้ค่าเริ่มต้นของภาษา UI เป็นภาษาอังกฤษ
+
+**Interfaces:**
+- Produces: `makensis /DPRODUCT_VERSION=<v> installer/kaoke.nsi` ได้ไฟล์ `installer/archives/kaoke-typing-<v>-installer.exe`
+
+**สิ่งที่ `kaoke.nsi` ต้องมี (ดัดแปลงจาก `weasel/output/install.nsi`):**
+- `Name "Kaoke Typing ${PRODUCT_VERSION}"`, `InstallDir` และ uninstall key ตาม Global Constraints, `RequestExecutionLevel admin`, ใช้ไอคอน `installer/icons/kaoke.ico`
+- ไฟล์ที่ติดตั้ง: ไบนารีของ Weasel fork (`weasel*.dll` ทุกสถาปัตยกรรม, `WeaselServer.exe`, `WeaselDeployer.exe`, `WeaselSetup.exe`, `rime.dll`, `WinSparkle.dll`, `start_service.bat`, `stop_service.bat`) และ `installer/build/data/*` ไปที่ `$INSTDIR\data`
+- **ห้ามมี** `DeleteRegKey HKLM SOFTWARE\Rime` และห้ามแตะ path ของ Weasel ใดๆ ห้ามติดตั้ง plum, rime-install, curl หรือ 7z
+- ลำดับการติดตั้ง: หยุด service เดิม (ถ้ามี, เพื่อรองรับการอัปเกรด) → คัดลอกไฟล์ → `WeaselSetup.exe /i` → `WeaselDeployer.exe /deploy` → เริ่ม service
+- ตอนอัปเกรด ห้ามลบ `%AppData%\KaokeTyping`
+- ตัวถอนการติดตั้ง: หยุด service → `WeaselSetup.exe /u` → ลบ `$INSTDIR` และรีจิสทรี `Software\KaokeTyping` และ uninstall key **แต่เก็บ `%AppData%\KaokeTyping` ไว้** (ข้อมูลที่ระบบเรียนรู้เป็นของผู้ใช้)
+- `/S` ต้องทำงานครบโดยไม่มีหน้าต่าง
+
+- [ ] **Step 1:** เขียน `make_icons.py` ให้ดาวน์โหลด Noto Sans Lao (OFL, จาก `notofonts/lao` release) แล้ววาด "ກ" สีขาวบนพื้นสีน้ำเงิน `#1E5AA8` (มุมโค้ง) และ export ICO ขนาด 16/20/24/32/48/256 (ต้องเพิ่ม `pillow` ใน extras `test`) จากนั้นบันทึกสัญญาอนุญาต OFL ของฟอนต์ไว้ใน `installer/icons/LICENSE-font.txt`
+- [ ] **Step 2:** แก้ `.rc`, ไอคอน, appcast และภาษา UI ใน fork แล้ว commit ข้อความ `kaoke: branding and update feed` และ push
+- [ ] **Step 3:** เขียน `kaoke.nsi` ตามข้อกำหนดข้างบน
+- [ ] **Step 4:** รัน `.venv/Scripts/python tools/check_identity.py weasel installer` ผลที่คาด: exit 0
+- [ ] **Step 5:** commit ข้อความ `feat(installer): Kaoke Typing NSIS installer and icons` (bump submodule ด้วย) แล้ว push
+
+---
+
+### Task 7: CI สร้างตัวติดตั้ง และทดสอบด้วยมือ
+
+**Files:**
+- Create: `.github/workflows/build-installer.yml`, `docs/testing/manual-install-test.md`, `docs/release/signpath.md`
+
+**Interfaces:**
+- Consumes: ทุก Task ก่อนหน้า
+- Produces: artifact `kaoke-typing-installer` ทุกครั้งที่ push และ GitHub Release (ที่มีตัวติดตั้งและ `appcast.xml`) เมื่อ push แท็ก `v*`
+
+- [ ] **Step 1:** เขียน `build-installer.yml` (runner `windows-2022`) ขั้นตอน:
+  1. checkout พร้อม submodules
+  2. cache และติดตั้ง boost 1.84.0 ตามแบบ `weasel/.github/workflows/release-ci.yml`
+  3. `weasel/get-rime.ps1`
+  4. `setup-msbuild`
+  5. คัดลอก `env.vs2022.bat` → `env.bat`
+  6. `build.bat` สำหรับ x86, x64 และ ARM64
+  7. `python installer/prepare_data.py --out installer/build/data`
+  8. `tools/check_identity.py`
+  9. ติดตั้ง NSIS
+  10. `makensis`
+  11. upload artifact
+  12. ถ้าเป็นแท็ก ให้สร้าง Release พร้อม `appcast.xml`
+
+  ตั้ง `permissions: contents: write` เฉพาะ job ที่สร้าง release ส่วน job อื่นเป็น `read`
+- [ ] **Step 2:** push แล้วดูด้วย `gh run watch` จนกว่าจะเขียว แก้ทีละจุดที่ fail และ commit แต่ละการแก้แยกกัน
+- [ ] **Step 3:** ดาวน์โหลด artifact ด้วย `gh run download` แล้วตรวจขนาดไฟล์ ใช้ `7z l` ดูรายการไฟล์ใน installer เทียบกับ Global Constraints ว่าไม่มีไฟล์ที่ห้ามรวม
+- [ ] **Step 4:** เขียน `docs/testing/manual-install-test.md` (ภาษาไทย) เป็นรายการตรวจที่ทำบน Windows 10 และ 11 ครอบคลุม Review Focus ทั้ง 5 ข้อ:
+  - ติดตั้งปกติและแบบ `/S`
+  - Win+Space แล้วเห็น "Kaoke Typing" ใต้ ລາວ
+  - พิมพ์ `sabaidi` ใน Notepad, Chrome, Word และแอป Store (เช่น Sticky Notes)
+  - ติดตั้งคู่กับ Weasel ตัวจริง
+  - อัปเกรดทับเวอร์ชันเก่าแล้วคำที่เรียนรู้ยังอยู่
+  - ถอนการติดตั้งขณะใช้งาน แล้วตรวจว่าไม่มี service หรือรายการในภาษาลาวค้าง
+  - คำเตือน SmartScreen และวิธีกด "More info → Run anyway"
+- [ ] **Step 5:** เขียน `docs/release/signpath.md` ระบุขั้นตอนที่เจ้าของโปรเจกต์ต้องทำเอง: สมัคร SignPath Foundation (open-source) ด้วย repo `kaoke-typing` และจุดที่จะเพิ่มขั้นตอนเซ็นใน `build-installer.yml` เมื่อได้รับอนุมัติ
+- [ ] **Step 6:** commit ข้อความ `ci: build Kaoke Typing installer` และ push
+- [ ] **Step 7 (ผู้ใช้หรือ controller ที่ได้รับอนุญาต):** ทำตาม `manual-install-test.md` บนเครื่องจริง แล้วบันทึกผลกลับใน PR การติดตั้ง IME บนเครื่องนี้ต้องขออนุญาตผู้ใช้ก่อน

@@ -133,3 +133,14 @@ def test_learning_promotes_choice(rime):       # spec 5.5; keep last: it writes 
     for _ in range(3):
         rime.commit("khao2")
     assert rime.first("khao") == second
+
+
+@pytest.mark.rime
+@pytest.mark.parametrize("keys,expected", [
+    ("baan", "ບ້ານ"),
+    ("saam", "ສາມ"),
+    ("sabaidee", "ສະບາຍດີ"),
+    ("dee", "ດີ"),
+])
+def test_long_vowel_spellings(rime, keys, expected):   # spec 5.2: aa<->a, oo<->o
+    assert rime.first(keys) == expected

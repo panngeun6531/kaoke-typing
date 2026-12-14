@@ -58,6 +58,10 @@ speller:
     - derive/ai$/ay/
     - derive/ao$/au/
     - derive/oe/eu/
+    - derive/a/aa/
+    - derive/o/oo/
+    - derive/i$/ee/
+    - derive/i$/ii/
     - abbrev/^([a-z]).+$/$1/
 
 translator:

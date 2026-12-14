@@ -69,7 +69,7 @@ def test_load_overrides_accepts_multi_syllable_code(tmp_path):
     assert load_overrides(p) == [("ສະບາຍດີ", "sa bai di")]
 
 
-@pytest.mark.parametrize("code", ["huk'x", "Huk", "sa  bai", " sa"])
+@pytest.mark.parametrize("code", ["huk'x", "Huk", "sa  bai"])
 def test_load_overrides_rejects_non_dict_codes(tmp_path, code):
     p = write(tmp_path, "o.tsv", f"word\tcode\nຮັກ\t{code}\n")
     with pytest.raises(TsvError, match=r"o\.tsv:2"):
@@ -80,3 +80,42 @@ def test_repo_golden_file_is_valid():
     repo = Path(__file__).resolve().parents[2]
     rows = load_golden(repo / "tests" / "golden.tsv")
     assert len(rows) >= 17
+
+
+def test_golden_loads_utf8_bom(tmp_path):
+    p = tmp_path / "g.tsv"
+    p.write_bytes(b"\xef\xbb\xbf" + (HEADER + "sabaidi\tສະບາຍດີ\thelper\t\n").encode("utf-8"))
+    assert load_golden(p) == [GoldenRow("sabaidi", "ສະບາຍດີ", "helper", "")]
+
+
+@pytest.mark.parametrize("codec", ["utf-16-le", "utf-16-be"])
+def test_golden_loads_utf16_bom(tmp_path, codec):
+    bom = b"\xff\xfe" if codec == "utf-16-le" else b"\xfe\xff"
+    text = HEADER.replace("\n", "\r\n") + "sabaidi\tສະບາຍດີ\thelper\t\r\n"
+    p = tmp_path / "g.tsv"
+    p.write_bytes(bom + text.encode(codec))
+    assert load_golden(p) == [GoldenRow("sabaidi", "ສະບາຍດີ", "helper", "")]
+
+
+def test_undecodable_bytes_raise_tsverror(tmp_path):
+    p = tmp_path / "bad.tsv"
+    p.write_bytes(b"input\texpected\tsource\tnote\n\xff\xfa\x80\n")
+    with pytest.raises(TsvError, match=r"bad\.tsv.*Google Sheets.*Tab-separated"):
+        load_golden(p)
+
+
+def test_cells_are_stripped(tmp_path):
+    p = write(tmp_path, "g.tsv", HEADER + " sabaidi \t ສະບາຍດີ \t helper \t note \n")
+    assert load_golden(p) == [GoldenRow("sabaidi", "ສະບາຍດີ", "helper", "note")]
+
+
+def test_golden_expected_is_normalized(tmp_path):
+    p = write(tmp_path, "g.tsv", HEADER + "na\tຫນ້າ\thelper\t\n")
+    assert load_golden(p)[0].expected == "ໜ້າ"
+
+
+def test_boost_and_overrides_words_are_normalized(tmp_path):
+    b = write(tmp_path, "b.tsv", "word\tweight\nຫນ້າ\t5\n")
+    o = write(tmp_path, "o.tsv", "word\tcode\nຫນ້າ\tna\n")
+    assert load_boost(b) == {"ໜ້າ": 5}
+    assert load_overrides(o) == [("ໜ້າ", "na")]

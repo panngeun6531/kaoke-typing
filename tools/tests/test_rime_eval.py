@@ -8,6 +8,14 @@ def _is_lao(text: str) -> bool:
     return bool(text) and all("຀" <= ch <= "໿" for ch in text)
 
 
+def _pin(monkeypatch, name: str, data: bytes) -> None:
+    import hashlib
+
+    import rime_eval
+
+    monkeypatch.setitem(rime_eval.PRELUDE_SHA256, name, hashlib.sha256(data).hexdigest())
+
+
 # -- pure-Python units -------------------------------------------------------
 
 def test_top1_rate():
@@ -20,14 +28,15 @@ def test_top1_rate_empty_menu_and_no_rows():
     assert top1_rate([], []) == 0.0
 
 
-def test_prepare_workdir_copies_schema_and_prelude(tmp_path):
+def test_prepare_workdir_copies_schema_and_prelude(tmp_path, monkeypatch):
     schema = tmp_path / "schema"
     schema.mkdir()
     (schema / "x.schema.yaml").write_text("schema: {}\n", encoding="utf-8")
     cache = tmp_path / "cache"
     cache.mkdir()
     for name in PRELUDE_FILES:
-        (cache / name).write_text(f"# {name}\n", encoding="utf-8")
+        (cache / name).write_bytes(f"# {name}\n".encode())
+        _pin(monkeypatch, name, f"# {name}\n".encode())
     work = tmp_path / "work"
     prepare_workdir(schema, work, prelude_cache=cache)
     assert (work / "x.schema.yaml").read_text(encoding="utf-8") == "schema: {}\n"
@@ -189,13 +198,14 @@ def test_khrit_in_menu(rime):
 # -- --work guard and marker ---------------------------------------------------
 
 
-def test_prepare_workdir_writes_marker(tmp_path):
+def test_prepare_workdir_writes_marker(tmp_path, monkeypatch):
     schema = tmp_path / "schema"
     schema.mkdir()
     cache = tmp_path / "cache"
     cache.mkdir()
     for name in PRELUDE_FILES:
-        (cache / name).write_text("#\n", encoding="utf-8")
+        (cache / name).write_bytes(b"#\n")
+        _pin(monkeypatch, name, b"#\n")
     work = tmp_path / "work"
     prepare_workdir(schema, work, prelude_cache=cache)
     assert (work / ".rime-eval-work").is_file()
@@ -229,3 +239,83 @@ def test_main_refuses_unmarked_work_dir(tmp_path):
     (work / "file.txt").write_text("keep", encoding="utf-8")
     assert main(["--golden", str(REPO / "tests" / "golden.tsv"), "--work", str(work)]) == 2
     assert (work / "file.txt").exists()
+
+
+# -- prelude hash verification -------------------------------------------------
+
+
+def _no_network(monkeypatch):
+    import urllib.request
+
+    def boom(*a, **k):
+        raise AssertionError("network must not be used")
+
+    monkeypatch.setattr(urllib.request, "urlopen", boom)
+
+
+def test_prelude_sha256_covers_every_file():
+    from rime_eval import PRELUDE_SHA256
+
+    assert set(PRELUDE_SHA256) == set(PRELUDE_FILES)
+    assert all(len(h) == 64 and h == h.lower() for h in PRELUDE_SHA256.values())
+
+
+def test_fetch_prelude_rejects_tampered_cache_and_deletes_it(tmp_path, monkeypatch):
+    from rime_eval import PRELUDE_SHA256, _fetch_prelude
+
+    _no_network(monkeypatch)
+    (tmp_path / "default.yaml").write_text("evil\n", encoding="utf-8")
+    with pytest.raises(RuntimeError, match="default.yaml") as exc:
+        _fetch_prelude("default.yaml", tmp_path)
+    assert PRELUDE_SHA256["default.yaml"] in str(exc.value)
+    assert not (tmp_path / "default.yaml").exists()
+
+
+def test_fetch_prelude_accepts_valid_cache_without_network(tmp_path, monkeypatch):
+    import hashlib
+
+    import rime_eval
+
+    _no_network(monkeypatch)
+    data = b"good\n"
+    monkeypatch.setitem(rime_eval.PRELUDE_SHA256, "default.yaml", hashlib.sha256(data).hexdigest())
+    (tmp_path / "default.yaml").write_bytes(data)
+    assert rime_eval._fetch_prelude("default.yaml", tmp_path) == data
+
+
+def test_fetch_prelude_rejects_bad_download(tmp_path, monkeypatch):
+    import io
+    import urllib.request
+
+    import rime_eval
+
+    monkeypatch.setattr(urllib.request, "urlopen", lambda *a, **k: io.BytesIO(b"tampered"))
+    with pytest.raises(RuntimeError, match="default.yaml"):
+        rime_eval._fetch_prelude("default.yaml", tmp_path)
+    assert not (tmp_path / "default.yaml").exists()
+
+
+def test_cached_prelude_files_match_pinned_hashes():
+    import hashlib
+
+    from rime_eval import PRELUDE_CACHE, PRELUDE_SHA256
+
+    for name, digest in PRELUDE_SHA256.items():
+        f = PRELUDE_CACHE / name
+        if f.is_file():
+            assert hashlib.sha256(f.read_bytes()).hexdigest() == digest
+
+
+# -- seed gate -----------------------------------------------------------------
+
+
+@pytest.mark.rime
+def test_main_fails_when_seed_rate_below_threshold(rime, tmp_path, capsys):
+    from rime_eval import main
+
+    golden = tmp_path / "g.tsv"
+    golden.write_text("input\texpected\tsource\tnote\nsabaidi\tກ\tseed\t\n", encoding="utf-8")
+    code = main(["--golden", str(golden), "--work", str(tmp_path / "w")])
+    out = capsys.readouterr().out
+    assert code == 1 and "FAIL: seed" in out
+    assert "::warning::helper rows: 0 (< 200); release gate not enforced" in out

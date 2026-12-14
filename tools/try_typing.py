@@ -18,7 +18,7 @@ from rime_session import RimeSession  # noqa: E402
 
 
 def _show(session: RimeSession, word: str) -> None:
-    cands = "  ".join(f"{i + 1}.{c}" for i, c in enumerate(session.menu(word)))
+    cands = "  ".join(f"{i + 1}.{c}" for i, c in enumerate(session.menu(word))) or "(no candidates)"
     print(f"{word:12} -> {cands}")
 
 
@@ -32,7 +32,11 @@ def main(argv: list[str] | None = None) -> int:
                 _show(session, word)
         else:
             while True:
-                word = input("> ").strip()
+                try:
+                    word = input("> ").strip()
+                except (EOFError, KeyboardInterrupt):
+                    print()
+                    break
                 if not word:
                     break
                 _show(session, word)

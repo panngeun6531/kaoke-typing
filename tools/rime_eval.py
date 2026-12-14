@@ -4,8 +4,8 @@ Usage:
     python tools/rime_eval.py [--rime-dir librime] --golden tests/golden.tsv [--min-top1 0.90]
 
 Reports every row whose first candidate is not the expected word, the top-1
-rate per source (seed / helper / ...), and exits 1 when there are at least
-200 ``helper`` rows and their top-1 rate is below ``--min-top1``.
+rate per source (seed / helper / ...), and exits 1 when the ``seed`` top-1 rate, or (with at least
+200 rows) the ``helper`` rate, is below ``--min-top1``.
 
 ``default.yaml`` comes from rime-prelude
 (https://github.com/rime/rime-prelude, LGPL-3.0), together with the two
@@ -21,6 +21,7 @@ the prelude itself).
 from __future__ import annotations
 
 import argparse
+import hashlib
 import shutil
 import sys
 import urllib.request
@@ -36,17 +37,37 @@ from kaoke_dict.tsv_files import GoldenRow, load_golden  # noqa: E402
 PRELUDE_SHA = "cdda3e9a58eb8e980004c69daecd7692df48c02b"  # rime/rime-prelude, pinned
 PRELUDE_BASE_URL = f"https://raw.githubusercontent.com/rime/rime-prelude/{PRELUDE_SHA}/"
 PRELUDE_FILES = ("default.yaml", "key_bindings.yaml", "punctuation.yaml")
+PRELUDE_SHA256 = {  # SHA-256 of each file at PRELUDE_SHA
+    "default.yaml": "dc8df4f766185579d1d8b0a68447fc823d422f5d6d6cce605305e1a5515678b9",
+    "key_bindings.yaml": "ee2476598b4cae89068b823868196eb07b5f72007a600814fe5804b39008b3ed",
+    "punctuation.yaml": "d6f89592149098f0a2d0ed3e5c83f49adb6226cdf1d967b0bc0d293f4e5c496a",
+}
 PRELUDE_CACHE = REPO / "rime-work" / "_cache" / PRELUDE_SHA[:12]
 HELPER_MIN_ROWS = 200
 WORK_MARKER = ".rime-eval-work"
 
 
+def _check_prelude(name: str, data: bytes) -> None:
+    expected = PRELUDE_SHA256[name]
+    actual = hashlib.sha256(data).hexdigest()
+    if actual != expected:
+        raise RuntimeError(f"rime-prelude {name}: SHA-256 mismatch, expected {expected}, got {actual}")
+
+
 def _fetch_prelude(name: str, cache_dir: Path) -> bytes:
+    """Return the pinned prelude file, verified against ``PRELUDE_SHA256``."""
     cached = cache_dir / name
     if cached.is_file():
-        return cached.read_bytes()
+        data = cached.read_bytes()
+        try:
+            _check_prelude(name, data)
+        except RuntimeError:
+            cached.unlink()
+            raise
+        return data
     with urllib.request.urlopen(PRELUDE_BASE_URL + name, timeout=60) as resp:
         data = resp.read()
+    _check_prelude(name, data)  # never cache an unverified download
     cache_dir.mkdir(parents=True, exist_ok=True)
     cached.write_bytes(data)
     return data
@@ -124,15 +145,22 @@ def main(argv: list[str] | None = None) -> int:
         rate = top1_rate([rows[i] for i in idx], [menus[i] for i in idx])
         print(f"{source}: top-1 {rate:.3f} ({round(rate * len(idx))}/{len(idx)})")
 
+    status = 0
+    seed = by_source.get("seed", [])
+    if seed:
+        rate = top1_rate([rows[i] for i in seed], [menus[i] for i in seed])
+        if rate < args.min_top1:
+            print(f"FAIL: seed top-1 {rate:.3f} < {args.min_top1}")
+            status = 1
     helper = by_source.get("helper", [])
     if len(helper) >= HELPER_MIN_ROWS:
         rate = top1_rate([rows[i] for i in helper], [menus[i] for i in helper])
         if rate < args.min_top1:
             print(f"FAIL: helper top-1 {rate:.3f} < {args.min_top1}")
-            return 1
+            status = 1
     else:
-        print(f"helper rows: {len(helper)} (< {HELPER_MIN_ROWS}; threshold not enforced)")
-    return 0
+        print(f"::warning::helper rows: {len(helper)} (< {HELPER_MIN_ROWS}); release gate not enforced")
+    return status
 
 
 if __name__ == "__main__":

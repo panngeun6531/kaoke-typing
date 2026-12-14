@@ -8,8 +8,22 @@ param(
     [string]$Version = "1.13.1"
 )
 
+# Pinned release assets: asset name and SHA-256 (computed from a fresh download).
+# To support another -Version, add its asset name and hash here first.
+$pinned = @{
+    "1.13.1" = @{
+        Name   = "rime-1c23358-Windows-msvc-x64.7z"
+        Sha256 = "05fcf8cc2d058a0186dd9f04d6e021ad41687db50dc81e85cf655dfabfdf0009"
+    }
+}
+
 $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"
+
+if (-not $pinned.ContainsKey($Version)) {
+    throw "librime $Version has no pinned SHA-256 in tools/get_librime.ps1; add its asset name and hash to `$pinned first"
+}
+$pin = $pinned[$Version]
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $dest = Join-Path $repoRoot "librime"
@@ -21,12 +35,12 @@ $apiHeaders = @{ "User-Agent" = "rime-eval-fetch" }
 if ($env:GITHUB_TOKEN) { $apiHeaders["Authorization"] = "Bearer $env:GITHUB_TOKEN" }
 $release = Invoke-RestMethod -Uri $apiUrl -Headers $apiHeaders
 $asset = $release.assets |
-    Where-Object { $_.name -like "rime-*-Windows-msvc-x64.7z" -and $_.name -notlike "rime-deps-*" } |
+    Where-Object { $_.name -eq $pin.Name } |
     Select-Object -First 1
 if ($null -eq $asset) {
     Write-Host "Assets in release ${Version}:"
     $release.assets | ForEach-Object { Write-Host "  $($_.name)" }
-    throw "No Windows msvc x64 asset found in librime release $Version"
+    throw "Pinned asset $($pin.Name) not found in librime release $Version"
 }
 
 New-Item -ItemType Directory -Force $dest | Out-Null
@@ -41,6 +55,13 @@ try {
     Write-Host "API download failed ($($_.Exception.Message)); trying $($asset.browser_download_url)"
     Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $archive
 }
+
+$actual = (Get-FileHash -Algorithm SHA256 -Path $archive).Hash.ToLowerInvariant()
+if ($actual -ne $pin.Sha256) {
+    Remove-Item -Force $archive
+    throw "SHA-256 mismatch for $($asset.name): expected $($pin.Sha256), got $actual (file deleted)"
+}
+Write-Host "SHA-256 verified: $actual"
 
 # The Windows 10/11 bsdtar (libarchive) reads .7z archives.
 $tar = Join-Path $env:SystemRoot "System32\tar.exe"
@@ -64,4 +85,4 @@ if ($missing.Count -gt 0) {
     throw "librime $Version ($($asset.name)) is missing: $($missing -join ', ')"
 }
 Set-Content -Encoding ascii -Path (Join-Path $dest "VERSION.txt") -Value "$Version $($asset.name)"
-Write-Host "OK: librime $Version ($($asset.name)) in $dest"
+Write-Host "OK: librime $Version ($($asset.name), SHA-256 verified) in $dest"

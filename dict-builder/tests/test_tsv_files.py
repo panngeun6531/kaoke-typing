@@ -136,7 +136,15 @@ def test_overrides_rejects_non_syllable_lao(tmp_path, word):
         load_overrides(p)
 
 
-def test_dict_code_rejects_trailing_newline(tmp_path):
+@pytest.mark.parametrize("code", ["sa  bai", "Sa bai", "sa bai1"])
+def test_overrides_rejects_malformed_code(tmp_path, code):
+    p = write(tmp_path, "o.tsv", f"word\tcode\nລາວ\t{code}\n")
+    with pytest.raises(TsvError, match=r"o\.tsv:2"):
+        load_overrides(p)
+
+
+def test_dict_code_rejects_trailing_newline():
+    # load_overrides strips cells, so the regex is the only guard: fullmatch, not $.
     from kaoke_dict.tsv_files import _DICT_CODE_RE
     assert _DICT_CODE_RE.fullmatch("sa bai")
     assert not _DICT_CODE_RE.fullmatch("sa bai\n")

@@ -12,6 +12,7 @@ OVERRIDES_HEADER = ["word", "code"]
 GOLDEN_SOURCES = {"seed", "helper"}
 
 _INPUT_RE = re.compile(r"^[a-z']+$")
+_DICT_CODE_RE = re.compile(r"^[a-z]+( [a-z]+)*$")
 
 
 class TsvError(ValueError):
@@ -90,7 +91,9 @@ def load_overrides(path: Path) -> list[tuple[str, str]]:
         where = f"{path.name}:{line_no}"
         if not _is_lao(word):
             raise TsvError(f"{where}: word must be Lao script only, got {word!r}")
-        if not _INPUT_RE.match(code):
-            raise TsvError(f"{where}: code must match [a-z']+, got {code!r}")
+        if not _DICT_CODE_RE.match(code):
+            raise TsvError(
+                f"{where}: code must be a-z syllables separated by single spaces, got {code!r}"
+            )
         pairs.append((word, code))
     return pairs

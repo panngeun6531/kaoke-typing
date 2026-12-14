@@ -64,6 +64,18 @@ def test_load_overrides_reads_pairs(tmp_path):
     assert load_overrides(p) == [("ຮັກ", "huk")]
 
 
+def test_load_overrides_accepts_multi_syllable_code(tmp_path):
+    p = write(tmp_path, "o.tsv", "word\tcode\nສະບາຍດີ\tsa bai di\n")
+    assert load_overrides(p) == [("ສະບາຍດີ", "sa bai di")]
+
+
+@pytest.mark.parametrize("code", ["huk'x", "Huk", "sa  bai", " sa"])
+def test_load_overrides_rejects_non_dict_codes(tmp_path, code):
+    p = write(tmp_path, "o.tsv", f"word\tcode\nຮັກ\t{code}\n")
+    with pytest.raises(TsvError, match=r"o\.tsv:2"):
+        load_overrides(p)
+
+
 def test_repo_golden_file_is_valid():
     repo = Path(__file__).resolve().parents[2]
     rows = load_golden(repo / "tests" / "golden.tsv")

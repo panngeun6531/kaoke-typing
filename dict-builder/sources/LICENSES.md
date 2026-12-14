@@ -7,9 +7,10 @@ Nothing from kalaoke.app is used anywhere.
 `wordlist.txt` is the union of the word lists below. Each entry is normalized
 to modern Lao spelling (ໜ ໝ ຫຼ ຳ), deduplicated, sorted, and dropped if it is
 not a run of Lao letters (entries with ໆ, ຯ, spaces, brackets or Latin
-letters are skipped). `word_counts.tsv` gives each word the number of times
-its syllable sequence occurs in Lao Wikipedia article text. It also adds
-every syllable seen at least 3 times as a word. Rebuild both with
+letters are skipped). `word_counts.tsv` counts how often each word occurs in
+Lao Wikipedia article text, using greedy longest-match segmentation of each
+run of Lao syllables against the wordlist. It also adds every syllable that
+is not in the wordlist and stands alone at least 3 times. Rebuild both with
 `python -m kaoke_dict.fetch_sources --refresh-wordlist`.
 
 ## Sources used
@@ -19,10 +20,10 @@ every syllable seen at least 3 times as a word. Rebuild both with
 | ICU Lao word-break dictionary (`laodict.txt`; Lao Word List by Brian Eugene Wilson and Robert Martin Campbell, version of 2020-11-22) | https://github.com/unicode-org/icu/blob/main/icu4c/source/data/brkitr/dictionaries/laodict.txt | BSD-2-Clause (word list) + Unicode License v3 (ICU file) | 2026-12-14 | 30,550 entries → 30,241 valid after normalization |
 | Google language-resources, Lao spell-check list (`lo_spellcheck_dict.txt`) | https://github.com/google/language-resources/blob/master/lo/data_sets/lo_spellcheck_dict.txt | Apache-2.0 ("Unless otherwise noted, all original files are licensed under an Apache License, Version 2.0", repository README) | 2026-12-14 | 21,391 entries → 21,086 valid |
 | Lao-English dictionary of the Lao Ministry of Posts and Telecommunications (`lao-eng-dictionary.csv`, version 2012-08-30, `LaoWord` column only) | https://github.com/google/language-resources/tree/master/third_party/lo_dictionary_by_mopt_laos | MIT (© 2015 The E-Government Center, Ministry of Posts and Telecommunications of Laos; LICENSE file shipped with the data and listed in that repository's `third_party/README.md`) | 2026-12-14 | 51,253 headwords → 34,017 unique valid |
-| Lao Wikipedia, `lowiki-latest-pages-articles.xml.bz2` (dump file dated 2026-12-01) | https://dumps.wikimedia.org/lowiki/latest/lowiki-latest-pages-articles.xml.bz2 | CC BY-SA 4.0 | 2026-12-14 | Frequency counts only (6,172 articles, 1,680,276 syllables); adds 1,928 single-syllable words |
+| Lao Wikipedia, `lowiki-latest-pages-articles.xml.bz2` (dump file dated 2026-12-01) | https://dumps.wikimedia.org/lowiki/latest/lowiki-latest-pages-articles.xml.bz2 | CC BY-SA 4.0 | 2026-12-14 | Frequency counts only (6,172 articles, 1,680,276 syllables); adds 1,863 non-wordlist single syllables |
 
-Combined: **60,114** words in `wordlist.txt`; **62,042** rows in
-`word_counts.tsv`, of which 23,474 occur in Wikipedia and 38,568 are
+Combined: **60,114** words in `wordlist.txt`; **61,977** rows in
+`word_counts.tsv`, of which 22,039 occur in Wikipedia and 39,938 are
 wordlist-only (count 0).
 
 SHA-256 of the files retrieved on 2026-12-14:

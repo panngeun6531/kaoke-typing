@@ -1,16 +1,14 @@
 """Word frequencies from a Lao Wikipedia dump.
 
 ``wiki_plaintext`` streams article text out of a ``pages-articles`` dump with
-simple wiki-markup stripping, ``count_ngrams`` counts syllable n-grams inside
-runs of Lao letters, and ``word_counts`` looks up each wordlist entry's
-syllable sequence in those counts.
+simple wiki-markup stripping, and ``count_words`` segments runs of Lao
+syllables by longest match against a wordlist and counts the words found.
 """
 
 from __future__ import annotations
 
 import bz2
 import re
-import sys
 import xml.etree.ElementTree as ET
 from collections import Counter
 from collections.abc import Iterable, Iterator
@@ -104,33 +102,14 @@ def wiki_plaintext(xml_bz2: Path) -> Iterator[str]:
 # --- counting ----------------------------------------------------------------
 
 
-def count_ngrams(runs: Iterable[list[str]], max_n: int = 4) -> Counter[tuple[str, ...]]:
-    """Count syllable n-grams (1..``max_n``) that lie inside a single run."""
-    counts: Counter[tuple[str, ...]] = Counter()
-    for run in runs:
-        run = [sys.intern(s) for s in run]  # many repeats: share the strings
-        for n in range(1, min(max_n, len(run)) + 1):
-            counts.update(tuple(run[i:i + n]) for i in range(len(run) - n + 1))
-    return counts
-
-
-def count_targets(
-    runs: Iterable[list[str]], targets: set[tuple[str, ...]]
-) -> Counter[tuple[str, ...]]:
-    """Count only the syllable sequences in ``targets`` (any length).
-
-    For long wordlist words: counting every n-gram up to their length would
-    hold millions of sequences nobody asks for.
-    """
-    counts: Counter[tuple[str, ...]] = Counter()
-    lengths = sorted({len(t) for t in targets})
-    for run in runs:
-        for n in lengths:
-            for i in range(len(run) - n + 1):
-                gram = tuple(run[i:i + n])
-                if gram in targets:
-                    counts[gram] += 1
-    return counts
+def _lexicon(words: Iterable[str]) -> dict[tuple[str, ...], str]:
+    """Map each valid wordlist word's syllable tuple to its normalized form."""
+    lexicon: dict[tuple[str, ...], str] = {}
+    for raw in words:
+        word = normalize(raw.strip())
+        if is_lao_word(word):
+            lexicon[tuple(syllables(word))] = word
+    return lexicon
 
 
 def _is_syllable_word(syl: str) -> bool:
@@ -142,23 +121,39 @@ def _is_syllable_word(syl: str) -> bool:
     )
 
 
-def word_counts(
-    words: Iterable[str], ngrams: Counter, min_single: int = 3
+def count_words(
+    runs: Iterable[list[str]],
+    words: Iterable[str],
+    max_len: int = 4,
+    min_single: int = 3,
 ) -> dict[str, int]:
-    """Frequency of each wordlist word, plus every common single syllable.
+    """Count wordlist words in ``runs`` by greedy longest-match segmentation.
 
-    Each entry is normalized first and keyed by its normalized form; entries
-    that are not Lao words are skipped. A word's count is the count of its
-    syllable tuple in ``ngrams`` (0 if never seen). Every syllable seen at
-    least ``min_single`` times is added as a word too.
+    Wordlist entries are normalized and keyed by their syllables; entries
+    that are not Lao words are skipped. Each run is scanned left to right:
+    the longest entry of at most ``max_len`` syllables that starts at the
+    current syllable is counted and skipped over; if none matches, that one
+    syllable is counted as a token of its own. Matches never cross runs.
+
+    The result holds every valid wordlist word (0 if never matched), plus
+    every non-wordlist syllable token seen at least ``min_single`` times.
     """
-    out: dict[str, int] = {}
-    for raw in words:
-        word = normalize(raw.strip())
-        if not is_lao_word(word):
-            continue
-        out[word] = ngrams.get(tuple(syllables(word)), 0)
-    for gram, n in ngrams.items():
-        if len(gram) == 1 and n >= min_single and _is_syllable_word(gram[0]):
-            out.setdefault(gram[0], n)
-    return out
+    lexicon = _lexicon(words)
+    counts = dict.fromkeys(lexicon.values(), 0)
+    tokens: Counter[str] = Counter()
+    for run in runs:
+        i = 0
+        while i < len(run):
+            for n in range(min(max_len, len(run) - i), 0, -1):
+                word = lexicon.get(tuple(run[i:i + n]))
+                if word is not None:
+                    counts[word] += 1
+                    i += n
+                    break
+            else:
+                tokens[run[i]] += 1
+                i += 1
+    for syl, n in tokens.items():
+        if n >= min_single and _is_syllable_word(syl):
+            counts[syl] = counts.get(syl, 0) + n
+    return counts

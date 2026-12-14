@@ -7,8 +7,8 @@ Usage::
 The dump goes to ``build/`` (git-ignored). ``sources/wordlist.txt`` is read
 as is; ``--refresh-wordlist`` rebuilds it from the licensed word lists in
 ``WORDLIST_SOURCES`` (see ``sources/LICENSES.md``), as does a missing file.
-Each wordlist word gets the count of its syllable sequence in the Wikipedia
-text.
+Words are counted by longest-match segmentation of the Wikipedia article
+text against the wordlist (``corpus.count_words``).
 """
 
 from __future__ import annotations
@@ -23,7 +23,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
-from kaoke_dict.corpus import count_ngrams, count_targets, wiki_plaintext, word_counts
+from kaoke_dict.corpus import count_words, wiki_plaintext
 from kaoke_dict.lao_text import is_lao_word, normalize, segment, syllables
 
 DICT_BUILDER = Path(__file__).resolve().parents[2]
@@ -33,7 +33,6 @@ WORDLIST = SOURCES / "wordlist.txt"
 WORD_COUNTS = SOURCES / "word_counts.tsv"
 
 WIKI_URL = "https://dumps.wikimedia.org/lowiki/latest/lowiki-latest-pages-articles.xml.bz2"
-NGRAM_MAX = 4  # all n-grams up to this length; longer words are counted on demand
 USER_AGENT = "kaoke-dict/0.1 (Lao dictionary builder)"
 
 
@@ -123,6 +122,16 @@ def refresh_wordlist() -> list[str]:
     return merged
 
 
+def longest_word(words: Iterable[str]) -> int:
+    """Syllable count of the longest valid wordlist word (at least 1).
+
+    Longest-match segmentation uses this as ``max_len`` so that long
+    compounds (ສາທາລະນະລັດ, ມະຫາວິທະຍາໄລ) are counted as whole words.
+    """
+    lengths = (len(syllables(w)) for w in map(normalize, words) if is_lao_word(w))
+    return max(lengths, default=1)
+
+
 # --- output --------------------------------------------------------------------
 
 
@@ -141,7 +150,7 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--force-download", action="store_true",
                         help="download the Wikipedia dump even if build/ has one")
     parser.add_argument("--min-single", type=int, default=3,
-                        help="add every syllable seen at least this often as a word")
+                        help="add every non-wordlist syllable seen at least this often")
     args = parser.parse_args(argv)
 
     dump = BUILD / Path(WIKI_URL).name
@@ -154,11 +163,8 @@ def main(argv: list[str] | None = None) -> None:
         words = parse_text_list(WORDLIST.read_text(encoding="utf-8"))
 
     runs = [run for text in wiki_plaintext(dump) for run in segment(text)]
-    ngrams = count_ngrams(runs, NGRAM_MAX)
-    long_words = {tuple(syllables(w)) for w in map(normalize, words) if is_lao_word(w)}
-    ngrams.update(count_targets(runs, {t for t in long_words if len(t) > NGRAM_MAX}))
-
-    counts = word_counts(words, ngrams, min_single=args.min_single)
+    counts = count_words(runs, words, max_len=longest_word(words),
+                         min_single=args.min_single)
     write_counts(WORD_COUNTS, counts)
     seen = sum(1 for n in counts.values() if n)
     print(f"corpus: {len(runs)} runs, {sum(map(len, runs))} syllables")

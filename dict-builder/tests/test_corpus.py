@@ -1,7 +1,6 @@
 import bz2
-from collections import Counter
 
-from kaoke_dict.corpus import count_ngrams, count_targets, wiki_plaintext, word_counts
+from kaoke_dict.corpus import count_words, wiki_plaintext
 
 _DUMP = """<mediawiki xmlns="http://www.mediawiki.org/xml/export-0.11/" xml:lang="lo">
   <siteinfo><sitename>Wikipedia</sitename></siteinfo>
@@ -27,38 +26,44 @@ def _write_dump(path, xml: str):
     return path
 
 
-def test_count_ngrams_within_runs_only():
-    c = count_ngrams([["ສະ", "ບາຍ", "ດີ"], ["ລາວ"]], max_n=2)
-    assert c[("ສະ", "ບາຍ")] == 1 and c[("ດີ", "ລາວ")] == 0 and c[("ລາວ",)] == 1
+def test_count_words_counts_standalone_syllables_only():
+    runs = [["ປະ", "ເທດ", "ລາວ"], ["ປະ"]]
+    assert count_words(runs, ["ປະເທດ", "ລາວ"], min_single=1) == {
+        "ປະເທດ": 1, "ລາວ": 1, "ປະ": 1}
 
 
-def test_count_ngrams_respects_max_n():
-    c = count_ngrams([["ສະ", "ບາຍ", "ດີ"]], max_n=2)
-    assert ("ສະ", "ບາຍ", "ດີ") not in c and c[("ບາຍ", "ດີ")] == 1
+def test_count_words_longest_match_wins():
+    got = count_words([["ສະ", "ບາຍ", "ດີ"]], ["ສະບາຍ", "ສະບາຍດີ"], min_single=99)
+    assert got == {"ສະບາຍດີ": 1, "ສະບາຍ": 0}
 
 
-def test_count_targets_counts_long_sequences_only_when_asked():
-    runs = [["ກະ", "ຊວງ", "ສາ", "ທາ", "ລະ", "ນະ", "ສຸກ"], ["ກະ", "ຊວງ"]]
-    target = ("ສາ", "ທາ", "ລະ", "ນະ", "ສຸກ")
-    assert count_targets(runs, {target}) == Counter({target: 1})
+def test_count_words_never_matches_across_runs():
+    got = count_words([["ສະ", "ບາຍ"], ["ດີ"]], ["ສະບາຍດີ"], min_single=99)
+    assert got == {"ສະບາຍດີ": 0}
 
 
-def test_word_counts_uses_syllable_tuples():
-    ng = Counter({("ສະ", "ບາຍ", "ດີ"): 5, ("ລາວ",): 7, ("ດີ",): 2})
-    assert word_counts(["ສະບາຍດີ"], ng, min_single=3) == {"ສະບາຍດີ": 5, "ລາວ": 7}
+def test_count_words_respects_max_len():
+    runs = [["ສາ", "ທາ", "ລະ", "ນະ", "ສຸກ"]]
+    assert count_words(runs, ["ສາທາລະນະສຸກ"], max_len=4, min_single=99) == {"ສາທາລະນະສຸກ": 0}
+    assert count_words(runs, ["ສາທາລະນະສຸກ"], max_len=5, min_single=99) == {"ສາທາລະນະສຸກ": 1}
 
 
-def test_word_counts_normalizes_wordlist_entries():                    # Review Focus 1
-    assert word_counts(["ຫລາຍ"], Counter({("ຫຼາຍ",): 4}), min_single=99) == {"ຫຼາຍ": 4}
+def test_count_words_normalizes_wordlist_entries():                    # Review Focus 1
+    assert count_words([["ຫຼາຍ"]], ["ຫລາຍ"], min_single=99) == {"ຫຼາຍ": 1}
 
 
-def test_word_counts_skips_invalid_words():
-    assert word_counts(["", "abc", "ດີໆ"], Counter(), min_single=99) == {}
+def test_count_words_skips_invalid_words():
+    assert count_words([], ["", "abc", "ດີໆ"], min_single=99) == {}
 
 
-def test_word_counts_skips_malformed_single_syllables():
-    ng = Counter({("\u0eb5",): 50, ("ເ",): 50, ("ດີ",): 50})   # stray mark, lone lead vowel
-    assert word_counts([], ng, min_single=3) == {"ດີ": 50}
+def test_count_words_min_single_filters_non_wordlist_tokens():
+    runs = [["ດີ", "ດີ", "ໄປ", "ລາວ"]]
+    assert count_words(runs, ["ລາວ"], min_single=2) == {"ລາວ": 1, "ດີ": 2}
+
+
+def test_count_words_skips_malformed_single_syllables():
+    runs = [["\u0eb5", "ເ", "ດີ"]] * 3   # stray mark, lone lead vowel
+    assert count_words(runs, [], min_single=3) == {"ດີ": 3}
 
 
 def test_wiki_plaintext_strips_markup(tmp_path):

@@ -1,4 +1,5 @@
 from kaoke_dict.fetch_sources import (
+    longest_word,
     merge_wordlists,
     parse_csv_column,
     parse_text_list,
@@ -24,3 +25,8 @@ def test_write_counts_sorts_by_count_then_word(tmp_path):
     p = tmp_path / "word_counts.tsv"
     write_counts(p, {"ດີ": 2, "ລາວ": 7, "ກິນ": 2, "ໄປ": 0})
     assert p.read_bytes().decode("utf-8") == "word\tcount\nລາວ\t7\nກິນ\t2\nດີ\t2\nໄປ\t0\n"
+
+
+def test_longest_word_counts_syllables_of_valid_words_only():
+    assert longest_word(["ລາວ", "ສາທາລະນະລັດ", "abc abc abc abc abc abc"]) == 5
+    assert longest_word([]) == 1

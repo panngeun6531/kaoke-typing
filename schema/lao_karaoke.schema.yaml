@@ -7,6 +7,8 @@ schema:
     - Kaoke Typing
   description: |
     Romanized (karaoke) Lao input. Type e.g. sabaidi and pick Lao words.
+  dependencies:
+    - lao_karaoke_abbrev  # builds the table used by table_translator@abbrev
 
 switches:
   - name: ascii_mode
@@ -35,7 +37,7 @@ engine:
     - uniquifier
 
 speller:
-  alphabet: "abcdefghijklmnopqrstuvwxyz'"
+  alphabet: "abcdefghijklmnopqrstuvwxyz"
   delimiter: " '"
   algebra:
     - derive/^ny/y/

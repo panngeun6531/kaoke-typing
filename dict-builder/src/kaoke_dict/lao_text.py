@@ -1,0 +1,251 @@
+"""Lao text normalization and syllable segmentation.
+
+``normalize`` folds legacy spellings into the modern Unicode forms the
+dictionary uses; ``segment`` splits running text into runs of Lao letters
+and each run into orthographic syllables with a left-to-right scanner.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+
+# --- character classes -------------------------------------------------------
+
+CONSONANTS = frozenset(
+    [chr(c) for c in range(0x0E81, 0x0EAF)
+     if c not in (0x0E83, 0x0E85, 0x0E8B, 0x0EA4, 0x0EA6)]
+    + ["\u0edc", "\u0edd", "\u0ede", "\u0edf"]  # ໜ ໝ and the Khmu letters
+)
+LEAD = frozenset("\u0ec0\u0ec1\u0ec2\u0ec3\u0ec4")  # ເ ແ ໂ ໃ ໄ
+# ັ ິ ີ ຶ ື ຸ ູ ົ ໍ and the Pali virama ຺
+ABOVE_BELOW = frozenset("\u0eb1\u0eb4\u0eb5\u0eb6\u0eb7\u0eb8\u0eb9\u0ebb\u0ecd\u0eba")
+# ່ ້ ໊ ໋ ໌ and yamakkan ໎
+TONE = frozenset("\u0ec8\u0ec9\u0eca\u0ecb\u0ecc\u0ece")
+POST = frozenset("\u0eb0\u0eb2\u0eb3\u0ebd")  # ະ າ ຳ ຽ
+LO_SUBSCRIPT = "\u0ebc"  # ຼ
+FINALS = frozenset("ກງດນບມຍວ")
+H_CLUSTER = frozenset("ງຍນມລວຣ")  # consonants that ຫ can lead
+
+SYLLABLE_CHARS = CONSONANTS | LEAD | ABOVE_BELOW | TONE | POST | {LO_SUBSCRIPT}
+_MARKS = ABOVE_BELOW | TONE | POST | {LO_SUBSCRIPT}  # cannot start a syllable
+_RUN_RE = re.compile("[" + "".join(sorted(SYLLABLE_CHARS)) + "]+")
+
+_SA, _AA, _AM, _NIKHAHIT = "\u0eb0", "\u0eb2", "\u0eb3", "\u0ecd"
+_MAI_KAN, _MAI_KON, _NYO_SIGN = "\u0eb1", "\u0ebb", "\u0ebd"
+_O, _WO, _NYO, _HO = "ອ", "ວ", "ຍ", "ຫ"
+_AI_MAI_MUAN, _AI_MAI_MALAI, _KARAN = "\u0ec3", "\u0ec4", "\u0ecc"
+
+# --- normalization -----------------------------------------------------------
+
+_ZERO_WIDTH_RE = re.compile("[\u200b\u200c\u200d\ufeff]")
+_TONE_CLS = "".join(sorted(TONE))
+_AB_CLS = "".join(sorted(ABOVE_BELOW))
+_LO_LAST_RE = re.compile(f"([{_AB_CLS}{_TONE_CLS}]+){LO_SUBSCRIPT}")
+_TONE_FIRST_RE = re.compile(f"([{_TONE_CLS}]+)([{_AB_CLS}]+)")
+_NIKHAHIT_AA_RE = re.compile(f"{_NIKHAHIT}([{_TONE_CLS}]?){_AA}")
+_AM_TONE_RE = re.compile(f"{_AM}([{_TONE_CLS}])")
+_LEGACY = (
+    ("\u0ec0\u0ec0", "\u0ec1"),  # ເເ typed for ແ
+    ("ຫນ", "\u0edc"),             # ໜ
+    ("ຫມ", "\u0edd"),             # ໝ
+    ("ຫລ", "ຫ" + LO_SUBSCRIPT),   # ຫຼ
+)
+
+
+def normalize(text: str) -> str:
+    """Return ``text`` with legacy Lao spellings folded to modern forms.
+
+    Removes zero-width characters, maps ຫນ/ຫມ/ຫລ to ໜ/ໝ/ຫຼ, puts ຼ before
+    vowel signs and vowel signs before tone marks, and turns ໍ + (tone) + າ
+    into (tone) + ຳ.
+    """
+    text = _ZERO_WIDTH_RE.sub("", text)
+    for old, new in _LEGACY:
+        text = text.replace(old, new)
+    text = _LO_LAST_RE.sub(LO_SUBSCRIPT + r"\1", text)
+    text = _TONE_FIRST_RE.sub(r"\2\1", text)
+    text = _NIKHAHIT_AA_RE.sub(r"\1" + _AM, text)
+    return _AM_TONE_RE.sub(r"\1" + _AM, text)
+
+
+# --- syllable scanner --------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class _Core:
+    """A syllable up to, but not including, its final consonant."""
+
+    end: int
+    has_vowel: bool
+    needs_final: bool  # ັ ົ ຽ or a bare ອ/ວ carrier: closed syllables only
+    closed: bool       # cannot take a final consonant
+
+
+def _at(text: str, i: int) -> str:
+    return text[i] if i < len(text) else ""
+
+
+def _vowel_after_medial_wo(text: str, i: int) -> bool:
+    """True if ``text[i:]`` is (tone)? then aa/sa/mai kan: ວ before it is a medial."""
+    while _at(text, i) in TONE:
+        i += 1
+    return _at(text, i) in (_AA, _SA, _MAI_KAN)
+
+
+def _is_medial_wo(text: str, k: int, lead: str) -> bool:
+    """Whether the ວ just before ``k`` is the second consonant of the onset."""
+    if not lead:
+        return _vowel_after_medial_wo(text, k)  # ຄວາມ, ກວ່າ
+    while _at(text, k) in TONE:
+        k += 1
+    x = _at(text, k)
+    if lead in (_AI_MAI_MUAN, _AI_MAI_MALAI):
+        return x not in _MARKS  # ໄກວ, but ໄປ|ວັດ
+    if x not in FINALS or _at(text, k + 1) in _MARKS:
+        return False  # ແມວ, ແມວ|ກິນ: ວ is the final
+    rest = k + 1
+    if rest == len(text):
+        return True  # ແຂວງ
+    if x == "ກ" and _at(text, rest) == _WO and _vowel_after_medial_wo(text, rest + 1):
+        return False
+    return _core(text, rest).has_vowel  # ແຂວງ|ວຽງ, but ແມວ|ນອນ
+
+
+def _is_h_cluster(text: str, j: int, has_lead: bool) -> bool:
+    """Whether ``text[j]`` after ຫ forms one onset with it."""
+    if text[j] not in H_CLUSTER:
+        return False
+    if text[j] == _WO and not has_lead:
+        nxt = _at(text, j + 1)
+        # ຫວຍ, ຫວນ: ວ is the vowel carrier, not part of the onset
+        return not (nxt in CONSONANTS and nxt != _O)
+    return True
+
+
+def _core(text: str, i: int) -> _Core:
+    """Scan lead vowel, onset, vowel signs and vowel carrier from ``i``."""
+    j = i
+    lead = _at(text, j) if _at(text, j) in LEAD else ""
+    j += bool(lead)
+    if _at(text, j) not in CONSONANTS:
+        if lead:  # a lone lead vowel
+            return _Core(j, True, False, True)
+        while j < len(text) and text[j] not in CONSONANTS | LEAD:
+            j += 1  # stray marks: keep them together, never loop forever
+        return _Core(j, False, False, True)
+
+    initial = text[j]
+    j += 1
+    if initial == _HO and j < len(text) and _is_h_cluster(text, j, bool(lead)):
+        j += 1
+    if _at(text, j) == LO_SUBSCRIPT:
+        j += 1
+    if _at(text, j) == _WO and _is_medial_wo(text, j + 1, lead):
+        j += 1
+
+    vowels: list[str] = []
+    while _at(text, j) in ABOVE_BELOW:
+        vowels.append(text[j])
+        j += 1
+    while _at(text, j) in TONE:
+        j += 1
+    while _at(text, j) in POST:
+        vowels.append(text[j])
+        j += 1
+        if vowels[-1] == _SA:
+            return _Core(j, True, False, True)
+
+    last = vowels[-1] if vowels else ""
+    has_vowel = bool(lead or vowels)
+    closed = (
+        lead in (_AI_MAI_MUAN, _AI_MAI_MALAI)
+        or _AM in vowels or _NIKHAHIT in vowels    # ຳ, ໍ (ບໍ່, ກໍ)
+        or (lead == "\u0ec0" and _AA in vowels)    # ເ-ົາ
+    )
+    needs_final = last in (_MAI_KAN, _MAI_KON, _NYO_SIGN)
+
+    carrier = _at(text, j)
+    free = _at(text, j + 1) not in _MARKS  # carrier must not take vowel signs
+    if carrier == _O and free and (not has_vowel or last in ("\u0eb6", "\u0eb7", _MAI_KAN)):
+        # ຂອບ, ເມືອງ, ຄັອມ
+        j += 1
+        needs_final = not has_vowel or last == _MAI_KAN
+        has_vowel = True
+    elif carrier == _WO and free and (last == _MAI_KON or not has_vowel):
+        # ຕົວ (open ua, no final) or ສ່ວນ (ua closed by a final)
+        j += 1
+        closed = last == _MAI_KON
+        needs_final = not closed
+        has_vowel = True
+    elif carrier == _NYO and free and lead == "\u0ec0" and last in ("", "\u0eb5", "\u0eb7"):
+        j += 1  # ເ-ຍ, ເ-ີຍ, ເ-ືຍ
+        closed, needs_final = True, False
+    return _Core(j, has_vowel, needs_final, closed)
+
+
+def _takes_final(text: str, j: int, core: _Core) -> bool:
+    """Decide whether consonant ``text[j]`` closes the syllable ``core``."""
+    nxt = _at(text, j + 1)
+    if not nxt:
+        return True
+    if nxt in _MARKS:
+        return False  # it carries a vowel/tone: next syllable's onset
+    if core.needs_final:
+        return True
+    if text[j] == "ກ" and nxt == _WO and _vowel_after_medial_wo(text, j + 2):
+        return False  # ດີ|ກວ່າ: prefer the ກວ cluster after an open vowel
+    if not _core(text, j + 1).has_vowel and _core(text, j).has_vowel:
+        return False  # ມາ|ບອກ: the rest cannot stand alone without this onset
+    return True
+
+
+def _syllable_end(text: str, i: int) -> int:
+    core = _core(text, i)
+    j = core.end
+    x = _at(text, j)
+    if core.has_vowel and not core.closed and x in CONSONANTS:
+        if x in FINALS:
+            if _takes_final(text, j, core):
+                j += 1
+        elif (x not in (_O, _HO) and _at(text, j + 1) not in _MARKS
+                and not _core(text, j).has_vowel):
+            j += 1  # loanword final (ເຟສ|ບຸກ) rather than a bare consonant
+    while _at(text, j) in CONSONANTS and _at(text, j + 1) == _KARAN:
+        j += 2  # silenced consonant(s): ໄຊທ໌
+    return j
+
+
+def _split(run: str) -> list[str]:
+    out: list[str] = []
+    i = 0
+    while i < len(run):
+        j = _syllable_end(run, i)
+        out.append(run[i:j])
+        i = j
+    return out
+
+
+# --- public API --------------------------------------------------------------
+
+
+def is_lao_word(s: str) -> bool:
+    """True if ``s`` is non-empty and made only of syllable-building Lao letters."""
+    return bool(s) and all(ch in SYLLABLE_CHARS for ch in s)
+
+
+def syllables(word: str) -> list[str]:
+    """Split one Lao word into syllables; raise ``ValueError`` on other characters."""
+    norm = normalize(word)
+    if not is_lao_word(norm):
+        raise ValueError(f"not a Lao word: {word!r}")
+    return _split(norm)
+
+
+def segment(text: str) -> list[list[str]]:
+    """Normalize ``text`` and split it into runs of Lao letters, each as syllables.
+
+    Anything outside the syllable-building set (spaces, Latin, ASCII and Lao
+    digits, ໆ, ຯ, punctuation) ends a run.
+    """
+    return [_split(run) for run in _RUN_RE.findall(normalize(text))]

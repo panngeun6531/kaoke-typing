@@ -4,9 +4,21 @@
 
 ## วิธีกรอก
 
-1. เปิดไฟล์ด้วย Excel หรือ Google Sheets แล้วกรอกตามคอลัมน์ด้านล่าง
-2. เมื่อเสร็จให้ export เป็น TSV (Tab-separated values) ในรูปแบบ UTF-8 แล้วส่งกลับมา
-3. อย่าลบแถวหัวตาราง `input  expected  source  note`
+### แนะนำ: Google Sheets
+
+1. เปิด Google Sheets แล้วเลือก File → Import → Upload เลือกไฟล์ `tests/golden.tsv` (Separator type: Tab, ไม่ต้องติ๊ก convert text to numbers)
+2. กรอกตามคอลัมน์ด้านล่าง อย่าลบแถวหัวตาราง `input  expected  source  note`
+3. เมื่อเสร็จเลือก File → Download → Tab-separated values (.tsv) แล้วส่งไฟล์กลับมา
+
+### ทางเลือก: Excel
+
+1. เปิด Excel เลือก Data → From Text/CSV เลือกไฟล์ `golden.tsv`
+2. ตั้ง File Origin เป็น `65001: Unicode (UTF-8)` และ Delimiter เป็น `Tab` แล้วกด Load
+3. กรอกข้อมูล
+4. เมื่อเสร็จเลือก File → Save As → Save as type: `Unicode Text (*.txt)`
+5. เปลี่ยนนามสกุลไฟล์จาก `.txt` เป็น `.tsv` แล้วส่งกลับมา (ตัวโหลดไฟล์รับทั้ง UTF-8 และ UTF-16 ที่ Excel สร้างให้)
+
+ถ้าไฟล์อ่านไม่ได้ โปรแกรมจะแจ้งชื่อไฟล์และบอกให้บันทึกใหม่จาก Google Sheets
 
 ## คอลัมน์
 
@@ -28,3 +40,40 @@
 | khao | ເຂົ້າ | helper | ชนกับ ຂາວ ແລະ ເຂົາ |
 | kinkhao | ກິນເຂົ້າ | helper | วลี |
 | khopjai | ຂອບໃຈ | helper | |
+
+## รายการที่รอผู้ช่วยตัดสินใจ
+
+ดู [open-items.md](open-items.md)
+
+## ไฟล์เสริมอีก 2 ไฟล์ (ไม่บังคับ)
+
+### `dict-builder/sources/chat_boost.tsv`
+
+ใช้ดันคำที่คนลาวใช้บ่อยในแชตให้ขึ้นก่อนคำอื่นที่รหัสเดียวกัน รูปแบบ `word<TAB>weight` มีแถวหัวตาราง `word  weight`
+
+- `word` เป็นอักษรลาวล้วน
+- `weight` เป็นจำนวนเต็ม ยิ่งมากคำนั้นยิ่งขึ้นก่อน
+- ตัวอย่างระดับน้ำหนัก: 100 = ดันเล็กน้อย, 500 = ดันปานกลาง, 2000 = ดันแรง (ใช้กับ ຫຍັງ ที่ต้องชนะ ຍັງ)
+
+ตัวอย่าง:
+
+```
+word	weight
+ຫຍັງ	2000
+ຂອບໃຈ	500
+```
+
+### `dict-builder/sources/overrides.tsv`
+
+ใช้เพิ่มวิธีสะกดอีกแบบให้คำหนึ่ง (คำจะขึ้นเพิ่มเมื่อพิมพ์รหัสนี้ ไม่แทนที่รหัสเดิม) รูปแบบ `word<TAB>code` มีแถวหัวตาราง `word  code`
+
+- `code` เป็นพยางค์ a-z ตัวเล็ก คั่นด้วยช่องว่างหนึ่งช่อง ไม่ใช้ `'`
+- ตัวอย่าง: `ຮັກ` พิมพ์เป็น `huk`
+
+```
+word	code
+ຮັກ	huk
+ສະບາຍດີ	sa bai di
+```
+
+หลังแก้ไฟล์ทั้งสองต้อง build พจนานุกรมใหม่

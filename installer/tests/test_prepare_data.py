@@ -30,6 +30,20 @@ FAKE_DEFAULT = (
 )
 
 
+FAKE_WEASEL_YAML = 'config_version: "0.22"\nstyle:\n  font_face: "Phetsarath OT, Leelawadee UI"\n'
+REAL_WEASEL_YAML = prepare_data.WEASEL_YAML
+
+
+@pytest.fixture(autouse=True)
+def _fake_weasel_yaml(tmp_path, monkeypatch):
+    """Tests do not depend on the weasel/ submodule being checked out."""
+    path = tmp_path / "fork" / "weasel.yaml"
+    path.parent.mkdir()
+    path.write_text(FAKE_WEASEL_YAML, encoding="utf-8")
+    monkeypatch.setattr(prepare_data, "WEASEL_YAML", path)
+    return path
+
+
 def _prelude_dir(tmp_path, monkeypatch, default=FAKE_DEFAULT):
     d = tmp_path / "prelude"
     d.mkdir()
@@ -54,7 +68,8 @@ def test_prepare_copies_required_files(tmp_path, monkeypatch):
     out = tmp_path / "out"
     written = prepare_data.prepare(out, _schema_dir(tmp_path), _prelude_dir(tmp_path, monkeypatch))
     names = {p.relative_to(out).as_posix() for p in out.rglob("*") if p.is_file()}
-    assert SCHEMA_FILES | {"default.yaml", "key_bindings.yaml", "punctuation.yaml"} <= names
+    assert SCHEMA_FILES | {"default.yaml", "key_bindings.yaml", "punctuation.yaml",
+                           "weasel.yaml"} <= names
     assert {"licenses/LICENSE", "licenses/LICENSES.md"} <= names
     assert any(n.startswith("licenses/licenses/") for n in names)  # dict-builder/sources/licenses/*
     assert {p.resolve() for p in written} == {p.resolve() for p in out.rglob("*") if p.is_file()}
@@ -106,7 +121,7 @@ def test_rejects_tampered_prelude(tmp_path, monkeypatch):
 def test_rejects_tampered_download(tmp_path, monkeypatch):
     monkeypatch.setattr(urllib.request, "urlopen", lambda *a, **k: io.BytesIO(b"evil"))
     with pytest.raises(RuntimeError, match="default.yaml"):
-        prelude._fetch_prelude("default.yaml", tmp_path)
+        prelude.fetch_prelude("default.yaml", tmp_path)
 
 
 def test_rime_eval_uses_generated_default_yaml(tmp_path, monkeypatch):
@@ -121,4 +136,92 @@ def test_rime_eval_uses_generated_default_yaml(tmp_path, monkeypatch):
 
 
 def test_repo_schema_dir_has_no_default_custom():
-    assert {p.name for p in (REPO / "schema").iterdir()} == SCHEMA_FILES
+    assert "default.custom.yaml" not in {p.name for p in (REPO / "schema").iterdir()}
+
+
+@pytest.mark.parametrize("missing", sorted(SCHEMA_FILES))
+def test_prepare_requires_every_schema_file(tmp_path, monkeypatch, missing):
+    schema = _schema_dir(tmp_path)
+    (schema / missing).unlink()
+    out = tmp_path / "out"
+    with pytest.raises(FileNotFoundError, match=missing):
+        prepare_data.prepare(out, schema, _prelude_dir(tmp_path, monkeypatch))
+    assert not out.exists()
+
+
+def test_prepare_copies_weasel_yaml(tmp_path, monkeypatch, _fake_weasel_yaml):
+    out = tmp_path / "out"
+    prepare_data.prepare(out, _schema_dir(tmp_path), _prelude_dir(tmp_path, monkeypatch))
+    assert (out / "weasel.yaml").read_bytes() == _fake_weasel_yaml.read_bytes()
+
+
+def test_prepare_takes_weasel_yaml_argument(tmp_path, monkeypatch):
+    other = tmp_path / "other.yaml"
+    other.write_text("style: {}\n", encoding="utf-8")
+    out = tmp_path / "out"
+    prepare_data.prepare(out, _schema_dir(tmp_path), _prelude_dir(tmp_path, monkeypatch),
+                         weasel_yaml=other)
+    assert (out / "weasel.yaml").read_text(encoding="utf-8") == "style: {}\n"
+
+
+def test_prepare_requires_weasel_yaml(tmp_path, monkeypatch, _fake_weasel_yaml):
+    _fake_weasel_yaml.unlink()
+    out = tmp_path / "out"
+    with pytest.raises(FileNotFoundError, match="weasel.yaml"):
+        prepare_data.prepare(out, _schema_dir(tmp_path), _prelude_dir(tmp_path, monkeypatch))
+    assert not out.exists()
+
+
+def test_prepare_cleans_its_own_previous_output(tmp_path, monkeypatch):
+    out = tmp_path / "out"
+    schema, prel = _schema_dir(tmp_path), _prelude_dir(tmp_path, monkeypatch)
+    prepare_data.prepare(out, schema, prel)
+    (out / "stale.yaml").write_text("old\n", encoding="utf-8")
+    (out / "licenses" / "stale.txt").write_text("old\n", encoding="utf-8")
+    prepare_data.prepare(out, schema, prel)
+    assert not (out / "stale.yaml").exists()
+    assert not (out / "licenses" / "stale.txt").exists()
+    assert (out / "lao_karaoke.dict.yaml").is_file()
+
+
+def test_prepare_uses_an_existing_empty_dir(tmp_path, monkeypatch):
+    out = tmp_path / "out"
+    out.mkdir()
+    prepare_data.prepare(out, _schema_dir(tmp_path), _prelude_dir(tmp_path, monkeypatch))
+    assert (out / "default.yaml").is_file()
+
+
+def test_prepare_refuses_to_wipe_a_foreign_dir(tmp_path, monkeypatch):
+    out = tmp_path / "out"
+    out.mkdir()
+    (out / "precious.txt").write_text("keep me\n", encoding="utf-8")
+    with pytest.raises(RuntimeError, match="refusing"):
+        prepare_data.prepare(out, _schema_dir(tmp_path), _prelude_dir(tmp_path, monkeypatch))
+    assert (out / "precious.txt").read_text(encoding="utf-8") == "keep me\n"
+    assert sorted(p.name for p in out.iterdir()) == ["precious.txt"]
+
+
+def test_marker_is_not_installer_data(tmp_path, monkeypatch):
+    out = tmp_path / "out"
+    prepare_data.prepare(out, _schema_dir(tmp_path), _prelude_dir(tmp_path, monkeypatch))
+    assert (out / prepare_data.OUT_MARKER).is_file()
+    assert prepare_data.OUT_MARKER.startswith(".")  # kaoke.nsi excludes it (/x)
+
+
+def test_prelude_helpers_are_public():
+    assert prelude.check_prelude is prepare_data.check_prelude is rime_eval.check_prelude
+    assert prelude.fetch_prelude is prepare_data.fetch_prelude is rime_eval.fetch_prelude
+    assert not hasattr(prelude, "_check_prelude") and not hasattr(prelude, "_fetch_prelude")
+
+
+def test_repo_weasel_yaml_uses_lao_fonts():
+    if not REAL_WEASEL_YAML.is_file():
+        pytest.skip("weasel/ submodule not checked out")
+    import re
+
+    # Upstream weasel.yaml has tabs PyYAML rejects (yaml-cpp accepts them).
+    text = REAL_WEASEL_YAML.read_text(encoding="utf-8")
+    style = text[text.index("\nstyle:"):]
+    for key in ("font_face", "label_font_face", "comment_font_face"):
+        m = re.search(rf"^  {key}:[ \t]*(.*?)[ \t]*$", style, re.MULTILINE)
+        assert m and m.group(1) == '"Phetsarath OT, Leelawadee UI"', key

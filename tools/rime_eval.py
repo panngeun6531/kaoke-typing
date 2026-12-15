@@ -39,8 +39,8 @@ from prelude import (  # noqa: E402,F401  (re-exported for callers and tests)
     PRELUDE_FILES,
     PRELUDE_SHA,
     PRELUDE_SHA256,
-    _check_prelude,
-    _fetch_prelude,
+    check_prelude,
+    fetch_prelude,
     make_default_yaml,
 )
 
@@ -62,7 +62,7 @@ def prepare_workdir(schema_dir: Path, work: Path, *, prelude_cache: Path = PRELU
         if src.is_file():
             shutil.copy2(src, work / src.name)
     for name in PRELUDE_FILES:
-        data = _fetch_prelude(name, Path(prelude_cache))
+        data = fetch_prelude(name, Path(prelude_cache))
         if name == "default.yaml":
             data = make_default_yaml(data.decode("utf-8")).encode("utf-8")
         (work / name).write_bytes(data)

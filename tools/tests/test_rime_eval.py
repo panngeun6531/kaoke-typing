@@ -319,12 +319,12 @@ def test_prelude_sha256_covers_every_file():
 
 
 def test_fetch_prelude_rejects_tampered_cache_and_deletes_it(tmp_path, monkeypatch):
-    from rime_eval import PRELUDE_SHA256, _fetch_prelude
+    from rime_eval import PRELUDE_SHA256, fetch_prelude
 
     _no_network(monkeypatch)
     (tmp_path / "default.yaml").write_text("evil\n", encoding="utf-8")
     with pytest.raises(RuntimeError, match="default.yaml") as exc:
-        _fetch_prelude("default.yaml", tmp_path)
+        fetch_prelude("default.yaml", tmp_path)
     assert PRELUDE_SHA256["default.yaml"] in str(exc.value)
     assert not (tmp_path / "default.yaml").exists()
 
@@ -338,7 +338,7 @@ def test_fetch_prelude_accepts_valid_cache_without_network(tmp_path, monkeypatch
     data = b"good\n"
     monkeypatch.setitem(rime_eval.PRELUDE_SHA256, "default.yaml", hashlib.sha256(data).hexdigest())
     (tmp_path / "default.yaml").write_bytes(data)
-    assert rime_eval._fetch_prelude("default.yaml", tmp_path) == data
+    assert rime_eval.fetch_prelude("default.yaml", tmp_path) == data
 
 
 def test_fetch_prelude_rejects_bad_download(tmp_path, monkeypatch):
@@ -349,7 +349,7 @@ def test_fetch_prelude_rejects_bad_download(tmp_path, monkeypatch):
 
     monkeypatch.setattr(urllib.request, "urlopen", lambda *a, **k: io.BytesIO(b"tampered"))
     with pytest.raises(RuntimeError, match="default.yaml"):
-        rime_eval._fetch_prelude("default.yaml", tmp_path)
+        rime_eval.fetch_prelude("default.yaml", tmp_path)
     assert not (tmp_path / "default.yaml").exists()
 
 

@@ -30,27 +30,27 @@ PRELUDE_CACHE = REPO / "rime-work" / "_cache" / PRELUDE_SHA[:12]
 SCHEMA_ID = "lao_karaoke"
 
 
-def _check_prelude(name: str, data: bytes) -> None:
+def check_prelude(name: str, data: bytes) -> None:
     expected = PRELUDE_SHA256[name]
     actual = hashlib.sha256(data).hexdigest()
     if actual != expected:
         raise RuntimeError(f"rime-prelude {name}: SHA-256 mismatch, expected {expected}, got {actual}")
 
 
-def _fetch_prelude(name: str, cache_dir: Path) -> bytes:
+def fetch_prelude(name: str, cache_dir: Path) -> bytes:
     """Return the pinned prelude file, verified against ``PRELUDE_SHA256``."""
     cached = cache_dir / name
     if cached.is_file():
         data = cached.read_bytes()
         try:
-            _check_prelude(name, data)
+            check_prelude(name, data)
         except RuntimeError:
             cached.unlink()
             raise
         return data
     with urllib.request.urlopen(PRELUDE_BASE_URL + name, timeout=60) as resp:
         data = resp.read()
-    _check_prelude(name, data)  # never cache an unverified download
+    check_prelude(name, data)  # never cache an unverified download
     cache_dir.mkdir(parents=True, exist_ok=True)
     cached.write_bytes(data)
     return data

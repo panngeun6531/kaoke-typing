@@ -11,8 +11,6 @@ permissions:
 jobs:
   identity:
     runs-on: ubuntu-latest
-    # Advisory until the fork's identities are replaced (Plan 2 Task 3 removes this).
-    continue-on-error: true
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -22,8 +20,14 @@ jobs:
         with:
           python-version: "3.13"
 
+      # tools/identity_allow.txt lists upstream installer files we never ship.
+      # TEMPORARY: `langid` (Chinese language registration) is waived until
+      # Plan 2 Task 4 registers Lao; Task 4 removes --skip-pattern langid.
       - name: Legacy Weasel identity check
-        run: python tools/check_identity.py weasel installer
+        run: >-
+          python tools/check_identity.py weasel installer
+          --allow-file tools/identity_allow.txt
+          --skip-pattern langid
 
   test:
     runs-on: windows-latest

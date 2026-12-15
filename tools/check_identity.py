@@ -53,6 +53,15 @@ LEGACY_PATTERNS.update({
     "appdata_rime": r"(?:%APPDATA%|\bAPPDATA\b)[^\r\n]{0,20}?\\{1,2}Rime",
     "uninstall_weasel": r"Uninstall\\{1,2}Weasel",
     "chinese_name": "小狼毫",
+    # Process/system-wide objects that would collide with a running Weasel.
+    "mutex": r"Weasel\w*Mutex",  # WeaselDeployerMutex, WeaselDeployerExclusiveMutex
+    "server_mutex": r"\(WEASEL\)",  # one-instance server mutex "(WEASEL)Furandoru-..."
+    "service_name": r"WeaselInputService",
+    "window_class": r"WeaselUIClass",
+    "code_name": r'#define\s+WEASEL_CODE_NAME\s+"Weasel"',
+    "display_name": r'(?-i:\bL"Weasel")',  # get_weasel_ime_name() fallback
+    # HKLM\...\CurrentVersion\Run autostart value, e.g. Run" "WeaselServer"
+    "run_value": r'\\Run"?\s+"Weasel\w*"',
     # Chinese LANGIDs: only meaningful in the language-registration files.
     # also the "0804:{CLSID}{PROFILE}" profile strings used by imesetup.cpp
     "langid": r"\b0x0(?:804|404)\b|\"0(?:804|404):\{",
@@ -126,6 +135,14 @@ def main(argv: list[str] | None = None) -> int:
         if not root.is_dir():
             print(f"skip: {root} does not exist")
             continue
+        if (root / "weasel.sln").is_file():
+            # A renamed/moved registration file would silently disable `langid`.
+            for name, files in PATTERN_FILES.items():
+                for rel in sorted(files):
+                    if not (root / rel).is_file():
+                        total += 1
+                        print(f"{root.as_posix()}/{rel}:0: [missing_file] "
+                              f"registration file for pattern '{name}' not found")
         for f in scan(root, allow):
             total += 1
             print(f"{root.as_posix()}/{f.path.as_posix()}:{f.line}: [{f.pattern_name}] {f.text}")

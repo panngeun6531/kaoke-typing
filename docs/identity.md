@@ -58,7 +58,7 @@ Pattern names: `clsid`, `guid_profile`, `guid_langbar`, `guid_display_attr`,
 `guid_ime_mode` (each in `{0x...}` struct form and dashed string form, any case
 or whitespace), `pipe` (`WeaselNamedPipe`), `ipc_window` (`WeaselIPCWindow`),
 `registry_rime` (`Software\Rime`), `appdata_rime` (`%AppData%\Rime`),
-`uninstall_weasel` (`Uninstall\Weasel`), `chinese_name` (`小狼毫`), and `langid`
+`uninstall_weasel` (`Uninstall\Weasel`), `chinese_name` (`小狼毫`), `mutex` (`Weasel*Mutex`), `server_mutex` (`(WEASEL)...`), `service_name` (`WeaselInputService`), `window_class` (`WeaselUIClass`), `code_name` (`#define WEASEL_CODE_NAME "Weasel"`), `display_name` (`L"Weasel"`), `run_value` (autostart `Run` value `Weasel*`), and `langid`
 (`0x0804` / `0x0404` and `"0804:{`-style profile strings, only in
 `WeaselSetup/imesetup.cpp`, `WeaselTSF/Globals.h`, `WeaselTSF/Register.cpp`).
 
@@ -67,7 +67,7 @@ Scanned: `*.cpp *.h *.rc *.nsi *.bat *.ps1 *.js *.yaml`. Skipped: any
 
 ## Baseline (unmodified Weasel 0.17.4 fork)
 
-`python tools/check_identity.py weasel` exits 1 with 135 findings:
+`python tools/check_identity.py weasel` exits 1 with 152 findings:
 
 | Pattern | Count |
 | --- | --- |
@@ -80,8 +80,19 @@ Scanned: `*.cpp *.h *.rc *.nsi *.bat *.ps1 *.js *.yaml`. Skipped: any
 | `langid` | 4 |
 | `guid_display_attr` | 2 |
 | `guid_langbar` | 2 |
+| `mutex` | 9 |
+| `run_value` | 3 |
+| `display_name` | 1 |
+| `window_class` | 1 |
+| `service_name` | 1 |
+| `server_mutex` | 1 |
+| `code_name` | 1 |
 | `pipe` | 1 |
 | `ipc_window` | 1 |
 | `guid_ime_mode` | 1 |
 
 Task 3 drives the non-language patterns to zero; Task 4 does the same for `langid`.
+
+If the checker runs on a root containing `weasel.sln` and one of the `langid`
+registration files is missing, it reports `[missing_file]` and exits 1, so a
+renamed file cannot silently disable that check.

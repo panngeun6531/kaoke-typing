@@ -141,3 +141,35 @@ def test_cli_skips_missing_root(tmp_path):
 def test_langid_profile_string_form(tmp_path):
     put(tmp_path, "WeaselSetup/imesetup.cpp", 'L"0804:{AAAA}"\n')
     assert names(scan(tmp_path, set())) == ["langid"]
+
+
+def test_detects_process_wide_names(tmp_path):
+    put(tmp_path, "a.cpp",
+        'CreateMutex(NULL, TRUE, L"WeaselDeployerMutex");\n'
+        'CreateMutex(NULL, TRUE, L"WeaselDeployerExclusiveMutex");\n'
+        'std::wstring n = L"(WEASEL)Furandoru-Sukaretto-";\n'
+        '#define WEASEL_SERVICE_NAME L"WeaselInputService"\n'
+        'return L"WeaselUIClass";\n'
+        'return L"Weasel";\n')
+    put(tmp_path, "b.h", '#define WEASEL_CODE_NAME "Weasel"\n')
+    put(tmp_path, "c.nsi",
+        'WriteRegStr HKLM "Software\\Microsoft\\Windows\\CurrentVersion\\Run" '
+        '"WeaselServer" "$INSTDIR\\WeaselServer.exe"\n')
+    assert names(scan(tmp_path, set())) == [
+        "code_name", "display_name", "mutex", "run_value", "server_mutex",
+        "service_name", "window_class"]
+
+
+def test_kaoke_process_wide_names_are_clean(tmp_path):
+    put(tmp_path, "a.cpp",
+        'L"KaokeTypingDeployerMutex" L"(KAOKE)x" L"KaokeTypingInputService" '
+        'L"KaokeTypingUIClass" L"Kaoke Typing"\n')
+    put(tmp_path, "b.h", '#define WEASEL_CODE_NAME "KaokeTyping"\n')
+    put(tmp_path, "c.nsi", 'WriteRegStr HKLM "...\\Run" "KaokeTypingServer" "x"\n')
+    assert scan(tmp_path, set()) == []
+
+
+def test_cli_fails_when_registration_file_missing_in_weasel_tree(tmp_path):
+    put(tmp_path, "weasel.sln", "")
+    r = run_cli(tmp_path)
+    assert r.returncode == 1 and "missing_file" in r.stdout

@@ -1,0 +1,113 @@
+"""Static checks of installer/kaoke.nsi (the real compile is makensis in CI)."""
+import re
+from pathlib import Path
+
+import pytest
+
+import prepare_data
+
+NSI = Path(__file__).resolve().parent.parent / "kaoke.nsi"
+BINARIES = {"kaoke.dll", "kaokex64.dll", "kaokeARM.dll", "kaokeARM64.dll", "kaokeARM64X.dll",
+            "KaokeServer.exe", "KaokeDeployer.exe", "KaokeSetup.exe", "rime.dll",
+            "WinSparkle.dll", "start_service.bat", "stop_service.bat"}
+
+
+@pytest.fixture(scope="module")
+def code():
+    """The script without comments."""
+    lines = []
+    for ln in NSI.read_text(encoding="utf-8").splitlines():
+        s = ln.strip()
+        if s.startswith((";", "#")):
+            continue
+        lines.append(ln)
+    return "\n".join(lines)
+
+
+def section(code, name):
+    m = re.search(r'^Section "' + re.escape(name) + r'".*?^SectionEnd', code, re.M | re.S)
+    assert m, name
+    return m.group(0)
+
+
+def function(code, name):
+    m = re.search(r"^Function " + re.escape(name) + r"\b.*?^FunctionEnd", code, re.M | re.S)
+    assert m, name
+    return m.group(0)
+
+
+def test_identity(code):
+    assert 'Name "Kaoke Typing ${PRODUCT_VERSION}"' in code
+    assert 'OutFile "archives\\kaoke-typing-${PRODUCT_VERSION}-installer.exe"' in code
+    assert "RequestExecutionLevel admin" in code
+    assert '"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\KaokeTyping"' in code
+    assert 'MUI_ICON "icons\\kaoke.ico"' in code
+
+
+def test_never_touches_weasel(code):
+    # Allowed: the build-output folder the files come from, and weasel.yaml
+    # (RIME's config file name for the candidate window, shipped in data\).
+    assert '!define BIN "..\\weasel\\output"' in code
+    rest = code.replace('!define BIN "..\\weasel\\output"', "").replace("weasel.yaml", "")
+    assert not re.search(r"weasel|小狼毫", rest, re.I)
+    # No Rime folder or key (Software\Rime, %AppData%\Rime, $PROGRAMFILES\Rime);
+    # rime.dll is fine.
+    assert not re.search(r"\\Rime(?![\w.])", rest, re.I)
+
+
+def test_ships_only_kaoke_binaries_and_no_ime(code):
+    files = re.findall(r'^\s*File\s+(?:/\S+\s+)*"([^"]+)"', code, re.M)
+    names = {Path(f.replace("\\", "/")).name for f in files}
+    assert names - {"*"} <= BINARIES
+    assert BINARIES <= names
+    assert ".ime" not in code.lower()
+    shipped = " ".join(re.findall(r"^\s*(?:File|CopyFiles)\b.*$", code, re.M)).lower()
+    for banned in ("plum", "rime-install", "curl", "7z", "opencc", "preview",
+                   "default.custom.yaml", "rime-work", "librime"):
+        assert banned not in shipped, banned
+    # makensis refuses to build if prepare_data's output has default.custom.yaml.
+    assert re.search(r'!if /FileExists "\$\{DATA\}\\default.custom.yaml"\s+!error', code)
+
+
+def test_data_comes_from_prepare_data_without_its_marker(code):
+    assert '!define DATA "build\\data"' in code
+    assert f'!define DATA_MARKER "{prepare_data.OUT_MARKER}"' in code
+    assert re.search(r'^\s*File /r /x \$\{DATA_MARKER\} "\$\{DATA\}\\\*"', code, re.M)
+    assert 'SetOutPath "$INSTDIR\\data"' in code
+
+
+def test_fixed_install_dir_and_no_directory_page(code):
+    assert "MUI_PAGE_DIRECTORY" not in code
+    assert "InstallDirRegKey" not in code
+    oninit = function(code, ".onInit")
+    assert '"$PROGRAMFILES64\\KaokeTyping"' in oninit
+    assert '"$PROGRAMFILES\\KaokeTyping"' in oninit
+    # $INSTDIR is set unconditionally (no early exit that would keep /D=).
+    assert "StrCmp" not in oninit and "Goto" not in oninit
+
+
+def test_install_order_and_silent_paths(code):
+    main = section(code, "Kaoke Typing")
+    order = [main.index(s) for s in (
+        "Call StopServer", "File ", "KaokeSetup.exe\" /s", "KaokeSetup.exe\" /i",
+        "KaokeDeployer.exe\" /deploy", 'Exec \'"$INSTDIR\\KaokeServer.exe"\'')]
+    assert order == sorted(order)
+    assert re.search(r"\$\{If\} \$\{Silent\}\s+ExecWait '\"\$INSTDIR\\KaokeSetup.exe\" /s'", main)
+    assert "/install" not in main  # KaokeDeployer /install opens the settings window
+
+
+def test_uninstall_keeps_user_data(code):
+    un = section(code, "Uninstall")
+    order = [un.index(s) for s in ("Call un.StopServer", "KaokeSetup.exe\" /u")]
+    assert order == sorted(order)
+    assert "$APPDATA" not in code and "AppData" not in code
+    assert 'DeleteRegKey HKLM "Software\\KaokeTyping"' in un
+    assert 'DeleteRegKey HKLM "${REG_UNINST_KEY}"' in un
+    assert "RMDir /r \"$INSTDIR\"" not in un  # only our own files and data dir
+
+
+def test_stop_server_kills_only_kaoke_server(code):
+    for name in ("StopServer", "un.StopServer"):
+        assert name in code
+    for m in re.findall(r"taskkill[^'\n]*", code, re.I):
+        assert "/IM KaokeServer.exe" in m

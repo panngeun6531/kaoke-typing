@@ -12,3 +12,4 @@ librime/
 .coverage
 .ruff_cache/
 installer/build/
+installer/archives/

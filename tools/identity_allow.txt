@@ -1,0 +1,15 @@
+# Files that tools/check_identity.py does not scan.
+#
+# Format: one `<root dir name>/<path inside that root>` per line, e.g.
+# `weasel/output/install.nsi` for the `weasel` root. `#` starts a comment.
+# Every entry needs a reason. Do not add anything that Kaoke Typing ships.
+
+# Upstream Weasel installer files. Kaoke Typing never builds or ships them:
+# Plan 2 Task 6 writes its own installer (installer/kaoke.nsi), which is scanned.
+# They stay byte-identical to upstream so the fork keeps merging cleanly with
+# rime/weasel. They hold Weasel's own uninstall key, Run value, registry keys
+# and binary names, which is correct for Weasel and wrong for us.
+weasel/output/install.nsi
+weasel/output/install.bat
+weasel/output/uninstall.bat
+weasel/output/rime-install-config.bat

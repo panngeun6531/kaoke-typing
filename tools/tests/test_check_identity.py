@@ -209,3 +209,182 @@ def test_run_value_batch_form(tmp_path):
     put(tmp_path, "install.bat", 'reg add "HKLM\\Software\\Microsoft\\Windows\\CurrentVersion\\Run" '
                                  '/v WeaselServer /t REG_SZ /d x /f\n')
     assert names(scan(tmp_path, set())) == ["run_value"]
+
+
+# --- Plan 2 Task 3 additions -------------------------------------------------
+
+def vcxproj(configs, *, ctype="Application", props="", link=""):
+    """Minimal MSBuild project: one Configuration group per config, an
+    unconditional `props` group and a `link` OutputFile per config."""
+    items = "".join(
+        f'<ProjectConfiguration Include="{c}"><Configuration>{c.split("|")[0]}'
+        f'</Configuration><Platform>{c.split("|")[1]}</Platform></ProjectConfiguration>'
+        for c in configs)
+    groups = "".join(
+        f"<PropertyGroup Condition=\"'$(Configuration)|$(Platform)'=='{c}'\" "
+        f'Label="Configuration"><ConfigurationType>{ctype}</ConfigurationType>'
+        f"</PropertyGroup>" for c in configs)
+    links = "".join(
+        f"<ItemDefinitionGroup Condition=\"'$(Configuration)|$(Platform)'=='{c}'\">"
+        f"<Link><OutputFile>{link}</OutputFile></Link></ItemDefinitionGroup>"
+        for c in configs) if link else ""
+    return ('<?xml version="1.0" encoding="utf-8"?>\n'
+            '<Project DefaultTargets="Build" ToolsVersion="17.0" '
+            'xmlns="http://schemas.microsoft.com/developer/msbuild/2003">\n'
+            f'<ItemGroup Label="ProjectConfigurations">{items}</ItemGroup>\n'
+            f"{groups}\n<PropertyGroup>{props}</PropertyGroup>\n{links}\n</Project>\n")
+
+
+CFGS = ["Release|Win32", "Release|x64"]
+
+
+def test_build_output_exe_named_after_weasel_project(tmp_path):
+    put(tmp_path, "WeaselServer/WeaselServer.vcxproj",
+        "﻿" + vcxproj(CFGS, link="$(SolutionDir)\\output\\$(ProjectName).exe"))
+    found = scan(tmp_path, set())
+    assert names(found) == ["build_output"]
+    assert "WeaselServer.exe" in found[0].text
+
+
+def test_build_output_default_name_without_output_file(tmp_path):
+    put(tmp_path, "WeaselDeployer/WeaselDeployer.vcxproj", vcxproj(CFGS))
+    found = scan(tmp_path, set())
+    assert names(found) == ["build_output"]
+    assert "WeaselDeployer.exe" in found[0].text
+
+
+def test_build_output_target_name_renames_exe(tmp_path):
+    put(tmp_path, "WeaselServer/WeaselServer.vcxproj",
+        vcxproj(CFGS, props="<TargetName>KaokeServer</TargetName>",
+                link="$(SolutionDir)\\output\\$(TargetName).exe"))
+    put(tmp_path, "WeaselSetup/WeaselSetup.vcxproj",
+        vcxproj(CFGS, props="<ProjectName>KaokeSetup</ProjectName>",
+                link="$(SolutionDir)output\\$(ProjectName)$(TargetExt)"))
+    assert scan(tmp_path, set()) == []
+
+
+def test_build_output_output_file_overrides_target_name(tmp_path):
+    # TargetName alone is not enough: the linker writes <OutputFile>.
+    put(tmp_path, "WeaselServer/WeaselServer.vcxproj",
+        vcxproj(CFGS, props="<TargetName>KaokeServer</TargetName>",
+                link="$(SolutionDir)\\output\\$(ProjectName).exe"))
+    assert names(scan(tmp_path, set())) == ["build_output"]
+
+
+def test_build_output_target_name_missing_in_one_configuration(tmp_path):
+    text = vcxproj(CFGS).replace(
+        "<PropertyGroup></PropertyGroup>",
+        "<PropertyGroup Condition=\"'$(Configuration)|$(Platform)'=='Release|x64'\">"
+        "<TargetName>KaokeDeployer</TargetName></PropertyGroup>")
+    put(tmp_path, "WeaselDeployer/WeaselDeployer.vcxproj", text)
+    found = scan(tmp_path, set())
+    assert names(found) == ["build_output"]
+    assert "Release|Win32" in found[0].text and "Release|x64" not in found[0].text
+
+
+def test_build_output_dll_platform_names_and_static_libs(tmp_path):
+    put(tmp_path, "WeaselTSF/WeaselTSF.vcxproj",
+        vcxproj(["Release|ARM64"], ctype="DynamicLibrary",
+                props="<TargetName>kaoke$(Platform)</TargetName>"))
+    put(tmp_path, "WeaselIPC/WeaselIPC.vcxproj", vcxproj(CFGS, ctype="StaticLibrary"))
+    assert scan(tmp_path, set()) == []
+    put(tmp_path, "WeaselIME/WeaselIME.vcxproj",
+        vcxproj(["Release|ARM64"], ctype="DynamicLibrary",
+                props="<TargetName>kaoke$(Platform)</TargetName><TargetExt>.ime</TargetExt>",
+                link="$(SolutionDir)output\\weasel$(Platform)$(TargetExt)"))
+    found = [f for f in scan(tmp_path, set()) if f.pattern_name == "build_output"]
+    assert len(found) == 1 and "weaselARM64.ime" in found[0].text
+
+
+def test_root_namespace(tmp_path):
+    put(tmp_path, "a.vcxproj", "<RootNamespace>WeaselServer</RootNamespace>\n"
+                               "<RootNamespace>WeaselIME</RootNamespace>\n")
+    found = scan(tmp_path, set())
+    assert [(f.pattern_name, f.line) for f in found] == [("root_namespace", 1)]
+
+
+def test_sln_and_def_files_are_scanned(tmp_path):
+    put(tmp_path, "w.sln", 'Project("{8BC9}") = "WeaselServer", "WeaselServer.exe"\n')
+    put(tmp_path, "arm64x_wrapper/WeaselTSF_x64.def",
+        "EXPORTS\n\tDllGetClassObject = weaselx64.dll.DllGetClassObject\n")
+    put(tmp_path, "arm64x_wrapper/WeaselTSF_arm64.def",
+        "EXPORTS\n\tDllGetClassObject = kaokeARM64.dll.DllGetClassObject\n")
+    found = scan(tmp_path, set())
+    assert {(f.path.name, f.pattern_name) for f in found} == {
+        ("w.sln", "binary_exe"), ("WeaselTSF_x64.def", "binary_dll")}
+
+
+def test_system32_file_stems_and_arm32_dll(tmp_path):
+    put(tmp_path, "imesetup.cpp",
+        'std::wstring srcFileName = L"weasel";\n'
+        'std::wstring d = std::wstring(path) + L"\\\\weasel" + ext;\n'
+        'srcPath = std::wstring(drive) + dir + L"weaselARM64X" + ext;\n'
+        '#define FILE_NAME "weaselARM.dll"\n')
+    found = scan(tmp_path, set())
+    assert [(f.line, f.pattern_name) for f in found] == [
+        (1, "binary_stem"), (2, "binary_stem"), (3, "binary_stem"), (4, "binary_dll")]
+    put(tmp_path, "imesetup.cpp",
+        'L"kaoke" L"\\\\kaoke" L"kaokeARM64X" "kaokeARM.dll" '
+        'config_open("weasel") L"Weasel Display"\n')
+    assert scan(tmp_path, set()) == []
+
+
+def test_wow64_registry_and_log_dir(tmp_path):
+    put(tmp_path, "a.cpp", 'L"Software\\\\WOW6432Node\\\\Rime\\\\Weasel"\n'
+                           'ExpandEnvironmentStringsW(L"%TEMP%\\\\rime.weasel", p, n);\n')
+    put(tmp_path, "b.ps1", '$r = "HKLM:\\SOFTWARE\\WOW6432Node\\Rime\\Weasel"\n')
+    assert [(f.path.name, f.pattern_name) for f in scan(tmp_path, set())] == [
+        ("a.cpp", "registry_rime"), ("a.cpp", "log_dir"), ("b.ps1", "registry_rime")]
+    put(tmp_path, "a.cpp", 'L"Software\\\\WOW6432Node\\\\KaokeTyping"\n'
+                           'L"%TEMP%\\\\rime.kaoke" app_name = "rime.weasel";\n')
+    put(tmp_path, "b.ps1", '"HKLM:\\SOFTWARE\\WOW6432Node\\KaokeTyping"\n')
+    assert scan(tmp_path, set()) == []
+
+
+def test_scan_skip_patterns(tmp_path):
+    put(tmp_path, "WeaselSetup/imesetup.cpp", "LANGID l = 0x0804; L\"WeaselNamedPipe\"\n")
+    assert names(scan(tmp_path, set(), frozenset({"langid"}))) == ["pipe"]
+    put(tmp_path, "WeaselServer/WeaselServer.vcxproj", vcxproj(CFGS))
+    assert "build_output" not in names(scan(tmp_path, set(), frozenset({"build_output"})))
+
+
+def test_cli_allow_file_is_per_root_with_comments(tmp_path):
+    weasel = tmp_path / "weasel"
+    other = tmp_path / "installer"
+    put(weasel, "output/install.nsi", "WeaselNamedPipe\n")
+    put(other, "output/install.nsi", "WeaselNamedPipe\n")
+    allow = put(tmp_path, "allow.txt",
+                "# upstream installer, not shipped\n"
+                "weasel/output/install.nsi   # trailing comment\n\n")
+    r = run_cli(weasel, "--allow-file", allow)
+    assert r.returncode == 0, r.stdout
+    assert "allowlisted: " in r.stdout
+    # The entry names the weasel root only; the same path elsewhere still fails.
+    r = run_cli(weasel, other, "--allow-file", allow)
+    assert r.returncode == 1 and "installer/output/install.nsi" in r.stdout
+
+
+def test_cli_allow_file_warns_on_stale_entry(tmp_path):
+    weasel = tmp_path / "weasel"
+    put(weasel, "a.h", "ok\n")
+    allow = put(tmp_path, "allow.txt", "weasel/output/gone.nsi\n")
+    r = run_cli(weasel, "--allow-file", allow)
+    assert r.returncode == 0 and "stale" in r.stdout
+
+
+def test_cli_skip_pattern(tmp_path):
+    root = tmp_path / "weasel"
+    put(root, "WeaselSetup/imesetup.cpp", "LANGID l = hant ? 0x0404 : 0x0804;\n")
+    assert run_cli(root).returncode == 1
+    r = run_cli(root, "--skip-pattern", "langid")
+    assert r.returncode == 0 and "skipped" in r.stdout
+    r = run_cli(root, "--skip-pattern", "nope")
+    assert r.returncode == 2 and "unknown" in r.stderr
+
+
+def test_repo_allow_file_only_lists_unshipped_upstream_installer_files():
+    allow = Path(__file__).resolve().parents[2] / "tools" / "identity_allow.txt"
+    from check_identity import read_allow_file
+    assert sorted(read_allow_file(allow)) == sorted([
+        "weasel/output/install.nsi", "weasel/output/install.bat",
+        "weasel/output/uninstall.bat", "weasel/output/rime-install-config.bat"])

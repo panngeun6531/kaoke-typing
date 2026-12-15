@@ -33,6 +33,50 @@ once, release, then freeze.
 | Executables | `KaokeServer.exe`, `KaokeDeployer.exe`, `KaokeSetup.exe` |
 | WER LocalDumps key | `...\Windows Error Reporting\LocalDumps\KaokeServer.exe` |
 
+### Where the fork uses them (Plan 2 Task 3)
+
+All of these live in `weasel/include/WeaselConstants.h` and `weasel/include/WeaselIPC.h`;
+code uses the macros, not copies of the strings, wherever the string is wide.
+
+| Macro / name | Value | Notes |
+| --- | --- | --- |
+| `WEASEL_CODE_NAME` | `"KaokeTyping"` | RIME `distribution_code_name`, TSF description |
+| `WEASEL_REG_KEY`, `RIME_REG_KEY` | `L"Software\\KaokeTyping"` | Both the same key. HKCU: `RimeUserDir`, `Hant`, `Language`, `ToggleImeOnOpenClose`, `UpdateChannel`. HKLM: `WeaselRoot`, `ServerExecutable` (value names kept from upstream; they are inside our own key) |
+| `WEASEL_REG_KEY_WOW64` | `L"Software\\WOW6432Node\\KaokeTyping"` | HKLM key as 64-bit processes see it: `KaokeSetup.exe` is 32-bit, so its HKLM writes are redirected |
+| (WinSparkle) | `HKCU\Software\KaokeTyping\Updates` | narrow string in `WeaselServerApp.cpp`, cannot use the wide macro |
+| `WEASEL_DEFAULT_USER_DIR` | `L"%AppData%\\KaokeTyping"` | used when `RimeUserDir` is not set |
+| `WEASEL_LOG_DIR` | `L"%TEMP%\\rime.kaoke"` | logs, TSF crash dumps, WER `DumpFolder`. Separate from Weasel's `%TEMP%\rime.weasel` because librime's log cleanup deletes `rime.weasel.*` files in that folder |
+| `WEASEL_IPC_PIPE_NAME` | `L"KaokeTypingNamedPipe"` | full name `\\.\pipe\<user name>\KaokeTypingNamedPipe` |
+| `WEASEL_IPC_WINDOW` | `L"KaokeTypingIPCWindow_1.0"` | server window class and title |
+| Deployer mutexes | `KaokeTypingDeployerMutex`, `KaokeTypingDeployerExclusiveMutex` | |
+| Server single-instance mutex | `(KAOKETYPING)Furandōru-Sukāretto-<user name>` | |
+| Service name | `KaokeTypingInputService` | `WeaselServer/WeaselService.h` |
+| IMM32 UI window class | `KaokeTypingUIClass` | `WeaselIME`, removed with IMM32 in Task 4 |
+| IMM32 IME files | `kaoke.ime`, `kaokex64.ime`, `kaokeARM64X.ime` | built only until Task 4 drops IMM32 |
+
+## Binary names (how the build produces them)
+
+- TSF / IME DLLs: `<TargetName>kaoke</TargetName>` / `kaoke$(Platform)` and the
+  matching `<OutputFile>` in `WeaselTSF.vcxproj` and `WeaselIME.vcxproj`
+  (`kaoke.dll`, `kaokex64.dll`, `kaokeARM64.dll`, `kaokeARM.dll`). The ARM64X
+  forwarders in `arm64x_wrapper/*.def` forward to `kaokex64.dll` /
+  `kaokeARM64.dll` and `arm64x_wrapper/build.bat` links `kaokeARM64X.dll`.
+- Executables: one unconditional `<PropertyGroup><TargetName>KaokeServer</TargetName></PropertyGroup>`
+  (resp. `KaokeDeployer`, `KaokeSetup`) right after the `UserMacros` group, and every
+  `<Link><OutputFile>` changed from `$(ProjectName)` to `$(TargetName)` (the linker
+  writes `OutputFile`, so `TargetName` alone is not enough). `WeaselSetup.vcxproj`'s
+  explicit `<ProjectName>` is `KaokeSetup`; `RootNamespace` is `KaokeServer` /
+  `KaokeDeployer`. The vcxproj files and the `.sln` keep their upstream names: renaming
+  them would touch the solution, `.filters` files and every merge from upstream for no
+  gain in the produced file names.
+- Everything that refers to a binary by name was updated: `imesetup.cpp`
+  (System32 copy/delete paths, `has_installed()`, `ServerExecutable`, WER key,
+  `Ime File` value), `Register.cpp` (`\..\kaoke.dll` ARM64X redirector path),
+  `WeaselServerApp.cpp` (launches `KaokeDeployer.exe`), `WeaselSetup.cpp`
+  (restarts `KaokeServer.exe`, runs `KaokeDeployer.exe`), `.rc` version info
+  (`OriginalFilename` / `InternalName`), `build.bat`, `xbuild.bat`,
+  `get-rime.ps1`, `output/start_service.bat`, `output/stop_service.bat`.
+
 ## GUIDs
 
 Generated once with `uuid.uuid4()`. Each is given as the registry string and as
@@ -45,6 +89,10 @@ the C++ initializer to paste into `WeaselTSF/Globals.cpp`.
 | Language bar button (`c_guidLangBarItemButton`) | `{2313F67F-14F7-4FA9-9397-21C8E6E8EDEB}` | `{0x2313f67f, 0x14f7, 0x4fa9, {0x93, 0x97, 0x21, 0xc8, 0xe6, 0xe8, 0xed, 0xeb}}` |
 | Display attribute (`c_guidDisplayAttributeInput`) | `{322353DA-4A69-4998-8E41-AC0DF01B06BA}` | `{0x322353da, 0x4a69, 0x4998, {0x8e, 0x41, 0xac, 0x0d, 0xf0, 0x1b, 0x06, 0xba}}` |
 | IME-mode preserved key (`GUID_IME_MODE_PRESERVED_KEY`) | `{AC5D8C6B-55B5-48D0-9901-7AE0604F27C6}` | `{0xac5d8c6b, 0x55b5, 0x48d0, {0x99, 0x01, 0x7a, 0xe0, 0x60, 0x4f, 0x27, 0xc6}}` |
+
+The CLSID and profile GUID are also in `WeaselSetup/imesetup.cpp` (its own copies
+of `c_clsidTextService` / `c_guidProfile` and the `PSZTITLE_HANS/HANT`
+`InstallLayoutOrTip` strings, whose `0804:`/`0404:` language prefix is Task 4's).
 
 Windows-defined TSF GUIDs in the same file (`GUID_TFCAT_TIPCAP_IMMERSIVESUPPORT`,
 `GUID_TFCAT_TIPCAP_SYSTRAYSUPPORT`, `GUID_LBI_INPUTMODE`) are kept unchanged and
@@ -60,17 +108,41 @@ ever share a preserved-key id.
 Pattern names: `clsid`, `guid_profile`, `guid_langbar`, `guid_display_attr`,
 `guid_ime_mode` (each in `{0x...}` struct form and dashed string form, any case
 or whitespace), `pipe` (`WeaselNamedPipe`), `ipc_window` (`WeaselIPCWindow`),
-`registry_rime` (`Software\Rime`), `appdata_rime` (`%AppData%\Rime`),
-`uninstall_weasel` (`Uninstall\Weasel`), `chinese_name` (`小狼毫`), `mutex` (`Weasel*Mutex`), `server_mutex` (`(WEASEL)...`), `service_name` (`WeaselInputService`), `window_class` (`WeaselUIClass`), `code_name` (`#define WEASEL_CODE_NAME "Weasel"`), `display_name` (`L"Weasel"`), `run_value` (autostart `Run` value `Weasel*`, NSIS and `reg add /v` forms), `binary_dll` (`weasel[x64|ARM64X].dll/.ime`, `weasel$(Platform)`), `binary_exe` (`WeaselServer/Deployer/Setup.exe`), `wer_key` (`LocalDumps\WeaselServer`), `target_name` (`<TargetName>weasel`), `project_name` (`<ProjectName>Weasel`), and `langid`
+`registry_rime` (`Software\Rime`, also `Software\WOW6432Node\Rime`), `appdata_rime` (`%AppData%\Rime`),
+`uninstall_weasel` (`Uninstall\Weasel`), `chinese_name` (`小狼毫`), `mutex` (`Weasel*Mutex`), `server_mutex` (`(WEASEL)...`), `service_name` (`WeaselInputService`), `window_class` (`WeaselUIClass`), `code_name` (`#define WEASEL_CODE_NAME "Weasel"`), `display_name` (`L"Weasel"`), `run_value` (autostart `Run` value `Weasel*`, NSIS and `reg add /v` forms), `binary_dll` (`weasel[x64|ARM64|ARM64X|ARM].dll/.ime`, `weasel$(Platform)`), `binary_stem` (`L"weasel"`, `L"\\weasel"`, `L"weaselARM64X"`: the stems `imesetup.cpp` appends `.dll`/`.ime` to when it copies into System32), `binary_exe` (`WeaselServer/Deployer/Setup.exe`), `wer_key` (`LocalDumps\WeaselServer`), `log_dir` (`%TEMP%\rime.weasel`), `target_name` (`<TargetName>weasel`), `project_name` (`<ProjectName>Weasel`), `root_namespace` (`<RootNamespace>WeaselServer/Deployer/Setup`), `build_output` (see below), and `langid`
 (`0x0804` / `0x0404` and `"0804:{`-style profile strings, only in
 `WeaselSetup/imesetup.cpp`, `WeaselTSF/Globals.h`, `WeaselTSF/Register.cpp`).
 
-Scanned: `*.cpp *.h *.rc *.nsi *.bat *.ps1 *.js *.yaml *.vcxproj *.props *.template`. Skipped: any
+`build_output` is not a regex. For every `.vcxproj` the checker works out, per
+`ProjectConfiguration`, the file the linker writes for `Application` and
+`DynamicLibrary` projects: the last matching `<TargetName>` (default
+`$(ProjectName)`, which is the explicit `<ProjectName>` or the file name), then
+`<Link><OutputFile>` if set, expanding `$(ProjectName)`, `$(TargetName)`,
+`$(Platform)`, `$(Configuration)` and `$(TargetExt)`. Any output starting with
+`weasel` is a finding. This closes the old limitation that the exe names came
+from the vcxproj file name, which content patterns cannot see. It only understands
+`'$(Configuration)|$(Platform)'=='X|Y'` conditions; a vcxproj that is not valid
+MSBuild XML is skipped by this check (it would not build either).
+
+Scanned: `*.cpp *.h *.rc *.nsi *.bat *.ps1 *.js *.yaml *.vcxproj *.props *.template *.sln *.def`. Skipped: any
 `ctffunc.h`, and `librime/`, `boost/`, `test/` directories.
 
-## Baseline (unmodified Weasel 0.17.4 fork)
+### Allowlist and waivers
 
-`python tools/check_identity.py weasel` exits 1 with 295 findings:
+- `tools/identity_allow.txt` (`--allow-file`): one `<root dir name>/<path>` per
+  line with a reason. It lists only the upstream installer files Kaoke Typing
+  never builds or ships (`weasel/output/install.nsi`, `install.bat`,
+  `uninstall.bat`, `rime-install-config.bat`); Task 6 writes `installer/kaoke.nsi`,
+  which is scanned. An entry whose file no longer exists prints a `stale` warning.
+- `--skip-pattern langid` is a temporary waiver in CI until Task 4 registers Lao
+  instead of Chinese; Task 4 removes it. No other pattern is waived.
+
+CI (`.github/workflows/ci.yml`, job `identity`, blocking):
+`python tools/check_identity.py weasel installer --allow-file tools/identity_allow.txt --skip-pattern langid`.
+
+## Baseline
+
+Unmodified Weasel 0.17.4 fork, Task 2 checker: `python tools/check_identity.py weasel` exits 1 with 295 findings:
 
 | Pattern | Count |
 | --- | --- |
@@ -91,13 +163,88 @@ Scanned: `*.cpp *.h *.rc *.nsi *.bat *.ps1 *.js *.yaml *.vcxproj *.props *.templ
 | `guid_display_attr` | 2 |
 | `window_class`, `service_name`, `server_mutex`, `project_name`, `pipe`, `ipc_window`, `guid_ime_mode`, `display_name`, `code_name` | 1 each |
 
-Limit: the three exes get their file names from the vcxproj file/`$(ProjectName)`
-(e.g. `WeaselServer.vcxproj`), which content patterns cannot see. Only
-`WeaselSetup.vcxproj` sets `<ProjectName>` explicitly; Task 3 must rename the
-project files (or add `<TargetName>`) and verify the built exe names.
+The Task 3 checker finds 364 in the same unmodified tree (the extra ones:
+`binary_dll` in `arm64x_wrapper/*.def` and `weaselARM.dll`, `build_output` 11,
+`binary_stem` 6, `log_dir` 5, `registry_rime` WOW6432Node 4, `root_namespace` 2).
 
-Task 3 drives the non-language patterns to zero; Task 4 does the same for `langid`.
+After Task 3 the fork has 108 findings without allowances: 104 in the four
+allowlisted upstream installer files (101 with the Task 2 patterns) and 4
+`langid` in `imesetup.cpp`. With
+`--allow-file tools/identity_allow.txt --skip-pattern langid` it exits 0.
 
 If the checker runs on a root containing `weasel.sln` and one of the `langid`
 registration files is missing, it reports `[missing_file]` and exits 1, so a
 renamed file cannot silently disable that check.
+
+## IPC security
+
+Reviewed in Plan 2 Task 3 (security review item D7). Only the pipe *name* was
+changed; the code below is upstream Weasel 0.17.4, unchanged.
+
+### What the code does
+
+- **Pipe name** (`include/WeaselIPC.h`, `GetPipeName()`):
+  `\\.\pipe\<user name>\KaokeTypingNamedPipe`, where `<user name>` is
+  `GetUserName()`: the account name only. No SID, no domain, no session id. The
+  named-pipe namespace is machine-wide (not per session), so two sessions of the
+  same account share one name, and two accounts with the same short name (for
+  example a local and a domain `alice`) collide.
+- **Creation** (`WeaselIPC/PipeChannel.cpp`, `PipeChannelBase::_ConnectServerPipe`,
+  called in a loop by `PipeServer::Listen` in `WeaselIPCServer/WeaselServerImpl.cpp`):
+  `CreateNamedPipe(name, PIPE_ACCESS_DUPLEX, PIPE_TYPE_MESSAGE | PIPE_READMODE_MESSAGE | PIPE_WAIT, PIPE_UNLIMITED_INSTANCES, ...)`.
+  **No `FILE_FLAG_FIRST_PIPE_INSTANCE`** and no `PIPE_REJECT_REMOTE_CLIENTS`. Each
+  loop iteration creates a new instance and blocks in `ConnectNamedPipe`; every
+  error is caught and the loop retries at once.
+- **Security descriptor** (`WeaselIPCServer/SecurityAttribute.cpp`):
+  `S:(ML;;NW;;;LW)D:(A;;FA;;;SY)(A;;FA;;;WD)(A;;FA;;;AC)`, i.e. low mandatory
+  label (low-integrity clients may write), and `FILE_ALL_ACCESS` for SYSTEM,
+  **Everyone** and ALL APPLICATION PACKAGES; `bInheritHandle = TRUE`. The upstream
+  comment says the low label and `AC` are for UWP apps and IE protected mode.
+- **Single instance**: the server's mutex `(KAOKETYPING)...<user name>` has no
+  `Global\` prefix, so it is per session, while the pipe name is not.
+
+### Risk
+
+`FILE_ALL_ACCESS` for Everyone includes `FILE_CREATE_PIPE_INSTANCE`. Another
+account logged on to the same machine (fast user switching, RDP, terminal server)
+can therefore:
+
+1. connect to this user's server as a client and send it IPC commands; and
+2. create extra server instances of the same pipe name and receive some of this
+   user's IME client connections, i.e. their keystrokes. If it creates the name
+   first (before this user's server starts), it owns the first instance and its
+   DACL, and the real server, lacking `FILE_FLAG_FIRST_PIPE_INSTANCE`, either
+   becomes an extra instance or fails, without noticing.
+
+Without `PIPE_REJECT_REMOTE_CLIENTS` the pipe is also reachable over SMB by
+authenticated remote users that the DACL admits (Everyone).
+
+### Why it is not changed yet
+
+`FILE_FLAG_FIRST_PIPE_INSTANCE` must be on the first `CreateNamedPipe` only.
+`_ConnectServerPipe` is a shared base-class method with no notion of "first", and
+`Listen` swallows every error and retries immediately, so adding the flag
+mechanically would turn a squatted name into a 100% CPU loop. Doing it properly
+needs new state and new error handling, which cannot be compiled or tested on the
+machine Task 3 ran on.
+
+### Recommended change (before the first public release; needs a build and a manual test with a UWP/low-integrity app)
+
+1. **DACL**: replace `(A;;FA;;;WD)` with an ACE for the current user's SID
+   (`OpenProcessToken` → `GetTokenInformation(TokenUser)` → `ConvertSidToStringSid`),
+   keep `SY`, `AC` and the low-integrity label, and use `FILE_GENERIC_READ |
+   FILE_GENERIC_WRITE` instead of `FA` for clients. AppContainer clients must pass
+   both the user-SID check and the `AC` check, so other accounts' apps are still
+   refused. Set `bInheritHandle = FALSE`.
+2. **Server**: pass `FILE_FLAG_FIRST_PIPE_INSTANCE` on the first `CreateNamedPipe`
+   (a member flag set after the first success), add `PIPE_REJECT_REMOTE_CLIENTS`
+   to every instance, and if the first instance fails with `ERROR_ACCESS_DENIED`
+   log it and stop the server instead of retrying.
+3. **Client (TSF)**: after `CreateFile` succeeds, call
+   `GetNamedPipeServerProcessId`, open that process, and check that its token
+   user SID (and session id) equal the client's; otherwise disconnect. This is the
+   only check that stops a squatter that got the name first.
+4. **Name**: build the prefix from the user SID (and session id) instead of
+   `GetUserName()`. `WEASEL_IPC_PIPE_NAME` (the frozen last component) does not
+   change; the pipe name is runtime-only, so this can change in any release as
+   long as the DLL and server of one release agree.

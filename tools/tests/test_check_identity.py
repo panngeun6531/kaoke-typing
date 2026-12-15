@@ -1,0 +1,143 @@
+import subprocess
+import sys
+from pathlib import Path
+
+from check_identity import scan
+
+TOOL = Path(__file__).resolve().parent.parent / "check_identity.py"
+
+CLSID = """// {A3F4CDED-B1E9-41EE-9CA6-7B4D0DE6CB0A}
+static const GUID c_clsidTextService = {
+    0xa3f4cded,
+    0xb1e9,
+    0x41ee,
+    {0x9c, 0xa6, 0x7b, 0x4d, 0xd, 0xe6, 0xcb, 0xa}};
+"""
+
+
+def put(root, rel, text):
+    p = root / rel
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(text, encoding="utf-8")
+    return p
+
+
+def names(findings):
+    return sorted({f.pattern_name for f in findings})
+
+
+def test_detects_legacy_pipe(tmp_path):
+    put(tmp_path, "a.h", '#define P L"WeaselNamedPipe"\n')
+    assert [f.pattern_name for f in scan(tmp_path, set())] == ["pipe"]
+
+
+def test_detects_legacy_guid(tmp_path):
+    put(tmp_path, "WeaselTSF/Globals.cpp", CLSID)
+    found = scan(tmp_path, set())
+    assert names(found) == ["clsid"]
+    assert any(f.line == 2 for f in found)  # struct form starts on line 2
+
+
+def test_guid_struct_is_case_and_whitespace_insensitive(tmp_path):
+    text = "{0xA3F4CDED,0xB1E9 ,\n0x41EE,{0x9C,0xA6,0x7B,0x4D,0x0D,0xE6,0xCB,0x0A}}"
+    put(tmp_path, "g.cpp", text)
+    assert names(scan(tmp_path, set())) == ["clsid"]
+
+
+def test_detects_dashed_guid_in_rc_and_nsi(tmp_path):
+    put(tmp_path, "x.nsi", "!define G {3d02cab6-2b8e-4781-ba20-1c9267529467}\n")
+    put(tmp_path, "y.rc", 'X "341F9E3A-B8AD-499D-936C-48701E329FB2"\n')
+    assert names(scan(tmp_path, set())) == ["guid_langbar", "guid_profile"]
+
+
+def test_other_weasel_guids_and_windows_guids(tmp_path):
+    put(tmp_path, "g.cpp", "// {2AC87E79-3260-4B32-9DEA-F8390976C20B}\n"
+                           "// {0BD899FC-A8F7-4B42-A96D-CEC7C50E0EAE}\n"
+                           "// {2C77A81E-41CC-4178-A3A7-5F8A987568E6}\n")
+    assert names(scan(tmp_path, set())) == ["guid_display_attr", "guid_ime_mode"]
+
+
+def test_detects_registry_appdata_uninstall_and_name(tmp_path):
+    put(tmp_path, "a.cpp", 'L"Software\\\\Rime\\\\Weasel"\n')
+    put(tmp_path, "b.nsi", "WriteRegStr HKLM Software\\Rime\\Weasel x y\n"
+                           "RMDir /r $APPDATA\\Rime\n"
+                           "DeleteRegKey HKLM Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Weasel\n")
+    put(tmp_path, "c.cpp", 'L"%AppData%\\\\Rime"\nL"WeaselIPCWindow"\n')
+    put(tmp_path, "d.rc", 'VALUE "ProductName", "小狼毫"\n')
+    assert names(scan(tmp_path, set())) == [
+        "appdata_rime", "chinese_name", "ipc_window", "registry_rime", "uninstall_weasel"]
+
+
+def test_detects_chinese_langid_only_in_registration_files(tmp_path):
+    put(tmp_path, "WeaselSetup/imesetup.cpp", "LANGID l = hant ? 0x0404 : 0x0804;\n")
+    put(tmp_path, "WeaselUI/x.cpp", "int a = 0x0804;\n")
+    found = scan(tmp_path, set())
+    assert {f.path.as_posix() for f in found} == {"WeaselSetup/imesetup.cpp"}
+    assert names(found) == ["langid"]
+
+
+def test_clean_tree_passes(tmp_path):
+    put(tmp_path, "a.h", '#define P L"KaokeTypingNamedPipe"\n'
+                         '#define W L"KaokeTypingIPCWindow_1.0"\n'
+                         'L"Software\\\\KaokeTyping" 0x0454\n')
+    put(tmp_path, "WeaselSetup/imesetup.cpp", "LANGID l = 0x0454;\n")
+    assert scan(tmp_path, set()) == []
+
+
+def test_skips_ctffunc_third_party_dirs_and_allowlist(tmp_path):
+    bad = '#define P L"WeaselNamedPipe"\n'
+    for rel in ["include/ctffunc.h", "librime/a.h", "boost/a.h", "test/a.cpp",
+                "sub/test/a.cpp", "ok.h"]:
+        put(tmp_path, rel, bad)
+    assert [f.path.as_posix() for f in scan(tmp_path, set())] == ["ok.h"]
+    assert scan(tmp_path, {"ok.h"}) == []
+
+
+def test_only_scans_listed_extensions(tmp_path):
+    put(tmp_path, "a.txt", "WeaselNamedPipe")
+    put(tmp_path, "a.md", "WeaselNamedPipe")
+    assert scan(tmp_path, set()) == []
+
+
+def test_utf16_and_gbk_files_do_not_crash(tmp_path):
+    (tmp_path / "u16.rc").write_bytes('X "WeaselNamedPipe"\n'.encode("utf-16"))
+    (tmp_path / "gbk.cpp").write_bytes('// 小狼毫 WeaselIPCWindow\n'.encode("gbk"))
+    assert "pipe" in names(scan(tmp_path, set()))
+    assert "ipc_window" in names(scan(tmp_path, set()))
+
+
+def test_findings_sorted_and_relative(tmp_path):
+    put(tmp_path, "b.h", 'WeaselNamedPipe\nWeaselIPCWindow\n')
+    put(tmp_path, "a.h", 'WeaselNamedPipe\n')
+    found = scan(tmp_path, set())
+    assert [(f.path.as_posix(), f.line, f.pattern_name) for f in found] == [
+        ("a.h", 1, "pipe"), ("b.h", 1, "pipe"), ("b.h", 2, "ipc_window")]
+
+
+def run_cli(*args):
+    return subprocess.run([sys.executable, str(TOOL), *map(str, args)],
+                          capture_output=True, text=True, encoding="utf-8")
+
+
+def test_cli_exit_code(tmp_path):
+    bad = tmp_path / "bad"
+    good = tmp_path / "good"
+    put(bad, "a.h", 'WeaselNamedPipe\n')
+    put(good, "a.h", 'KaokeTypingNamedPipe\n')
+    r = run_cli(bad)
+    assert r.returncode == 1 and "pipe" in r.stdout and "a.h" in r.stdout
+    assert run_cli(good).returncode == 0
+    assert run_cli(bad, "--allow", "a.h").returncode == 0
+
+
+def test_cli_skips_missing_root(tmp_path):
+    good = tmp_path / "good"
+    put(good, "a.h", "x\n")
+    r = run_cli(good, tmp_path / "installer")
+    assert r.returncode == 0
+    assert "skip" in (r.stdout + r.stderr).lower()
+
+
+def test_langid_profile_string_form(tmp_path):
+    put(tmp_path, "WeaselSetup/imesetup.cpp", 'L"0804:{AAAA}"\n')
+    assert names(scan(tmp_path, set())) == ["langid"]

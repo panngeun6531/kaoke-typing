@@ -156,7 +156,7 @@ def test_detects_process_wide_names(tmp_path):
         'WriteRegStr HKLM "Software\\Microsoft\\Windows\\CurrentVersion\\Run" '
         '"WeaselServer" "$INSTDIR\\WeaselServer.exe"\n')
     assert names(scan(tmp_path, set())) == [
-        "code_name", "display_name", "mutex", "run_value", "server_mutex",
+        "binary_exe", "code_name", "display_name", "mutex", "run_value", "server_mutex",
         "service_name", "window_class"]
 
 
@@ -173,3 +173,39 @@ def test_cli_fails_when_registration_file_missing_in_weasel_tree(tmp_path):
     put(tmp_path, "weasel.sln", "")
     r = run_cli(tmp_path)
     assert r.returncode == 1 and "missing_file" in r.stdout
+
+
+def test_detects_legacy_binary_names(tmp_path):
+    put(tmp_path, "a.cpp", 'L"\\\\..\\\\weasel.dll"\nL"WeaselServer.exe"\n')
+    put(tmp_path, "b.nsi", 'File "weaselx64.dll"\nFile "weaselARM64X.dll"\nFile "WeaselDeployer.exe"\n')
+    put(tmp_path, "c.bat", "copy WeaselSetup.exe x\ncopy WEASEL.DLL y\n")
+    assert names(scan(tmp_path, set())) == ["binary_dll", "binary_exe"]
+    assert len([f for f in scan(tmp_path, set()) if f.pattern_name == "binary_dll"]) == 4
+
+
+def test_detects_wer_key(tmp_path):
+    put(tmp_path, "i.cpp", 'L"...\\\\Windows Error Reporting\\\\LocalDumps\\\\WeaselServer.exe"\n')
+    assert "wer_key" in names(scan(tmp_path, set()))
+
+
+def test_detects_msbuild_target_and_project_names(tmp_path):
+    put(tmp_path, "W.vcxproj", "<TargetName>weasel$(Platform)</TargetName>\n"
+                               "<ProjectName>WeaselSetup</ProjectName>\n"
+                               "<OutputFile>$(SolutionDir)output\\weasel$(Platform)$(TargetExt)</OutputFile>\n")
+    put(tmp_path, "w.props", "<TargetName>weasel</TargetName>\n")
+    found = scan(tmp_path, set())
+    assert names(found) == ["binary_dll", "project_name", "target_name"]
+    assert {f.path.name for f in found} == {"W.vcxproj", "w.props"}
+
+
+def test_kaoke_binary_names_are_clean(tmp_path):
+    put(tmp_path, "a.cpp", 'L"kaoke.dll" "kaokex64.dll" "kaokeARM64X.dll" '
+                           '"KaokeServer.exe" "KaokeDeployer.exe" "KaokeSetup.exe"\n')
+    put(tmp_path, "W.vcxproj", "<TargetName>kaoke$(Platform)</TargetName>\n")
+    assert scan(tmp_path, set()) == []
+
+
+def test_run_value_batch_form(tmp_path):
+    put(tmp_path, "install.bat", 'reg add "HKLM\\Software\\Microsoft\\Windows\\CurrentVersion\\Run" '
+                                 '/v WeaselServer /t REG_SZ /d x /f\n')
+    assert names(scan(tmp_path, set())) == ["run_value"]

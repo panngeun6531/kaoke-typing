@@ -60,8 +60,16 @@ LEGACY_PATTERNS.update({
     "window_class": r"WeaselUIClass",
     "code_name": r'#define\s+WEASEL_CODE_NAME\s+"Weasel"',
     "display_name": r'(?-i:\bL"Weasel")',  # get_weasel_ime_name() fallback
-    # HKLM\...\CurrentVersion\Run autostart value, e.g. Run" "WeaselServer"
-    "run_value": r'\\Run"?\s+"Weasel\w*"',
+    # HKLM\...\CurrentVersion\Run autostart value: NSIS `Run" "WeaselServer"`
+    # and batch `reg add ...\Run /v WeaselServer`.
+    "run_value": r'\\Run"?\s+(?:/v\s+)?"?Weasel\w*',
+    # Binaries installed into System32 / Program Files under Weasel's names.
+    "binary_dll": r'\bweasel(?:x64|ARM64X?|\$\(Platform\))?(?:\.(?:dll|ime)|\$\(TargetExt\))',
+    "binary_exe": r"\bWeasel(?:Server|Deployer|Setup)\.exe",
+    "wer_key": r"LocalDumps\\+WeaselServer",
+    # MSBuild output names (exes take their name from <ProjectName>/the vcxproj).
+    "target_name": r"<TargetName>weasel",
+    "project_name": r"<ProjectName>Weasel",
     # Chinese LANGIDs: only meaningful in the language-registration files.
     # also the "0804:{CLSID}{PROFILE}" profile strings used by imesetup.cpp
     "langid": r"\b0x0(?:804|404)\b|\"0(?:804|404):\{",
@@ -76,7 +84,8 @@ PATTERN_FILES: dict[str, frozenset[str]] = {
     }),
 }
 
-EXTENSIONS = {".cpp", ".h", ".rc", ".nsi", ".bat", ".ps1", ".js", ".yaml"}
+EXTENSIONS = {".cpp", ".h", ".rc", ".nsi", ".bat", ".ps1", ".js", ".yaml",
+              ".vcxproj", ".props", ".template"}
 SKIP_DIRS = {"librime", "boost", "test"}
 SKIP_FILES = {"ctffunc.h"}  # Microsoft header (include/ctffunc.h upstream)
 

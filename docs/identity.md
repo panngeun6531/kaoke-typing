@@ -29,6 +29,9 @@ once, release, then freeze.
 | Uninstall key | `Software\Microsoft\Windows\CurrentVersion\Uninstall\KaokeTyping` |
 | Named pipe | `KaokeTypingNamedPipe` |
 | IPC window class | `KaokeTypingIPCWindow_1.0` |
+| TSF DLLs (System32 / SysWOW64) | `kaoke.dll`, `kaokex64.dll`, `kaokeARM64X.dll` (replace `weasel.dll`, `weaselx64.dll`, `weaselARM64X.dll`) |
+| Executables | `KaokeServer.exe`, `KaokeDeployer.exe`, `KaokeSetup.exe` |
+| WER LocalDumps key | `...\Windows Error Reporting\LocalDumps\KaokeServer.exe` |
 
 ## GUIDs
 
@@ -58,38 +61,40 @@ Pattern names: `clsid`, `guid_profile`, `guid_langbar`, `guid_display_attr`,
 `guid_ime_mode` (each in `{0x...}` struct form and dashed string form, any case
 or whitespace), `pipe` (`WeaselNamedPipe`), `ipc_window` (`WeaselIPCWindow`),
 `registry_rime` (`Software\Rime`), `appdata_rime` (`%AppData%\Rime`),
-`uninstall_weasel` (`Uninstall\Weasel`), `chinese_name` (`小狼毫`), `mutex` (`Weasel*Mutex`), `server_mutex` (`(WEASEL)...`), `service_name` (`WeaselInputService`), `window_class` (`WeaselUIClass`), `code_name` (`#define WEASEL_CODE_NAME "Weasel"`), `display_name` (`L"Weasel"`), `run_value` (autostart `Run` value `Weasel*`), and `langid`
+`uninstall_weasel` (`Uninstall\Weasel`), `chinese_name` (`小狼毫`), `mutex` (`Weasel*Mutex`), `server_mutex` (`(WEASEL)...`), `service_name` (`WeaselInputService`), `window_class` (`WeaselUIClass`), `code_name` (`#define WEASEL_CODE_NAME "Weasel"`), `display_name` (`L"Weasel"`), `run_value` (autostart `Run` value `Weasel*`, NSIS and `reg add /v` forms), `binary_dll` (`weasel[x64|ARM64X].dll/.ime`, `weasel$(Platform)`), `binary_exe` (`WeaselServer/Deployer/Setup.exe`), `wer_key` (`LocalDumps\WeaselServer`), `target_name` (`<TargetName>weasel`), `project_name` (`<ProjectName>Weasel`), and `langid`
 (`0x0804` / `0x0404` and `"0804:{`-style profile strings, only in
 `WeaselSetup/imesetup.cpp`, `WeaselTSF/Globals.h`, `WeaselTSF/Register.cpp`).
 
-Scanned: `*.cpp *.h *.rc *.nsi *.bat *.ps1 *.js *.yaml`. Skipped: any
+Scanned: `*.cpp *.h *.rc *.nsi *.bat *.ps1 *.js *.yaml *.vcxproj *.props *.template`. Skipped: any
 `ctffunc.h`, and `librime/`, `boost/`, `test/` directories.
 
 ## Baseline (unmodified Weasel 0.17.4 fork)
 
-`python tools/check_identity.py weasel` exits 1 with 152 findings:
+`python tools/check_identity.py weasel` exits 1 with 295 findings:
 
 | Pattern | Count |
 | --- | --- |
 | `chinese_name` | 73 |
+| `binary_exe` | 67 |
+| `binary_dll` | 55 |
 | `registry_rime` | 32 |
+| `target_name` | 16 |
+| `mutex` | 9 |
 | `clsid` | 6 |
+| `run_value` | 5 |
 | `appdata_rime` | 5 |
-| `guid_profile` | 4 |
 | `uninstall_weasel` | 4 |
 | `langid` | 4 |
-| `guid_display_attr` | 2 |
+| `guid_profile` | 4 |
+| `wer_key` | 2 |
 | `guid_langbar` | 2 |
-| `mutex` | 9 |
-| `run_value` | 3 |
-| `display_name` | 1 |
-| `window_class` | 1 |
-| `service_name` | 1 |
-| `server_mutex` | 1 |
-| `code_name` | 1 |
-| `pipe` | 1 |
-| `ipc_window` | 1 |
-| `guid_ime_mode` | 1 |
+| `guid_display_attr` | 2 |
+| `window_class`, `service_name`, `server_mutex`, `project_name`, `pipe`, `ipc_window`, `guid_ime_mode`, `display_name`, `code_name` | 1 each |
+
+Limit: the three exes get their file names from the vcxproj file/`$(ProjectName)`
+(e.g. `WeaselServer.vcxproj`), which content patterns cannot see. Only
+`WeaselSetup.vcxproj` sets `<ProjectName>` explicitly; Task 3 must rename the
+project files (or add `<TargetName>`) and verify the built exe names.
 
 Task 3 drives the non-language patterns to zero; Task 4 does the same for `langid`.
 

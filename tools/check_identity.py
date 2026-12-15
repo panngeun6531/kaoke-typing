@@ -79,9 +79,13 @@ LEGACY_PATTERNS.update({
     "target_name": r"<TargetName>weasel",
     "project_name": r"<ProjectName>Weasel",
     "root_namespace": r"<RootNamespace>Weasel(?:Server|Deployer|Setup)\b",
-    # Chinese LANGIDs: only meaningful in the language-registration files.
-    # also the "0804:{CLSID}{PROFILE}" profile strings used by imesetup.cpp
-    "langid": r"\b0x0(?:804|404)\b|\"0(?:804|404):\{",
+    # Chinese LANGIDs: only meaningful in the language-registration files,
+    # where Kaoke registers Lao (0x0454) only. zh-CN/TW/HK/SG/MO as hex, as
+    # "0804:{CLSID}{PROFILE}" InstallLayoutOrTip strings and as
+    # MAKELANGID(LANG_CHINESE, SUBLANG_CHINESE_*) symbols.
+    "langid": (r"\b0x(?:0804|0404|0c04|1004|1404)\b"
+               r"|\"(?:0804|0404|0c04|1004|1404):\{"
+               r"|\bLANG_CHINESE\b|\bSUBLANG_CHINESE_\w+"),
 })
 
 # Not a regex: evaluates each .vcxproj's effective output file name per
@@ -94,6 +98,7 @@ PATTERN_FILES: dict[str, frozenset[str]] = {
     "langid": frozenset({
         "WeaselSetup/imesetup.cpp",
         "WeaselTSF/Globals.h",
+        "WeaselTSF/LanguageBar.cpp",
         "WeaselTSF/Register.cpp",
     }),
 }

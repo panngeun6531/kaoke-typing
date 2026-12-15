@@ -41,7 +41,7 @@ code uses the macros, not copies of the strings, wherever the string is wide.
 | Macro / name | Value | Notes |
 | --- | --- | --- |
 | `WEASEL_CODE_NAME` | `"KaokeTyping"` | RIME `distribution_code_name`, TSF description |
-| `WEASEL_REG_KEY`, `RIME_REG_KEY` | `L"Software\\KaokeTyping"` | Both the same key. HKCU: `RimeUserDir`, `Hant`, `Language`, `ToggleImeOnOpenClose`, `UpdateChannel`. HKLM: `WeaselRoot`, `ServerExecutable` (value names kept from upstream; they are inside our own key) |
+| `WEASEL_REG_KEY`, `RIME_REG_KEY` | `L"Software\\KaokeTyping"` | Both the same key. HKCU: `RimeUserDir`, `Language`, `ToggleImeOnOpenClose`, `UpdateChannel`. HKLM: `WeaselRoot`, `ServerExecutable` (value names kept from upstream; they are inside our own key) |
 | `WEASEL_REG_KEY_WOW64` | `L"Software\\WOW6432Node\\KaokeTyping"` | HKLM key as 64-bit processes see it: `KaokeSetup.exe` is 32-bit, so its HKLM writes are redirected |
 | (WinSparkle) | `HKCU\Software\KaokeTyping\Updates` | narrow string in `WeaselServerApp.cpp`, cannot use the wide macro |
 | `WEASEL_DEFAULT_USER_DIR` | `L"%AppData%\\KaokeTyping"` | used when `RimeUserDir` is not set |
@@ -51,8 +51,8 @@ code uses the macros, not copies of the strings, wherever the string is wide.
 | Deployer mutexes | `KaokeTypingDeployerMutex`, `KaokeTypingDeployerExclusiveMutex` | |
 | Server single-instance mutex | `(KAOKETYPING)Furandōru-Sukāretto-<user name>` | |
 | Service name | `KaokeTypingInputService` | `WeaselServer/WeaselService.h` |
-| IMM32 UI window class | `KaokeTypingUIClass` | `WeaselIME`, removed with IMM32 in Task 4 |
-| IMM32 IME files | `kaoke.ime`, `kaokex64.ime`, `kaokeARM64X.ime` | built only until Task 4 drops IMM32 |
+| IMM32 UI window class | `KaokeTypingUIClass` | `WeaselIME` only; Task 4 dropped IMM32 registration, so it is never loaded |
+| IMM32 IME files | `kaoke.ime`, `kaokex64.ime`, `kaokeARM64X.ime` | still built by the `WeaselIME` project and `build.bat` (until Task 7 trims the build), but `KaokeSetup.exe` no longer copies or registers them and the installer must not ship them |
 
 ## Binary names (how the build produces them)
 
@@ -94,8 +94,26 @@ the C++ initializer to paste into `WeaselTSF/Globals.cpp`.
 | IME-mode preserved key (`GUID_IME_MODE_PRESERVED_KEY`) | `{AC5D8C6B-55B5-48D0-9901-7AE0604F27C6}` | `{0xac5d8c6b, 0x55b5, 0x48d0, {0x99, 0x01, 0x7a, 0xe0, 0x60, 0x4f, 0x27, 0xc6}}` |
 
 The CLSID and profile GUID are also in `WeaselSetup/imesetup.cpp` (its own copies
-of `c_clsidTextService` / `c_guidProfile` and the `PSZTITLE_HANS/HANT`
-`InstallLayoutOrTip` strings, whose `0804:`/`0404:` language prefix is Task 4's).
+of `c_clsidTextService` / `c_guidProfile` and the `PSZTITLE`
+`InstallLayoutOrTip` string `0454:{BCE10CA4-...}{3B20938B-...}`).
+
+## Language registration (Plan 2 Task 4)
+
+- One TSF profile, Lao only: `TEXTSERVICE_LANGID` = `MAKELANGID(LANG_LAO, SUBLANG_LAO_LAO)`
+  (`0x0454`) in `WeaselTSF/Globals.h` and `WeaselSetup/imesetup.cpp`. `RegisterProfiles` /
+  `UnregisterProfiles` (`WeaselTSF/Register.cpp`) register/unregister only that profile,
+  enabled, with no substitute HKL.
+- `KaokeSetup.exe` registers the TSF DLL with `regsvr32`, enables the profile for
+  `0x0454` and calls `InstallLayoutOrTip(L"0454:{CLSID}{PROFILE}", 0)`, which adds Lao to
+  the user's language list. `/u` calls it with `ILOT_UNINSTALL`, removes the profile and
+  unregisters the DLL.
+- No legacy IMM32 IME: no `.ime` is copied to System32, no `Keyboard Layouts\E020xxxx`
+  key or `Keyboard Layout\Preload` value is written.
+- Command line: `/i` installs (options dialog on first run; skipped when HKCU
+  `RimeUserDir` already exists, i.e. on a reinstall), `/s` installs silently, `/u`
+  uninstalls. Upstream's `/t` (Traditional Chinese) is gone and the options dialog no
+  longer has the Simplified/Traditional choice or the "Legacy IME" checkbox. The HKCU
+  `Hant` value is no longer read or written.
 
 Windows-defined TSF GUIDs in the same file (`GUID_TFCAT_TIPCAP_IMMERSIVESUPPORT`,
 `GUID_TFCAT_TIPCAP_SYSTRAYSUPPORT`, `GUID_LBI_INPUTMODE`) are kept unchanged and
@@ -113,8 +131,11 @@ Pattern names: `clsid`, `guid_profile`, `guid_langbar`, `guid_display_attr`,
 or whitespace), `pipe` (`WeaselNamedPipe`), `ipc_window` (`WeaselIPCWindow`),
 `registry_rime` (`Software\Rime`, also `Software\WOW6432Node\Rime`), `appdata_rime` (`%AppData%\Rime`),
 `uninstall_weasel` (`Uninstall\Weasel`), `chinese_name` (`小狼毫`), `mutex` (`Weasel*Mutex`), `server_mutex` (`(WEASEL)...`), `service_name` (`WeaselInputService`), `window_class` (`WeaselUIClass`), `code_name` (`#define WEASEL_CODE_NAME "Weasel"`), `display_name` (`L"Weasel"`), `run_value` (autostart `Run` value `Weasel*`, NSIS and `reg add /v` forms), `binary_dll` (`weasel[x64|ARM64|ARM64X|ARM].dll/.ime`, `weasel$(Platform)`), `binary_stem` (`L"weasel"`, `L"\\weasel"`, `L"weaselARM64X"`: the stems `imesetup.cpp` appends `.dll`/`.ime` to when it copies into System32), `binary_exe` (`WeaselServer/Deployer/Setup.exe`), `wer_key` (`LocalDumps\WeaselServer`), `log_dir` (`%TEMP%\rime.weasel`), `target_name` (`<TargetName>weasel`), `project_name` (`<ProjectName>Weasel`), `root_namespace` (`<RootNamespace>WeaselServer/Deployer/Setup`), `build_output` (see below), and `langid`
-(`0x0804` / `0x0404` and `"0804:{`-style profile strings, only in
-`WeaselSetup/imesetup.cpp`, `WeaselTSF/Globals.h`, `WeaselTSF/Register.cpp`).
+(Chinese LANGIDs `0x0804` / `0x0404` / `0x0C04` / `0x1004` / `0x1404`, the matching
+`"0804:{`-style profile strings, and `LANG_CHINESE` / `SUBLANG_CHINESE_*`, only in
+`WeaselSetup/imesetup.cpp`, `WeaselTSF/Globals.h`, `WeaselTSF/Register.cpp`,
+`WeaselTSF/LanguageBar.cpp`; Chinese used for UI-language selection elsewhere, such as
+`include/WeaselUtility.h` or the `.rc` `LANGUAGE` sections, is not flagged).
 
 `build_output` is not a regex. For every `.vcxproj` the checker works out, per
 `ProjectConfiguration`, the file the linker writes for `Application` and
@@ -140,11 +161,11 @@ Scanned: `*.cpp *.h *.rc *.nsi *.bat *.ps1 *.js *.yaml *.vcxproj *.props *.templ
   the five `xmake.lua` files that name binaries: WeaselTSF, WeaselIME, WeaselServer,
   WeaselDeployer, WeaselSetup). An entry whose file no longer exists prints a
   `stale` warning.
-- `--skip-pattern langid` is a temporary waiver in CI until Task 4 registers Lao
-  instead of Chinese; Task 4 removes it. No other pattern is waived.
+- No pattern is waived in CI. (`--skip-pattern langid` was a temporary waiver until
+  Task 4 registered Lao; Task 4 removed it.)
 
 CI (`.github/workflows/ci.yml`, job `identity`, blocking):
-`python tools/check_identity.py weasel installer --allow-file tools/identity_allow.txt --skip-pattern langid`.
+`python tools/check_identity.py weasel installer --allow-file tools/identity_allow.txt`.
 
 ## Baseline
 
@@ -179,6 +200,10 @@ allowlisted upstream installer files (101 with the Task 2 patterns), 18 in the
 allowlisted xmake files (`xbuild.bat` 5, `xmake.lua` 13) and 4 `langid` in
 `imesetup.cpp`. With
 `--allow-file tools/identity_allow.txt --skip-pattern langid` it exits 0.
+
+After Task 4 the 4 `langid` findings are gone (the Task 4 pattern finds 11 in the
+Task 3 fork: 4 in `imesetup.cpp`, 5 `LANG_CHINESE` lines in `Globals.h`, 2 in
+`LanguageBar.cpp`), and `--allow-file tools/identity_allow.txt` alone exits 0.
 
 If the checker runs on a root containing `weasel.sln` and one of the `langid`
 registration files is missing, it reports `[missing_file]` and exits 1, so a

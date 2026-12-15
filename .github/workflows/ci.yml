@@ -21,13 +21,11 @@ jobs:
           python-version: "3.13"
 
       # tools/identity_allow.txt lists upstream installer files we never ship.
-      # TEMPORARY: `langid` (Chinese language registration) is waived until
-      # Plan 2 Task 4 registers Lao; Task 4 removes --skip-pattern langid.
+      # No pattern is waived: `langid` checks the fork registers Lao only.
       - name: Legacy Weasel identity check
         run: >-
           python tools/check_identity.py weasel installer
           --allow-file tools/identity_allow.txt
-          --skip-pattern langid
 
   test:
     runs-on: windows-latest

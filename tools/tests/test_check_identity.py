@@ -143,6 +143,61 @@ def test_langid_profile_string_form(tmp_path):
     assert names(scan(tmp_path, set())) == ["langid"]
 
 
+def test_langid_makelangid_chinese_forms(tmp_path):
+    # Globals.h / LanguageBar.cpp spelled the Chinese profiles with MAKELANGID,
+    # which the hex-only pattern could not see (Task 3 review).
+    put(tmp_path, "WeaselTSF/Globals.h",
+        "#define TEXTSERVICE_LANGID_HANS \\\n"
+        "  MAKELANGID(LANG_CHINESE, SUBLANG_CHINESE_SIMPLIFIED)\n")
+    put(tmp_path, "WeaselTSF/LanguageBar.cpp",
+        "return MAKELANGID(LANG_CHINESE,SUBLANG_CHINESE_HONGKONG);\n")
+    put(tmp_path, "WeaselTSF/Register.cpp", "LANGID l = SUBLANG_CHINESE_MACAU;\n")
+    found = scan(tmp_path, set())
+    assert names(found) == ["langid"]
+    assert sorted((f.path.as_posix(), f.line) for f in found) == [
+        ("WeaselTSF/Globals.h", 2), ("WeaselTSF/LanguageBar.cpp", 1),
+        ("WeaselTSF/Register.cpp", 1)]
+
+
+def test_langid_other_chinese_hex_forms(tmp_path):
+    put(tmp_path, "WeaselSetup/imesetup.cpp",
+        "a = 0x0C04; b = 0x1004; c = 0x1404;\n"
+        'L"0c04:{AAAA}" L"1404:{AAAA}"\n')
+    found = scan(tmp_path, set())
+    assert [f.line for f in found] == [1, 2]
+    assert names(found) == ["langid"]
+
+
+def test_langid_lao_registration_passes(tmp_path):
+    put(tmp_path, "WeaselTSF/Globals.h",
+        "#define TEXTSERVICE_LANGID MAKELANGID(LANG_LAO, SUBLANG_LAO_LAO)\n")
+    put(tmp_path, "WeaselSetup/imesetup.cpp",
+        "LANGID lang_id = 0x0454;\n"
+        'L"0454:{BCE10CA4-3B61-4005-93F9-B6C972C7C62E}"\n')
+    put(tmp_path, "WeaselTSF/LanguageBar.cpp", "return TEXTSERVICE_LANGID;\n")
+    put(tmp_path, "WeaselTSF/Register.cpp", "register_profile(TEXTSERVICE_LANGID, NULL, TRUE);\n")
+    assert scan(tmp_path, set()) == []
+
+
+def test_langid_chinese_ui_text_elsewhere_is_not_flagged(tmp_path):
+    # UI-language selection outside the registration files stays allowed.
+    put(tmp_path, "include/WeaselUtility.h",
+        "return MAKELANGID(LANG_CHINESE, SUBLANG_CHINESE_SIMPLIFIED);\n")
+    put(tmp_path, "WeaselSetup/WeaselSetup.rc",
+        "LANGUAGE LANG_CHINESE, SUBLANG_CHINESE_SIMPLIFIED\n")
+    assert scan(tmp_path, set()) == []
+
+
+def test_cli_reports_missing_language_bar_file(tmp_path):
+    put(tmp_path, "weasel.sln", "")
+    for rel in ("WeaselSetup/imesetup.cpp", "WeaselTSF/Globals.h",
+                "WeaselTSF/Register.cpp"):
+        put(tmp_path, rel, "\n")
+    r = run_cli(tmp_path)
+    assert r.returncode == 1
+    assert "WeaselTSF/LanguageBar.cpp:0: [missing_file]" in r.stdout
+
+
 def test_detects_process_wide_names(tmp_path):
     put(tmp_path, "a.cpp",
         'CreateMutex(NULL, TRUE, L"WeaselDeployerMutex");\n'

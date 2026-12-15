@@ -168,6 +168,54 @@ def test_langid_other_chinese_hex_forms(tmp_path):
     assert names(found) == ["langid"]
 
 
+def test_langid_lang_chinese_simplified_traditional_symbols(tmp_path):
+    # winnt.h aliases: LANG_CHINESE_SIMPLIFIED / LANG_CHINESE_TRADITIONAL.
+    put(tmp_path, "WeaselTSF/Globals.h",
+        "#define A MAKELANGID(LANG_CHINESE_SIMPLIFIED, SUBLANG_DEFAULT)\n"
+        "#define B MAKELANGID(LANG_CHINESE_TRADITIONAL, SUBLANG_DEFAULT)\n")
+    found = scan(tmp_path, set())
+    assert names(found) == ["langid"]
+    assert [f.line for f in found] == [1, 2]
+
+
+def test_langid_short_and_long_hex_forms(tmp_path):
+    put(tmp_path, "WeaselSetup/imesetup.cpp",
+        "a = 0x804;\nb = 0x00000804;\nc = 0x404;\nd = 0xC04;\ne = 0x00001404;\n")
+    found = scan(tmp_path, set())
+    assert names(found) == ["langid"]
+    assert [f.line for f in found] == [1, 2, 3, 4, 5]
+
+
+def test_langid_decimal_forms(tmp_path):
+    put(tmp_path, "WeaselTSF/Register.cpp",
+        "a = 2052;\nb = 1028;\nc = 3076;\nd = 4100;\ne = 5124;\n")
+    found = scan(tmp_path, set())
+    assert names(found) == ["langid"]
+    assert [f.line for f in found] == [1, 2, 3, 4, 5]
+
+
+def test_langid_hkl_strings(tmp_path):
+    put(tmp_path, "WeaselSetup/imesetup.cpp",
+        'L"00000804"\nL"E0200804"\n"00000404"\n')
+    found = scan(tmp_path, set())
+    assert names(found) == ["langid"]
+    assert [f.line for f in found] == [1, 2, 3]
+
+
+def test_langid_applies_to_the_installer_script(tmp_path):
+    put(tmp_path, "kaoke.nsi", 'VIAddVersionKey /LANG=2052 "ProductName" "x"\n')
+    assert names(scan(tmp_path, set())) == ["langid"]
+
+
+def test_langid_no_false_positives_on_near_misses(tmp_path):
+    put(tmp_path, "WeaselSetup/imesetup.cpp",
+        "LANGID lang_id = 0x0454;\n"
+        'L"00000454" L"0454:{AAAA}"\n'
+        "int n = 20520; int m = 10280; x = 0x8040; y = 0x18040;\n"
+        "WCHAR buf[1024]; z = 0x0809; w = LANG_CHINESEISH;\n")
+    assert scan(tmp_path, set()) == []
+
+
 def test_langid_lao_registration_passes(tmp_path):
     put(tmp_path, "WeaselTSF/Globals.h",
         "#define TEXTSERVICE_LANGID MAKELANGID(LANG_LAO, SUBLANG_LAO_LAO)\n")

@@ -80,12 +80,16 @@ LEGACY_PATTERNS.update({
     "project_name": r"<ProjectName>Weasel",
     "root_namespace": r"<RootNamespace>Weasel(?:Server|Deployer|Setup)\b",
     # Chinese LANGIDs: only meaningful in the language-registration files,
-    # where Kaoke registers Lao (0x0454) only. zh-CN/TW/HK/SG/MO as hex, as
-    # "0804:{CLSID}{PROFILE}" InstallLayoutOrTip strings and as
-    # MAKELANGID(LANG_CHINESE, SUBLANG_CHINESE_*) symbols.
-    "langid": (r"\b0x(?:0804|0404|0c04|1004|1404)\b"
+    # where Kaoke registers Lao (0x0454) only. zh-CN/TW/HK/SG/MO as hex with
+    # any zero padding (0x804, 0x0804, 0x00000804), as decimal (2052, 1028,
+    # 3076, 4100, 5124), as "0804:{CLSID}{PROFILE}" InstallLayoutOrTip strings,
+    # as 8-digit HKL strings ("00000804", "E0200804") and as
+    # MAKELANGID(LANG_CHINESE[_SIMPLIFIED|_TRADITIONAL], SUBLANG_CHINESE_*).
+    "langid": (r"\b0x0*(?:804|404|c04|1004|1404)\b"
+               r"|\b(?:2052|1028|3076|4100|5124)\b"
                r"|\"(?:0804|0404|0c04|1004|1404):\{"
-               r"|\bLANG_CHINESE\b|\bSUBLANG_CHINESE_\w+"),
+               r"|\"[0-9a-f]{4}(?:0804|0404|0c04|1004|1404)\""
+               r"|\bLANG_CHINESE(?:_SIMPLIFIED|_TRADITIONAL)?\b|\bSUBLANG_CHINESE_\w+"),
 })
 
 # Not a regex: evaluates each .vcxproj's effective output file name per
@@ -93,14 +97,19 @@ LEGACY_PATTERNS.update({
 BUILD_OUTPUT = "build_output"
 PATTERN_NAMES = frozenset(LEGACY_PATTERNS) | {BUILD_OUTPUT}
 
+# The fork's language-registration files. A weasel tree (has weasel.sln)
+# missing one of them is a finding, so a rename cannot disable `langid`.
+REGISTRATION_FILES = frozenset({
+    "WeaselSetup/imesetup.cpp",
+    "WeaselTSF/Globals.h",
+    "WeaselTSF/LanguageBar.cpp",
+    "WeaselTSF/Register.cpp",
+})
+
 # Patterns that apply only to these files (path relative to the scanned root).
 PATTERN_FILES: dict[str, frozenset[str]] = {
-    "langid": frozenset({
-        "WeaselSetup/imesetup.cpp",
-        "WeaselTSF/Globals.h",
-        "WeaselTSF/LanguageBar.cpp",
-        "WeaselTSF/Register.cpp",
-    }),
+    # kaoke.nsi: installer/kaoke.nsi, scanned as the `installer` root.
+    "langid": REGISTRATION_FILES | {"kaoke.nsi"},
 }
 
 EXTENSIONS = {".cpp", ".h", ".rc", ".nsi", ".bat", ".ps1", ".js", ".yaml",
@@ -279,12 +288,11 @@ def main(argv: list[str] | None = None) -> int:
                     print(f"warning: stale allowlist entry {entry} (no such file)")
         if (root / "weasel.sln").is_file():
             # A renamed/moved registration file would silently disable `langid`.
-            for name, files in PATTERN_FILES.items():
-                for rel in sorted(files):
-                    if not (root / rel).is_file():
-                        total += 1
-                        print(f"{root.as_posix()}/{rel}:0: [missing_file] "
-                              f"registration file for pattern '{name}' not found")
+            for rel in sorted(REGISTRATION_FILES):
+                if not (root / rel).is_file():
+                    total += 1
+                    print(f"{root.as_posix()}/{rel}:0: [missing_file] "
+                          f"registration file for pattern 'langid' not found")
         for f in scan(root, allow, skip):
             total += 1
             print(f"{root.as_posix()}/{f.path.as_posix()}:{f.line}: [{f.pattern_name}] {f.text}")

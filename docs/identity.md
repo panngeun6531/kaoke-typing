@@ -110,8 +110,11 @@ of `c_clsidTextService` / `c_guidProfile` and the `PSZTITLE`
 - No legacy IMM32 IME: no `.ime` is copied to System32, no `Keyboard Layouts\E020xxxx`
   key or `Keyboard Layout\Preload` value is written.
 - Command line: `/i` installs (options dialog on first run; skipped when HKCU
-  `RimeUserDir` already exists, i.e. on a reinstall), `/s` installs silently, `/u`
-  uninstalls. Upstream's `/t` (Traditional Chinese) is gone and the options dialog no
+  `RimeUserDir` already exists), `/s` installs silently, `/u` uninstalls. `RimeUserDir`
+  is the "options already chosen" marker, but it is not only written by the options
+  dialog (`KaokeSetup.exe /i` or with no argument): `KaokeSetup.exe /userdir:<dir>` writes
+  it too, so after that `/i` skips the dialog even on a first install. (The language-bar
+  menu's "User folder" item only reads it; `/s` never writes it.) Upstream's `/t` (Traditional Chinese) is gone and the options dialog no
   longer has the Simplified/Traditional choice or the "Legacy IME" checkbox. The HKCU
   `Hant` value is no longer read or written.
 
@@ -131,11 +134,14 @@ Pattern names: `clsid`, `guid_profile`, `guid_langbar`, `guid_display_attr`,
 or whitespace), `pipe` (`WeaselNamedPipe`), `ipc_window` (`WeaselIPCWindow`),
 `registry_rime` (`Software\Rime`, also `Software\WOW6432Node\Rime`), `appdata_rime` (`%AppData%\Rime`),
 `uninstall_weasel` (`Uninstall\Weasel`), `chinese_name` (`小狼毫`), `mutex` (`Weasel*Mutex`), `server_mutex` (`(WEASEL)...`), `service_name` (`WeaselInputService`), `window_class` (`WeaselUIClass`), `code_name` (`#define WEASEL_CODE_NAME "Weasel"`), `display_name` (`L"Weasel"`), `run_value` (autostart `Run` value `Weasel*`, NSIS and `reg add /v` forms), `binary_dll` (`weasel[x64|ARM64|ARM64X|ARM].dll/.ime`, `weasel$(Platform)`), `binary_stem` (`L"weasel"`, `L"\\weasel"`, `L"weaselARM64X"`: the stems `imesetup.cpp` appends `.dll`/`.ime` to when it copies into System32), `binary_exe` (`WeaselServer/Deployer/Setup.exe`), `wer_key` (`LocalDumps\WeaselServer`), `log_dir` (`%TEMP%\rime.weasel`), `target_name` (`<TargetName>weasel`), `project_name` (`<ProjectName>Weasel`), `root_namespace` (`<RootNamespace>WeaselServer/Deployer/Setup`), `build_output` (see below), and `langid`
-(Chinese LANGIDs `0x0804` / `0x0404` / `0x0C04` / `0x1004` / `0x1404`, the matching
-`"0804:{`-style profile strings, and `LANG_CHINESE` / `SUBLANG_CHINESE_*`, only in
-`WeaselSetup/imesetup.cpp`, `WeaselTSF/Globals.h`, `WeaselTSF/Register.cpp`,
-`WeaselTSF/LanguageBar.cpp`; Chinese used for UI-language selection elsewhere, such as
-`include/WeaselUtility.h` or the `.rc` `LANGUAGE` sections, is not flagged).
+(Chinese LANGIDs `0x0804` / `0x0404` / `0x0C04` / `0x1004` / `0x1404` with any zero
+padding (`0x804`, `0x00000804`), the same as decimal (`2052`, `1028`, `3076`, `4100`,
+`5124`), the matching `"0804:{`-style profile strings, 8-digit HKL strings (`"00000804"`,
+`"E0200804"`), and `LANG_CHINESE` / `LANG_CHINESE_SIMPLIFIED` / `LANG_CHINESE_TRADITIONAL` /
+`SUBLANG_CHINESE_*`, only in `WeaselSetup/imesetup.cpp`, `WeaselTSF/Globals.h`,
+`WeaselTSF/Register.cpp`, `WeaselTSF/LanguageBar.cpp` and `installer/kaoke.nsi`; Chinese
+used for UI-language selection elsewhere, such as `include/WeaselUtility.h` or the `.rc`
+`LANGUAGE` sections, is not flagged).
 
 `build_output` is not a regex. For every `.vcxproj` the checker works out, per
 `ProjectConfiguration`, the file the linker writes for `Application` and

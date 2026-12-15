@@ -27,6 +27,12 @@ jobs:
           python tools/check_identity.py weasel installer
           --allow-file tools/identity_allow.txt
 
+      # WinSparkle >= 0.9 (pinned binaries) and an EdDSAPub resource, so
+      # updates are EdDSA-verified. The release job adds --release, which
+      # also refuses the placeholder key.
+      - name: WinSparkle EdDSA check
+        run: python tools/check_winsparkle.py weasel
+
   test:
     runs-on: windows-latest
     defaults:

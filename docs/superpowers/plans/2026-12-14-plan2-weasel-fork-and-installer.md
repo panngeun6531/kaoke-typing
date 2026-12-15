@@ -20,7 +20,8 @@
 - ค่าตัวตนใหม่ (ใช้ค่านี้เท่านั้น): รีจิสทรี `Software\KaokeTyping`, โฟลเดอร์ข้อมูลผู้ใช้ `%AppData%\KaokeTyping`, โฟลเดอร์ติดตั้ง `$PROGRAMFILES64\KaokeTyping` (x86: `$PROGRAMFILES\KaokeTyping`), uninstall key `Software\Microsoft\Windows\CurrentVersion\Uninstall\KaokeTyping`, pipe `KaokeTypingNamedPipe`, IPC window `KaokeTypingIPCWindow_1.0`, code name `KaokeTyping`
 - ข้อความที่ผู้ใช้พิมพ์ต้องไม่ออกจากเครื่อง ข้อยกเว้นเดียวคือการเช็กอัปเดตของ WinSparkle ซึ่งต้องชี้ไปที่ GitHub Releases ของ `kaoke-typing` และปิดได้จากเมนู
 - **ความปลอดภัยของการอัปเดต (จาก security review, D1):** IME โหลดเข้าทุกโปรแกรมและตัวติดตั้งรันเป็น admin ดังนั้นการอัปเดตที่ไม่ได้ตรวจลายเซ็นจะเปิดทางให้ส่ง keylogger ได้ ข้อบังคับมีดังนี้:
-  - WinSparkle ต้องตรวจลายเซ็น **EdDSA (Ed25519)** ของไฟล์อัปเดตทุกครั้ง โดยฝัง public key ไว้ใน resource `EdDSAPub` ของ WeaselServer
+  - WinSparkle ต้องตรวจลายเซ็น **EdDSA (Ed25519)** ของไฟล์อัปเดตทุกครั้ง โดยฝัง public key ไว้ใน resource ชื่อ `EdDSAPub` ชนิด `EDDSA` ของ WeaselServer (`EdDSAPub EDDSA {"<base64 public key>"}`)
+  - **Weasel 0.17.4 bundle WinSparkle 0.6.0 ซึ่งรองรับแค่ DSA** (EdDSA ต้องใช้ 0.9.0 ขึ้นไป) ถ้าใส่ `EdDSAPub` ใน build ที่ยังเป็น 0.6.0 จะถูกเมินเงียบๆ และไม่ตรวจอะไรเลย ดังนั้นต้องอัปเกรด WinSparkle เป็น 0.9.x ก่อน (Task 6 Step 2a) และต้องมีการตรวจใน CI ว่าเวอร์ชัน ≥ 0.9 และ `.rc` มีบรรทัด `EdDSAPub EDDSA`
   - private key อยู่ใน GitHub secret `WINSPARKLE_EDDSA_PRIVATE_KEY` ของ environment `release` ซึ่งตั้งให้ต้องมีผู้อนุมัติ ห้ามเก็บไว้ใน repo หรือ log
   - **การเช็กอัปเดตอัตโนมัติปิดเป็นค่าเริ่มต้น** จนกว่าตัวติดตั้งจะเซ็นด้วย code signing (SignPath) ผู้ใช้กด "Check for updates" เองได้
 - **โฟลเดอร์ติดตั้งตายตัว (D3):** `weasel*.dll` ถูกโหลดเข้าทุกโปรเซส จึงต้องติดตั้งใต้ Program Files เท่านั้น ตัวติดตั้งไม่มีหน้าเลือกโฟลเดอร์ และไม่สนใจ `/D=`
@@ -164,7 +165,7 @@ def test_cli_exit_code(tmp_path): ...            # มี finding → 1, ไม�
 
 **Interfaces:**
 - Consumes: `schema/*` (แผนที่ 1), `PRELUDE_SHA`, `PRELUDE_SHA256` และ URL จาก `tools/rime_eval.py` (แผนที่ 1b Task 3) ทุกไฟล์ prelude ต้องตรง `PRELUDE_SHA256` ก่อนนำไปใส่ใน `out/`
-- **ปิดข้อขัดแย้งเรื่อง `default.custom.yaml` (health scan I5):** ให้ `tools/rime_eval.prepare_workdir` สร้าง `default.yaml` ด้วยฟังก์ชันเดียวกับ `prepare_data` เพื่อให้เทสต์ใช้ config เดียวกับที่ตัวติดตั้งส่ง แล้วลบ `schema/default.custom.yaml` และอัปเดตหัวข้อนี้ใน `2026-12-14-plan1-followups.md` ว่า "ตัดสินแล้ว: ไม่ส่ง default.custom.yaml, ใช้ default.yaml ที่สร้างขึ้นทั้งในเทสต์และตัวติดตั้ง"
+- **ปิดข้อขัดแย้งเรื่อง `default.custom.yaml` (health scan I5):** ย้าย `PRELUDE_SHA`, `PRELUDE_SHA256`, การดาวน์โหลด/ตรวจ prelude และฟังก์ชันสร้าง `default.yaml` (`make_default_yaml(prelude_text: str) -> str`) ไปไว้ใน module กลาง `tools/prelude.py` เพื่อไม่ให้ `rime_eval` กับ `prepare_data` import วนกัน (ทั้งคู่ import จาก `tools/prelude.py`) แล้วให้ `tools/rime_eval.prepare_workdir` สร้าง `default.yaml` ด้วยฟังก์ชันเดียวกับ `prepare_data` เพื่อให้เทสต์ใช้ config เดียวกับที่ตัวติดตั้งส่ง แล้วลบ `schema/default.custom.yaml` และอัปเดตหัวข้อนี้ใน `2026-12-14-plan1-followups.md` ว่า "ตัดสินแล้ว: ไม่ส่ง default.custom.yaml, ใช้ default.yaml ที่สร้างขึ้นทั้งในเทสต์และตัวติดตั้ง"
 - Produces: `prepare(out: Path, schema_dir: Path, prelude_dir: Path) -> list[Path]` สร้าง `out/` ที่มี schema ทั้ง 4 ไฟล์, `default.yaml` (prelude ที่แก้ `schema_list` ให้เหลือ `[{schema: lao_karaoke}]` โดยแก้ทีละบรรทัด ห้ามโหลด YAML แล้วเขียนใหม่ทั้งไฟล์ เพื่อคงคอมเมนต์และลำดับไว้), `key_bindings.yaml`, `punctuation.yaml` ส่วน `out/licenses/` มี `LICENSE`, `LICENSES.md` และ `licenses/*` CLI `python installer/prepare_data.py --out installer/build/data` จะดาวน์โหลด prelude ที่ SHA ที่ pin ไว้
 
 - [ ] **Step 1: เขียน test ที่ fail**
@@ -207,6 +208,7 @@ def test_rime_eval_uses_generated_default_yaml(tmp_path):  # prepare_workdir ไ
 - WinSparkle: ฝัง public key EdDSA ใน `.rc` ของ WeaselServer (resource `EdDSAPub`) และตั้งค่าเริ่มต้นให้ automatic check ปิด (D1) ส่วน public key ให้รับจากผู้ใช้ ดู Task 7 Step 5
 
 - [ ] **Step 1:** เขียน `make_icons.py` ให้ดาวน์โหลด Noto Sans Lao (OFL, จาก `notofonts/lao` release) แล้ววาด "ກ" สีขาวบนพื้นสีน้ำเงิน `#1E5AA8` (มุมโค้ง) และ export ICO ขนาด 16/20/24/32/48/256 (ต้องเพิ่ม `pillow` ใน extras `test`) จากนั้นบันทึกสัญญาอนุญาต OFL ของฟอนต์ไว้ใน `installer/icons/LICENSE-font.txt`
+- [ ] **Step 2a:** อัปเกรด WinSparkle ใน fork จาก 0.6.0 เป็นรุ่น 0.9.x ล่าสุด (header `include/winsparkle*.h`, `lib/` และ `lib64/` `WinSparkle.lib`, DLL ของ x86/x64/ARM64) ดาวน์โหลดจาก GitHub Releases ของ `vslavik/winsparkle` และ pin SHA-256 ของไฟล์ zip ที่ใช้ แล้วเพิ่ม `tools/check_winsparkle.py` (มีเทสต์) ที่อ่าน `include/winsparkle-version.h` แล้ว exit 1 ถ้าเวอร์ชัน < 0.9 หรือ `WeaselServer/WeaselServer.rc` ไม่มี `EdDSAPub EDDSA` และเพิ่ม CLI นี้ใน job `identity` ของ CI
 - [ ] **Step 2:** แก้ `.rc`, ไอคอน, appcast และภาษา UI ใน fork แล้ว commit ข้อความ `kaoke: branding and update feed` และ push
 - [ ] **Step 3:** เขียน `kaoke.nsi` ตามข้อกำหนดข้างบน
 - [ ] **Step 4:** รัน `.venv/Scripts/python tools/check_identity.py weasel installer` ผลที่คาด: exit 0
@@ -241,7 +243,7 @@ def test_rime_eval_uses_generated_default_yaml(tmp_path):  # prepare_workdir ไ
 
   **แยกเป็น 2 job (D2):**
   - `build`: ทำข้อ 1–11 ด้วยสิทธิ์ `contents: read` เท่านั้น
-  - `release`: `needs: build` ทำงานเฉพาะแท็ก `v*` ใช้ `environment: release` (ต้องมีผู้อนุมัติ) และ `contents: write` ขั้นตอนมีแค่ดาวน์โหลด artifact, ตรวจ SHA-256 ของ artifact ที่ build job เขียนไว้, เซ็น EdDSA ด้วย `WINSPARKLE_EDDSA_PRIVATE_KEY`, สร้าง `appcast.xml` ที่มี `sparkle:edSignature`, แล้ว publish
+  - `release`: `needs: build` ทำงานเฉพาะแท็ก `v*` ใช้ `environment: release` (ต้องมีผู้อนุมัติ) และ `contents: write` ถ้าใช้ `actions/checkout` ใน job นี้ต้องตั้ง `persist-credentials: false` ขั้นตอนมีแค่ดาวน์โหลด artifact, ตรวจ SHA-256 ของ artifact ที่ build job เขียนไว้, เซ็น EdDSA ด้วย `WINSPARKLE_EDDSA_PRIVATE_KEY`, สร้าง `appcast.xml` ที่มี `sparkle:edSignature`, แล้ว publish
   - action ทุกตัวต้อง pin ด้วย commit SHA และ boost/NSIS ต้องตรวจ SHA-256 ก่อนใช้
 - [ ] **Step 2:** push แล้วดูด้วย `gh run watch` จนกว่าจะเขียว แก้ทีละจุดที่ fail และ commit แต่ละการแก้แยกกัน
 - [ ] **Step 3:** ดาวน์โหลด artifact ด้วย `gh run download` แล้วตรวจขนาดไฟล์ ใช้ `7z l` ดูรายการไฟล์ใน installer เทียบกับ Global Constraints ว่าไม่มีไฟล์ที่ห้ามรวม

@@ -99,7 +99,7 @@ PATTERN_FILES: dict[str, frozenset[str]] = {
 }
 
 EXTENSIONS = {".cpp", ".h", ".rc", ".nsi", ".bat", ".ps1", ".js", ".yaml",
-              ".vcxproj", ".props", ".template", ".sln", ".def"}
+              ".vcxproj", ".props", ".template", ".sln", ".def", ".lua"}
 SKIP_DIRS = {"librime", "boost", "test"}
 SKIP_FILES = {"ctffunc.h"}  # Microsoft header (include/ctffunc.h upstream)
 

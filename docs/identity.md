@@ -74,8 +74,11 @@ code uses the macros, not copies of the strings, wherever the string is wide.
   `Ime File` value), `Register.cpp` (`\..\kaoke.dll` ARM64X redirector path),
   `WeaselServerApp.cpp` (launches `KaokeDeployer.exe`), `WeaselSetup.cpp`
   (restarts `KaokeServer.exe`, runs `KaokeDeployer.exe`), `.rc` version info
-  (`OriginalFilename` / `InternalName`), `build.bat`, `xbuild.bat`,
+  (`OriginalFilename` / `InternalName`), `build.bat`,
   `get-rime.ps1`, `output/start_service.bat`, `output/stop_service.bat`.
+- **The xmake build path (`xbuild.bat`, `*/xmake.lua`) is unsupported for Kaoke
+  Typing** and left as upstream (it still produces `weasel*` / `Weasel*` binaries);
+  CI and releases use `build.bat` (msbuild).
 
 ## GUIDs
 
@@ -124,16 +127,19 @@ from the vcxproj file name, which content patterns cannot see. It only understan
 `'$(Configuration)|$(Platform)'=='X|Y'` conditions; a vcxproj that is not valid
 MSBuild XML is skipped by this check (it would not build either).
 
-Scanned: `*.cpp *.h *.rc *.nsi *.bat *.ps1 *.js *.yaml *.vcxproj *.props *.template *.sln *.def`. Skipped: any
+Scanned: `*.cpp *.h *.rc *.nsi *.bat *.ps1 *.js *.yaml *.vcxproj *.props *.template *.sln *.def *.lua`. Skipped: any
 `ctffunc.h`, and `librime/`, `boost/`, `test/` directories.
 
 ### Allowlist and waivers
 
 - `tools/identity_allow.txt` (`--allow-file`): one `<root dir name>/<path>` per
-  line with a reason. It lists only the upstream installer files Kaoke Typing
-  never builds or ships (`weasel/output/install.nsi`, `install.bat`,
-  `uninstall.bat`, `rime-install-config.bat`); Task 6 writes `installer/kaoke.nsi`,
-  which is scanned. An entry whose file no longer exists prints a `stale` warning.
+  line with a reason. It lists only upstream files Kaoke Typing never builds
+  with or ships: the upstream installer (`weasel/output/install.nsi`, `install.bat`,
+  `uninstall.bat`, `rime-install-config.bat`; Task 6 writes `installer/kaoke.nsi`,
+  which is scanned) and the unsupported xmake build path (`weasel/xbuild.bat` and
+  the five `xmake.lua` files that name binaries: WeaselTSF, WeaselIME, WeaselServer,
+  WeaselDeployer, WeaselSetup). An entry whose file no longer exists prints a
+  `stale` warning.
 - `--skip-pattern langid` is a temporary waiver in CI until Task 4 registers Lao
   instead of Chinese; Task 4 removes it. No other pattern is waived.
 
@@ -163,13 +169,15 @@ Unmodified Weasel 0.17.4 fork, Task 2 checker: `python tools/check_identity.py w
 | `guid_display_attr` | 2 |
 | `window_class`, `service_name`, `server_mutex`, `project_name`, `pipe`, `ipc_window`, `guid_ime_mode`, `display_name`, `code_name` | 1 each |
 
-The Task 3 checker finds 364 in the same unmodified tree (the extra ones:
+The Task 3 checker finds 377 in the same unmodified tree (the extra ones:
 `binary_dll` in `arm64x_wrapper/*.def` and `weaselARM.dll`, `build_output` 11,
-`binary_stem` 6, `log_dir` 5, `registry_rime` WOW6432Node 4, `root_namespace` 2).
+`binary_stem` 6, `log_dir` 5, `registry_rime` WOW6432Node 4, `root_namespace` 2,
+and 13 in `xmake.lua` once `*.lua` is scanned).
 
-After Task 3 the fork has 108 findings without allowances: 104 in the four
-allowlisted upstream installer files (101 with the Task 2 patterns) and 4
-`langid` in `imesetup.cpp`. With
+After Task 3 the fork has 126 findings without allowances: 104 in the four
+allowlisted upstream installer files (101 with the Task 2 patterns), 18 in the
+allowlisted xmake files (`xbuild.bat` 5, `xmake.lua` 13) and 4 `langid` in
+`imesetup.cpp`. With
 `--allow-file tools/identity_allow.txt --skip-pattern langid` it exits 0.
 
 If the checker runs on a root containing `weasel.sln` and one of the `langid`

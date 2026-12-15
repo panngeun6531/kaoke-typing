@@ -382,9 +382,23 @@ def test_cli_skip_pattern(tmp_path):
     assert r.returncode == 2 and "unknown" in r.stderr
 
 
-def test_repo_allow_file_only_lists_unshipped_upstream_installer_files():
+def test_repo_allow_file_only_lists_unshipped_upstream_files():
     allow = Path(__file__).resolve().parents[2] / "tools" / "identity_allow.txt"
     from check_identity import read_allow_file
     assert sorted(read_allow_file(allow)) == sorted([
+        # upstream installer, replaced by installer/kaoke.nsi (Task 6)
         "weasel/output/install.nsi", "weasel/output/install.bat",
-        "weasel/output/uninstall.bat", "weasel/output/rime-install-config.bat"])
+        "weasel/output/uninstall.bat", "weasel/output/rime-install-config.bat",
+        # xmake build path, unsupported for Kaoke (CI uses build.bat)
+        "weasel/xbuild.bat", "weasel/WeaselTSF/xmake.lua", "weasel/WeaselIME/xmake.lua",
+        "weasel/WeaselServer/xmake.lua", "weasel/WeaselDeployer/xmake.lua",
+        "weasel/WeaselSetup/xmake.lua"])
+
+
+def test_lua_files_are_scanned(tmp_path):
+    put(tmp_path, "WeaselTSF/xmake.lua", 'fname = "weaselx64.dll"\n')
+    put(tmp_path, "WeaselServer/xmake.lua",
+        'os.cp(path.join(target:targetdir(), "WeaselServer.exe"), "$(projectdir)/output")\n')
+    put(tmp_path, "ok/xmake.lua", 'fname = "kaokex64.dll"\n')
+    assert {(f.path.as_posix(), f.pattern_name) for f in scan(tmp_path, set())} == {
+        ("WeaselTSF/xmake.lua", "binary_dll"), ("WeaselServer/xmake.lua", "binary_exe")}

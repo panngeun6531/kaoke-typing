@@ -13,3 +13,12 @@ weasel/output/install.nsi
 weasel/output/install.bat
 weasel/output/uninstall.bat
 weasel/output/rime-install-config.bat
+
+# xmake build path unsupported for Kaoke; CI uses build.bat. Left byte-identical
+# to upstream: it still builds and copies weasel*.dll/.ime and Weasel*.exe.
+weasel/xbuild.bat
+weasel/WeaselTSF/xmake.lua
+weasel/WeaselIME/xmake.lua
+weasel/WeaselServer/xmake.lua
+weasel/WeaselDeployer/xmake.lua
+weasel/WeaselSetup/xmake.lua

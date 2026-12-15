@@ -19,6 +19,13 @@
 - **ต้องอยู่ร่วมกับ Weasel ตัวจริงได้:** ห้ามใช้ CLSID/GUID, named pipe, IPC window class, mutex, รีจิสทรีคีย์ (`Software\Rime`, `Software\Rime\Weasel`), uninstall key, โฟลเดอร์ติดตั้ง หรือโฟลเดอร์ข้อมูลผู้ใช้ (`%AppData%\Rime`) ชุดเดียวกับ Weasel และตัวติดตั้ง/ตัวถอนการติดตั้งของเรา**ห้ามแตะ**คีย์หรือโฟลเดอร์ของ Weasel
 - ค่าตัวตนใหม่ (ใช้ค่านี้เท่านั้น): รีจิสทรี `Software\KaokeTyping`, โฟลเดอร์ข้อมูลผู้ใช้ `%AppData%\KaokeTyping`, โฟลเดอร์ติดตั้ง `$PROGRAMFILES64\KaokeTyping` (x86: `$PROGRAMFILES\KaokeTyping`), uninstall key `Software\Microsoft\Windows\CurrentVersion\Uninstall\KaokeTyping`, pipe `KaokeTypingNamedPipe`, IPC window `KaokeTypingIPCWindow_1.0`, code name `KaokeTyping`
 - ข้อความที่ผู้ใช้พิมพ์ต้องไม่ออกจากเครื่อง ข้อยกเว้นเดียวคือการเช็กอัปเดตของ WinSparkle ซึ่งต้องชี้ไปที่ GitHub Releases ของ `kaoke-typing` และปิดได้จากเมนู
+- **ความปลอดภัยของการอัปเดต (จาก security review, D1):** IME โหลดเข้าทุกโปรแกรมและตัวติดตั้งรันเป็น admin ดังนั้นการอัปเดตที่ไม่ได้ตรวจลายเซ็นจะเปิดทางให้ส่ง keylogger ได้ ข้อบังคับมีดังนี้:
+  - WinSparkle ต้องตรวจลายเซ็น **EdDSA (Ed25519)** ของไฟล์อัปเดตทุกครั้ง โดยฝัง public key ไว้ใน resource ชื่อ `EdDSAPub` ชนิด `EDDSA` ของ WeaselServer (`EdDSAPub EDDSA {"<base64 public key>"}`)
+  - **Weasel 0.17.4 bundle WinSparkle 0.6.0 ซึ่งรองรับแค่ DSA** (EdDSA ต้องใช้ 0.9.0 ขึ้นไป) ถ้าใส่ `EdDSAPub` ใน build ที่ยังเป็น 0.6.0 จะถูกเมินเงียบๆ และไม่ตรวจอะไรเลย ดังนั้นต้องอัปเกรด WinSparkle เป็น 0.9.x ก่อน (Task 6 Step 2a) และต้องมีการตรวจใน CI ว่าเวอร์ชัน ≥ 0.9 และ `.rc` มีบรรทัด `EdDSAPub EDDSA`
+  - private key อยู่ใน GitHub secret `WINSPARKLE_EDDSA_PRIVATE_KEY` ของ environment `release` ซึ่งตั้งให้ต้องมีผู้อนุมัติ ห้ามเก็บไว้ใน repo หรือ log
+  - **การเช็กอัปเดตอัตโนมัติปิดเป็นค่าเริ่มต้น** จนกว่าตัวติดตั้งจะเซ็นด้วย code signing (SignPath) ผู้ใช้กด "Check for updates" เองได้
+- **โฟลเดอร์ติดตั้งตายตัว (D3):** `weasel*.dll` ถูกโหลดเข้าทุกโปรเซส จึงต้องติดตั้งใต้ Program Files เท่านั้น ตัวติดตั้งไม่มีหน้าเลือกโฟลเดอร์ และไม่สนใจ `/D=`
+- **CI ที่ปล่อย release (D2):** แยก job ที่ build (สิทธิ์ `contents: read`) ออกจาก job ที่ publish (`contents: write` และ environment `release`) pin action ทุกตัวเป็น commit SHA และตรวจ SHA-256 ของทุกไฟล์ที่ดาวน์โหลด (boost, NSIS, librime ผ่าน `get-rime.ps1`, prelude)
 - UI ของ Weasel เป็นภาษาอังกฤษโดยค่าเริ่มต้น
 - ตัวติดตั้งต้องมีไฟล์ต่อไปนี้: `lao_karaoke.schema.yaml`, `lao_karaoke.dict.yaml`, `lao_karaoke_abbrev.schema.yaml`, `lao_karaoke_abbrev.dict.yaml`, ไฟล์ prelude (`default.yaml` ที่สร้างให้ schema_list มีแค่ `lao_karaoke`, `key_bindings.yaml`, `punctuation.yaml` ใช้ SHA เดียวกับที่ pin ใน `tools/rime_eval.py`), `LICENSE` (GPL-3.0), `dict-builder/sources/LICENSES.md` และ `dict-builder/sources/licenses/*`
 - ห้ามรวม `rime-work/`, `librime/` ของการทดสอบ, plum, `rime-install.bat`, curl, 7z, opencc และ preview ของ Weasel ไว้ในตัวติดตั้ง
@@ -38,7 +45,7 @@
 ## โครงสร้างไฟล์
 
 ```text
-weasel/                         # submodule → github.com/<owner>/kaoke-weasel (branch kaoke)
+weasel/                         # submodule → github.com/panngeun6531/kaoke-weasel (branch kaoke)
 installer/
   kaoke.nsi                     # ตัวติดตั้ง (ดัดแปลงจาก weasel/output/install.nsi)
   prepare_data.py               # สร้าง installer/build/data/ จาก schema/ + prelude ที่ pin ไว้
@@ -66,12 +73,12 @@ docs/
 - Create: submodule `weasel/`
 
 **Interfaces:**
-- Produces: repo สาธารณะ `<owner>/kaoke-typing` ซึ่ง push `main` แล้ว, repo `<owner>/kaoke-weasel` ซึ่ง fork จาก `rime/weasel` และมี branch `kaoke` เริ่มที่แท็ก `0.17.4`, submodule `weasel/` ที่ชี้ไปที่ branch `kaoke`
+- Produces: repo สาธารณะ `panngeun6531/kaoke-typing` ซึ่ง push `main` แล้ว, repo `panngeun6531/kaoke-weasel` ซึ่ง fork จาก `rime/weasel` และมี branch `kaoke` เริ่มที่แท็ก `0.17.4`, submodule `weasel/` ที่ชี้ไปที่ branch `kaoke`
 
-- [ ] **Step 1:** ตรวจว่าล็อกอินแล้วด้วย `gh auth status` (ต้องเห็น `Logged in`) ถ้ายังไม่ล็อกอินหรือเชื่อมต่อไม่ได้ ให้หยุดแล้วรายงาน BLOCKED ห้ามล็อกอินแทนผู้ใช้
-- [ ] **Step 2:** `gh repo create kaoke-typing --public --source . --remote origin --description "Kaoke Typing — Lao karaoke input method for Windows (RIME)"` แล้ว `git push -u origin main`
-- [ ] **Step 3:** `gh repo fork rime/weasel --fork-name kaoke-weasel --clone=false` จากนั้น clone ชั่วคราว สร้าง branch `kaoke` จากแท็ก `0.17.4` และ push branch นั้น
-- [ ] **Step 4:** `git submodule add -b kaoke https://github.com/<owner>/kaoke-weasel.git weasel` แล้ว `git submodule update --init --recursive` และตรวจว่าใน `weasel/` มี `weasel.sln`
+- [x] **Step 1:** ตรวจว่าล็อกอินแล้วด้วย `gh auth status` (ต้องเห็น `Logged in` และ scope `workflow`) ถ้ายังไม่ล็อกอินหรือเชื่อมต่อไม่ได้ ให้หยุดแล้วรายงาน BLOCKED ห้ามล็อกอินแทนผู้ใช้ — **ทำแล้ว 2026-12-14:** บัญชี `panngeun6531` มี scope `workflow`
+- [x] **Step 2:** สร้าง repo สาธารณะ `kaoke-typing` แล้ว `git push -u origin main` — **ทำแล้ว:** https://github.com/panngeun6531/kaoke-typing (ผู้ใช้สร้าง repo เอง, CI ผ่าน)
+- [ ] **Step 3:** fork `rime/weasel` เป็น `kaoke-weasel` — **fork และเปลี่ยนชื่อแล้ว:** `panngeun6531/kaoke-weasel` มี `master` และแท็ก `0.17.4` (push เพิ่มเอง) ที่เหลือคือ clone ชั่วคราว สร้าง branch `kaoke` จากแท็ก `0.17.4` แล้ว push branch นั้น เครือข่ายไป GitHub หลุดบ่อย ให้ลองซ้ำหลายครั้ง (เช่น loop 8 รอบ) ก่อนรายงานว่าล้ม
+- [ ] **Step 4:** `git submodule add -b kaoke https://github.com/panngeun6531/kaoke-weasel.git weasel` แล้ว `git submodule update --init --recursive` และตรวจว่าใน `weasel/` มี `weasel.sln`
 - [ ] **Step 5:** รอให้ CI ของแผนที่ 1 รันบน GitHub แล้วดูผลด้วย `gh run watch` ผลที่คาด: ผ่านทุกขั้น ถ้าไม่ผ่าน ให้แก้ก่อนไป Task 2
 - [ ] **Step 6:** เพิ่มลิงก์ repo และสถานะ CI ใน README แล้ว commit ข้อความ `chore: add kaoke-weasel submodule` และ push
 
@@ -125,6 +132,7 @@ def test_cli_exit_code(tmp_path): ...            # มี finding → 1, ไม�
 - [ ] **Step 2:** แก้ path รีจิสทรีและ `%AppData%\\Rime` ที่เขียนตรงๆ ในโค้ด (`RimeWithWeasel/WeaselUtility.cpp:8,23`, `include/WeaselUtility.h:220`, `WeaselDeployer/SwitcherSettingsDialog.cpp:117-119` และที่ checker พบเพิ่ม) ให้ใช้ค่าคงที่จาก Step 1 และใช้ `%AppData%\\KaokeTyping`
 - [ ] **Step 3:** ใส่ GUID ใหม่ 4 ตัวจาก `docs/identity.md` ใน `WeaselTSF/Globals.cpp` แล้วค้นหาชื่อ mutex หรือ window class อื่นที่ขึ้นต้นด้วย `Weasel` (`grep -rn 'L"Weasel' weasel --include=*.cpp --include=*.h`) ถ้าชื่อนั้นถูกสร้างเป็น object ระดับระบบ (mutex, event, window class, service) ให้เปลี่ยนเป็น `KaokeTyping…`
 - [ ] **Step 4:** ชื่อที่แสดงใน `include/WeaselUtility.h:197-199` ทุกภาษาให้เป็น `L"Kaoke Typing"`
+- [ ] **Step 4b (security review, D7):** ตรวจว่า named pipe ของ server สร้างด้วย `FILE_FLAG_FIRST_PIPE_INSTANCE` และมี security descriptor ที่ให้เฉพาะ session ของผู้ใช้คนนั้นเชื่อมต่อได้ (ดูที่ `WeaselIPCServer` ซึ่งเป็นที่สร้าง pipe) ถ้ายังไม่มี ให้เพิ่ม แล้วบันทึกสิ่งที่พบและสิ่งที่แก้ไว้ใน `docs/identity.md` หัวข้อ "IPC security"
 - [ ] **Step 5:** รัน `.venv/Scripts/python tools/check_identity.py weasel` ผลที่คาด: exit 0 (โดยมี allowlist ชั่วคราวตามที่ระบุใน Interfaces)
 - [ ] **Step 6:** commit ใน fork ข้อความ `kaoke: replace Weasel identity (GUIDs, registry, IPC, data dir)` แล้ว push branch `kaoke` อัปเดตตัวชี้ submodule ใน repo หลัก เอา `continue-on-error` ออกจาก job `identity` แล้ว commit ข้อความ `chore: bump weasel (identity)` และ push จากนั้นรอดูด้วย `gh run watch` ว่า job `identity` ผ่าน
 
@@ -156,7 +164,8 @@ def test_cli_exit_code(tmp_path): ...            # มี finding → 1, ไม�
 - Create: `installer/prepare_data.py`, `installer/tests/test_prepare_data.py`
 
 **Interfaces:**
-- Consumes: `schema/*` (แผนที่ 1), `PRELUDE_SHA` และ URL จาก `tools/rime_eval.py`
+- Consumes: `schema/*` (แผนที่ 1), `PRELUDE_SHA`, `PRELUDE_SHA256` และ URL จาก `tools/rime_eval.py` (แผนที่ 1b Task 3) ทุกไฟล์ prelude ต้องตรง `PRELUDE_SHA256` ก่อนนำไปใส่ใน `out/`
+- **ปิดข้อขัดแย้งเรื่อง `default.custom.yaml` (health scan I5):** ย้าย `PRELUDE_SHA`, `PRELUDE_SHA256`, การดาวน์โหลด/ตรวจ prelude และฟังก์ชันสร้าง `default.yaml` (`make_default_yaml(prelude_text: str) -> str`) ไปไว้ใน module กลาง `tools/prelude.py` เพื่อไม่ให้ `rime_eval` กับ `prepare_data` import วนกัน (ทั้งคู่ import จาก `tools/prelude.py`) แล้วให้ `tools/rime_eval.prepare_workdir` สร้าง `default.yaml` ด้วยฟังก์ชันเดียวกับ `prepare_data` เพื่อให้เทสต์ใช้ config เดียวกับที่ตัวติดตั้งส่ง แล้วลบ `schema/default.custom.yaml` และอัปเดตหัวข้อนี้ใน `2026-12-14-plan1-followups.md` ว่า "ตัดสินแล้ว: ไม่ส่ง default.custom.yaml, ใช้ default.yaml ที่สร้างขึ้นทั้งในเทสต์และตัวติดตั้ง"
 - Produces: `prepare(out: Path, schema_dir: Path, prelude_dir: Path) -> list[Path]` สร้าง `out/` ที่มี schema ทั้ง 4 ไฟล์, `default.yaml` (prelude ที่แก้ `schema_list` ให้เหลือ `[{schema: lao_karaoke}]` โดยแก้ทีละบรรทัด ห้ามโหลด YAML แล้วเขียนใหม่ทั้งไฟล์ เพื่อคงคอมเมนต์และลำดับไว้), `key_bindings.yaml`, `punctuation.yaml` ส่วน `out/licenses/` มี `LICENSE`, `LICENSES.md` และ `licenses/*` CLI `python installer/prepare_data.py --out installer/build/data` จะดาวน์โหลด prelude ที่ SHA ที่ pin ไว้
 
 - [ ] **Step 1: เขียน test ที่ fail**
@@ -168,6 +177,8 @@ def test_default_yaml_schema_list_only_lao(tmp_path):
     # และคอมเมนต์อื่นในไฟล์ยังอยู่
 def test_never_ships_default_custom_yaml(tmp_path): # schema/default.custom.yaml ห้ามอยู่ใน out/
 def test_prelude_sha_matches_rime_eval():           # prepare_data ใช้ PRELUDE_SHA ตัวเดียวกับ tools/rime_eval.py
+def test_rejects_tampered_prelude(tmp_path):        # prelude ที่ hash ไม่ตรง PRELUDE_SHA256 → RuntimeError, out/ ไม่มีไฟล์นั้น
+def test_rime_eval_uses_generated_default_yaml(tmp_path):  # prepare_workdir ได้ default.yaml แบบเดียวกับ prepare()
 ```
 
 - [ ] **Step 2:** รัน `.venv/Scripts/python -m pytest installer/tests -v` ต้อง FAIL แล้วเขียน `prepare_data.py` จากนั้นรันอีกครั้ง ต้อง PASS
@@ -180,7 +191,7 @@ def test_prelude_sha_matches_rime_eval():           # prepare_data ใช้ PRE
 
 **Files:**
 - Create: `tools/make_icons.py`, `installer/icons/kaoke.ico`, `installer/kaoke.nsi`
-- Modify (ใน `weasel/`): ไฟล์ `.rc` ของ WeaselServer, WeaselSetup, WeaselDeployer และ WeaselTSF (ProductName, FileDescription, CompanyName = "Kaoke Typing project"), `resource/*.ico`, URL appcast ของ WinSparkle (ให้ชี้ไปที่ `https://github.com/<owner>/kaoke-typing/releases/latest/download/appcast.xml`) และให้ค่าเริ่มต้นของภาษา UI เป็นภาษาอังกฤษ
+- Modify (ใน `weasel/`): ไฟล์ `.rc` ของ WeaselServer, WeaselSetup, WeaselDeployer และ WeaselTSF (ProductName, FileDescription, CompanyName = "Kaoke Typing project"), `resource/*.ico`, URL appcast ของ WinSparkle (ให้ชี้ไปที่ `https://github.com/panngeun6531/kaoke-typing/releases/latest/download/appcast.xml`) และให้ค่าเริ่มต้นของภาษา UI เป็นภาษาอังกฤษ
 
 **Interfaces:**
 - Produces: `makensis /DPRODUCT_VERSION=<v> installer/kaoke.nsi` ได้ไฟล์ `installer/archives/kaoke-typing-<v>-installer.exe`
@@ -193,8 +204,11 @@ def test_prelude_sha_matches_rime_eval():           # prepare_data ใช้ PRE
 - ตอนอัปเกรด ห้ามลบ `%AppData%\KaokeTyping`
 - ตัวถอนการติดตั้ง: หยุด service → `WeaselSetup.exe /u` → ลบ `$INSTDIR` และรีจิสทรี `Software\KaokeTyping` และ uninstall key **แต่เก็บ `%AppData%\KaokeTyping` ไว้** (ข้อมูลที่ระบบเรียนรู้เป็นของผู้ใช้)
 - `/S` ต้องทำงานครบโดยไม่มีหน้าต่าง
+- **ไม่มีหน้าเลือกโฟลเดอร์ และ `.onInit` ตั้ง `$INSTDIR` เป็นค่าตาม Global Constraints เสมอ** แม้จะส่ง `/D=` มา (D3)
+- WinSparkle: ฝัง public key EdDSA ใน `.rc` ของ WeaselServer (resource `EdDSAPub`) และตั้งค่าเริ่มต้นให้ automatic check ปิด (D1) ส่วน public key ให้รับจากผู้ใช้ ดู Task 7 Step 5
 
 - [ ] **Step 1:** เขียน `make_icons.py` ให้ดาวน์โหลด Noto Sans Lao (OFL, จาก `notofonts/lao` release) แล้ววาด "ກ" สีขาวบนพื้นสีน้ำเงิน `#1E5AA8` (มุมโค้ง) และ export ICO ขนาด 16/20/24/32/48/256 (ต้องเพิ่ม `pillow` ใน extras `test`) จากนั้นบันทึกสัญญาอนุญาต OFL ของฟอนต์ไว้ใน `installer/icons/LICENSE-font.txt`
+- [ ] **Step 2a:** อัปเกรด WinSparkle ใน fork จาก 0.6.0 เป็นรุ่น 0.9.x ล่าสุด (header `include/winsparkle*.h`, `lib/` และ `lib64/` `WinSparkle.lib`, DLL ของ x86/x64/ARM64) ดาวน์โหลดจาก GitHub Releases ของ `vslavik/winsparkle` และ pin SHA-256 ของไฟล์ zip ที่ใช้ แล้วเพิ่ม `tools/check_winsparkle.py` (มีเทสต์) ที่อ่าน `include/winsparkle-version.h` แล้ว exit 1 ถ้าเวอร์ชัน < 0.9 หรือ `WeaselServer/WeaselServer.rc` ไม่มี `EdDSAPub EDDSA` และเพิ่ม CLI นี้ใน job `identity` ของ CI
 - [ ] **Step 2:** แก้ `.rc`, ไอคอน, appcast และภาษา UI ใน fork แล้ว commit ข้อความ `kaoke: branding and update feed` และ push
 - [ ] **Step 3:** เขียน `kaoke.nsi` ตามข้อกำหนดข้างบน
 - [ ] **Step 4:** รัน `.venv/Scripts/python tools/check_identity.py weasel installer` ผลที่คาด: exit 0
@@ -226,6 +240,11 @@ def test_prelude_sha_matches_rime_eval():           # prepare_data ใช้ PRE
   12. ถ้าเป็นแท็ก ให้สร้าง Release พร้อม `appcast.xml`
 
   ตั้ง `permissions: contents: write` เฉพาะ job ที่สร้าง release ส่วน job อื่นเป็น `read`
+
+  **แยกเป็น 2 job (D2):**
+  - `build`: ทำข้อ 1–11 ด้วยสิทธิ์ `contents: read` เท่านั้น
+  - `release`: `needs: build` ทำงานเฉพาะแท็ก `v*` ใช้ `environment: release` (ต้องมีผู้อนุมัติ) และ `contents: write` ถ้าใช้ `actions/checkout` ใน job นี้ต้องตั้ง `persist-credentials: false` ขั้นตอนมีแค่ดาวน์โหลด artifact, ตรวจ SHA-256 ของ artifact ที่ build job เขียนไว้, เซ็น EdDSA ด้วย `WINSPARKLE_EDDSA_PRIVATE_KEY`, สร้าง `appcast.xml` ที่มี `sparkle:edSignature`, แล้ว publish
+  - action ทุกตัวต้อง pin ด้วย commit SHA และ boost/NSIS ต้องตรวจ SHA-256 ก่อนใช้
 - [ ] **Step 2:** push แล้วดูด้วย `gh run watch` จนกว่าจะเขียว แก้ทีละจุดที่ fail และ commit แต่ละการแก้แยกกัน
 - [ ] **Step 3:** ดาวน์โหลด artifact ด้วย `gh run download` แล้วตรวจขนาดไฟล์ ใช้ `7z l` ดูรายการไฟล์ใน installer เทียบกับ Global Constraints ว่าไม่มีไฟล์ที่ห้ามรวม
 - [ ] **Step 4:** เขียน `docs/testing/manual-install-test.md` (ภาษาไทย) เป็นรายการตรวจที่ทำบน Windows 10 และ 11 ครอบคลุม Review Focus ทั้ง 5 ข้อ:
@@ -236,6 +255,11 @@ def test_prelude_sha_matches_rime_eval():           # prepare_data ใช้ PRE
   - อัปเกรดทับเวอร์ชันเก่าแล้วคำที่เรียนรู้ยังอยู่
   - ถอนการติดตั้งขณะใช้งาน แล้วตรวจว่าไม่มี service หรือรายการในภาษาลาวค้าง
   - คำเตือน SmartScreen และวิธีกด "More info → Run anyway"
-- [ ] **Step 5:** เขียน `docs/release/signpath.md` ระบุขั้นตอนที่เจ้าของโปรเจกต์ต้องทำเอง: สมัคร SignPath Foundation (open-source) ด้วย repo `kaoke-typing` และจุดที่จะเพิ่มขั้นตอนเซ็นใน `build-installer.yml` เมื่อได้รับอนุมัติ
+- [ ] **Step 5:** เขียน `docs/release/signpath.md` ระบุขั้นตอนที่เจ้าของโปรเจกต์ต้องทำเอง: สมัคร SignPath Foundation (open-source) ด้วย repo `kaoke-typing` และจุดที่จะเพิ่มขั้นตอนเซ็นใน `build-installer.yml` เมื่อได้รับอนุมัติ และเขียน `docs/release/update-signing.md` (ภาษาไทย) ซึ่งเป็นขั้นตอนที่ผู้ใช้ทำเองบนเครื่องตัวเอง ห้ามให้ subagent สร้างหรือเห็น private key:
+  - สร้างคู่กุญแจ EdDSA ด้วย `winsparkle-tool generate-key`
+  - สร้าง environment `release` ที่มี required reviewer
+  - ใส่ private key เป็น secret
+  - ส่ง public key ให้ controller ใส่ใน `.rc`
+  - จนกว่าผู้ใช้จะทำขั้นตอนนี้เสร็จ job `release` ต้อง fail ทันทีถ้าไม่มี secret และห้ามปล่อย release ที่ไม่มีลายเซ็น
 - [ ] **Step 6:** commit ข้อความ `ci: build Kaoke Typing installer` และ push
 - [ ] **Step 7 (ผู้ใช้หรือ controller ที่ได้รับอนุญาต):** ทำตาม `manual-install-test.md` บนเครื่องจริง แล้วบันทึกผลกลับใน PR การติดตั้ง IME บนเครื่องนี้ต้องขออนุญาตผู้ใช้ก่อน

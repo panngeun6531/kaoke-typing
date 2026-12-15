@@ -123,3 +123,31 @@ def test_is_lao_word():
     assert not is_lao_word("")
     assert not is_lao_word("ລາວ1")
     assert not is_lao_word("ດີໆ")
+
+
+@pytest.mark.parametrize("word,expected", [
+    ("ພຣະເຈົ້າ", ["ພຣະ", "ເຈົ້າ"]),
+    ("ໂປຣແກຣມ", ["ໂປຣ", "ແກຣມ"]),
+    ("ຝຣັ່ງ", ["ຝຣັ່ງ"]),
+    ("ອາຟຣິກາ", ["ອາ", "ຟຣິ", "ກາ"]),   # ຟ starts the cluster, not a final of ອາ
+    ("ສະຕຣີມ", ["ສະ", "ຕຣີມ"]),
+    ("ນິວຕຣອນ", ["ນິວ", "ຕຣອນ"]),       # ຣ before the vowel carrier ອ
+    ("ໄຕຣປິດົກ", ["ໄຕຣ", "ປິ", "ດົກ"]),
+    ("ຈັກກຣາດ", ["ຈັກ", "ກຣາດ"]),
+    ("ຣາຊ", ["ຣາຊ"]),                   # lone ຣ onset unchanged
+])
+def test_syllables_r_clusters(word, expected):
+    assert syllables(word) == expected
+
+
+# After a lead vowel, ຣ that carries its own vowel sign starts the next syllable.
+@pytest.mark.parametrize("word,expected", [
+    ("ກະເສຣາ", ["ກະ", "ເສ", "ຣາ"]),
+    ("ເສຣີພາບ", ["ເສ", "ຣີ", "ພາບ"]),
+    ("ໂທຣະເລກ", ["ໂທ", "ຣະ", "ເລກ"]),
+    ("ກາໂບຣອນ", ["ກາ", "ໂບ", "ຣອນ"]),     # ຣ + vowel carrier ອ
+    ("ໄຮໂດຣເຈນ", ["ໄຮ", "ໂດຣ", "ເຈນ"]),    # no vowel sign after ຣ: a cluster
+    ("ແບຣນ", ["ແບຣນ"]),
+])
+def test_syllables_lead_vowel_before_ro(word, expected):
+    assert syllables(word) == expected

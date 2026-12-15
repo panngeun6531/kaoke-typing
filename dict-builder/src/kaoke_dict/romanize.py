@@ -3,7 +3,10 @@
 Each syllable is parsed into lead vowel, onset, medial ວ, vowel body and
 final consonant, then mapped through the spec's tables. Tone marks are not
 written. Alternate spellings (ny/gn, p/b, ...) belong to the RIME speller,
-so every word gets exactly one code.
+so every word gets exactly one primary code. The one exception is
+``u_variant``: short ັ typed as u (ຮັກ -> huk) depends on the written vowel,
+which the speller cannot see, so the dictionary build adds it as a second,
+lower-weight entry.
 """
 
 from __future__ import annotations
@@ -16,6 +19,8 @@ from kaoke_dict.lao_text import (
     H_CLUSTER,
     LEAD,
     LO_SUBSCRIPT,
+    R_CLUSTER,
+    RO,
     TONE,
     normalize,
     syllables,
@@ -38,7 +43,9 @@ INITIALS = {
 FINAL_CODES = {
     "ກ": "k", "ງ": "ng", "ດ": "t", "ນ": "n", "ບ": "p", "ມ": "m", "ຍ": "i", "ວ": "o",
 }
-assert set(FINAL_CODES) == FINALS
+if set(FINAL_CODES) != FINALS:  # not an assert: must survive ``python -O``
+    raise RuntimeError("FINAL_CODES and lao_text.FINALS disagree")
+MAX_SYLLABLES = 64  # no real word is longer; guards pathological input
 
 # Final-consonant rule of a vowel shape.
 _OPEN, _ANY, _CLOSED = "open", "any", "closed"  # no final / optional / required
@@ -115,25 +122,31 @@ def _onsets(s: str, i: int) -> Iterator[tuple[str, int]]:
             return
         if nxt in H_CLUSTER:
             yield INITIALS[nxt], i + 2  # ຫງ ຫຍ ຫວ ...; ຫວຍ falls back to ຫ
+    if c in R_CLUSTER and s[i + 1:i + 2] == RO:
+        yield INITIALS[c] + "r", i + 2  # ພຣະ -> phra, ໂປຣ -> pro
     if c in INITIALS:
         yield INITIALS[c], i + 1
 
 
-def _rime(lead: str, rest: str) -> str | None:
-    """Code for vowel + final in ``rest`` (after the onset), or None."""
-    for v_lead, body, code, rule in _VOWELS_BY_LENGTH:
+_SHORT_A = ("", "ັ", "a", _CLOSED)  # plain ັ + final (ຮັກ); not ເ-ັ, ແ-ັ, ັອ, າ, ຳ
+
+
+def _rime(lead: str, rest: str) -> tuple[tuple[str, str, str, str], str] | None:
+    """(vowel entry, final code) for vowel + final in ``rest`` (after the onset), or None."""
+    for vowel in _VOWELS_BY_LENGTH:
+        v_lead, body, _code, rule = vowel
         if v_lead != lead or not rest.startswith(body):
             continue
         tail = rest[len(body):]
         if not tail and rule != _CLOSED:
-            return code
+            return vowel, ""
         if len(tail) == 1 and tail in FINAL_CODES and rule != _OPEN:
-            return code + FINAL_CODES[tail]
+            return vowel, FINAL_CODES[tail]
     return None
 
 
-def romanize_syllable(syl: str) -> str:
-    """Return the primary code of one Lao syllable, e.g. ``ຄວາມ`` -> ``khuam``."""
+def _parse_syllable(syl: str) -> tuple[str, str, tuple[str, str, str, str], str]:
+    """Split one syllable into (onset code, medial code, vowel entry, final code)."""
     s = normalize(syl)
     if not s or (s[0] not in LEAD and s[0] not in CONSONANTS):
         raise UnsupportedLao(f"syllable must start with a lead vowel or consonant: {syl!r}")
@@ -148,14 +161,48 @@ def romanize_syllable(syl: str) -> str:
         for medial, k in medials:
             rime = _rime(lead, s[k:])
             if rime is not None:
-                return onset + medial + rime
+                return onset, medial, rime[0], rime[1]
     raise UnsupportedLao(f"no primary code for syllable {syl!r}")
 
 
-def romanize_word(word: str) -> str:
-    """Return the primary code of a Lao word: syllable codes joined by spaces."""
+def romanize_syllable(syl: str) -> str:
+    """Return the primary code of one Lao syllable, e.g. ``ຄວາມ`` -> ``khuam``."""
+    onset, medial, vowel, final = _parse_syllable(syl)
+    return onset + medial + vowel[2] + final
+
+
+def _word_syllables(word: str) -> list[str]:
     try:
         parts = syllables(word)
     except ValueError as exc:
         raise UnsupportedLao(str(exc)) from exc
-    return " ".join(romanize_syllable(p) for p in parts)
+    except RecursionError:
+        raise UnsupportedLao("word is too deeply nested to read") from None
+    if len(parts) > MAX_SYLLABLES:
+        raise UnsupportedLao(f"word has {len(parts)} syllables (max {MAX_SYLLABLES})")
+    return parts
+
+
+def romanize_word(word: str) -> str:
+    """Return the primary code of a Lao word: syllable codes joined by spaces."""
+    return " ".join(romanize_syllable(p) for p in _word_syllables(word))
+
+
+def u_variant(word: str) -> str | None:
+    """Code with ``u`` for the ``a`` of every short-ັ syllable (ຮັກ -> ``huk``).
+
+    Chat often writes the short a of ັ as u. Only the plain ັ + final shape
+    counts: ເ-ັ, ແ-ັ, ັອ, long າ and ຳ keep their code, and so does ັ after
+    a medial ວ (ຄວັນ ``khuan``), where ``khuun`` would be noise. Returns None
+    when no syllable changes. Raises UnsupportedLao like ``romanize_word``.
+    """
+    codes: list[str] = []
+    changed = False
+    for part in _word_syllables(word):
+        onset, medial, vowel, final = _parse_syllable(part)
+        if vowel == _SHORT_A and not medial:
+            codes.append(onset + "u" + final)
+            changed = True
+        else:
+            codes.append(onset + medial + vowel[2] + final)
+    return " ".join(codes) if changed else None

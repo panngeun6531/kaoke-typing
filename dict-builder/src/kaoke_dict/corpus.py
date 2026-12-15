@@ -19,7 +19,7 @@ from kaoke_dict.lao_text import CONSONANTS, LEAD, is_lao_word, normalize, syllab
 # --- wiki markup -------------------------------------------------------------
 
 _COMMENT_RE = re.compile(r"<!--.*?-->", re.S)
-_REF_RE = re.compile(r"<ref[^>]*/>|<ref[^>]*>.*?</ref\s*>", re.S | re.I)
+_REF_RE = re.compile(r"<ref\b[^>]*/>|<ref\b[^>]*>.*?</ref\s*>", re.S | re.I)
 _TEMPLATE_RE = re.compile(r"\{\{[^{}]*\}\}")              # innermost {{…}}
 _TABLE_RE = re.compile(r"\{\|(?:(?!\{\|).)*?\|\}", re.S)  # innermost {|…|}
 _LINK_RE = re.compile(r"\[\[([^\[\]]*)\]\]")              # innermost [[…]]

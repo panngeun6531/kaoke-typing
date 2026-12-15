@@ -1,11 +1,55 @@
+import os
+import subprocess
+import sys
+from pathlib import Path
+
 import pytest
 
 from kaoke_dict.tsv_files import GoldenRow
 from rime_eval import PRELUDE_FILES, prepare_workdir, top1_rate
 
+TOOLS = Path(__file__).resolve().parent.parent
+GOLDEN_HEADER = "input\texpected\tsource\tnote\n"
+
+
+def _run_eval(*args: str) -> subprocess.CompletedProcess:
+    """Run tools/rime_eval.py in a child process.
+
+    main() finalizes librime when it ends; doing that in-process would kill
+    the session-scoped ``rime`` fixture used by the other tests.
+    """
+    return subprocess.run(
+        [sys.executable, str(TOOLS / "rime_eval.py"), *args],
+        capture_output=True, text=True, encoding="utf-8", timeout=600,
+        env={**os.environ, "PYTHONIOENCODING": "utf-8"})
+
+
+def _fake_eval(monkeypatch, menus):
+    """rime_eval.main() with RimeSession and prepare_workdir faked (no librime)."""
+    import rime_eval
+    import rime_session
+
+    class Fake:
+        def __init__(self, *a, **k): pass
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def menu(self, word): return menus.get(word, [])
+
+    monkeypatch.setattr(rime_session, "RimeSession", Fake)
+    monkeypatch.setattr(rime_eval, "prepare_workdir", lambda *a, **k: None)
+    return rime_eval
+
 
 def _is_lao(text: str) -> bool:
     return bool(text) and all("຀" <= ch <= "໿" for ch in text)
+
+
+def _pin(monkeypatch, name: str, data: bytes) -> None:
+    import hashlib
+
+    import rime_eval
+
+    monkeypatch.setitem(rime_eval.PRELUDE_SHA256, name, hashlib.sha256(data).hexdigest())
 
 
 # -- pure-Python units -------------------------------------------------------
@@ -20,19 +64,20 @@ def test_top1_rate_empty_menu_and_no_rows():
     assert top1_rate([], []) == 0.0
 
 
-def test_prepare_workdir_copies_schema_and_prelude(tmp_path):
+def test_prepare_workdir_copies_schema_and_prelude(tmp_path, monkeypatch):
     schema = tmp_path / "schema"
     schema.mkdir()
     (schema / "x.schema.yaml").write_text("schema: {}\n", encoding="utf-8")
     cache = tmp_path / "cache"
     cache.mkdir()
     for name in PRELUDE_FILES:
-        (cache / name).write_text(f"# {name}\n", encoding="utf-8")
+        (cache / name).write_bytes(f"# {name}\n".encode())
+        _pin(monkeypatch, name, f"# {name}\n".encode())
     work = tmp_path / "work"
     prepare_workdir(schema, work, prelude_cache=cache)
     assert (work / "x.schema.yaml").read_text(encoding="utf-8") == "schema: {}\n"
     assert (work / "default.yaml").read_text(encoding="utf-8") == "# default.yaml\n"
-    assert {p.name for p in work.iterdir()} == {"x.schema.yaml", *PRELUDE_FILES}
+    assert {p.name for p in work.iterdir()} == {"x.schema.yaml", ".rime-eval-work", *PRELUDE_FILES}
 
 
 # -- real librime (rime.dll) -------------------------------------------------
@@ -128,7 +173,36 @@ def test_shift_commits_code(rime, shift):
 
 
 @pytest.mark.rime
-def test_learning_promotes_choice(rime):       # spec 5.5; keep last: it writes the user dict
+def test_u_for_short_a(rime):                  # ັ is often typed as u in chat
+    assert rime.menu("huk")[0] == "ຮັກ"
+    assert rime.menu("khoihukjao")[0] == "ຂ້ອຍຮັກເຈົ້າ"
+
+
+@pytest.mark.rime
+@pytest.mark.parametrize("keys,expected", [
+    ("hup", "ຮູບ"), ("luk", "ລູກ"), ("sung", "ສູງ"),
+    ("jut", "ຈຸດ"), ("kum", "ກຸ່ມ"), ("sut", "ສຸດ"),
+])
+def test_u_words_beat_u_spelling_of_a_words(rime, keys, expected):
+    # The u spelling is a low-weight extra code of ັ words only, so real
+    # u-vowel words keep first place (ຮູບ over ຮັບ, ສູງ over ສ້າງ).
+    assert rime.menu(keys)[0] == expected
+
+
+@pytest.mark.rime
+def test_r_cluster_with_and_without_r(rime):
+    assert "ພຣະ" in rime.menu("phra")
+    assert "ພຣະ" in rime.menu("pha")
+
+
+@pytest.mark.rime
+def test_khrit_in_menu(rime):
+    assert "ຄຣິດ" in rime.menu("khrit")
+
+
+@pytest.mark.rime
+def test_learning_promotes_choice(rime):       # spec 5.5
+    # Writes the user dict for "khao": no other test may type khao after this.
     second = rime.menu("khao")[1]
     for _ in range(3):
         rime.commit("khao2")
@@ -167,3 +241,166 @@ def test_prelude_is_pinned_to_a_commit():
     from rime_eval import PRELUDE_BASE_URL, PRELUDE_CACHE, PRELUDE_SHA
     assert len(PRELUDE_SHA) == 40 and "master" not in PRELUDE_BASE_URL
     assert PRELUDE_SHA in PRELUDE_BASE_URL and PRELUDE_SHA[:12] in str(PRELUDE_CACHE)
+
+
+# -- --work guard and marker ---------------------------------------------------
+
+
+def test_prepare_workdir_writes_marker(tmp_path, monkeypatch):
+    schema = tmp_path / "schema"
+    schema.mkdir()
+    cache = tmp_path / "cache"
+    cache.mkdir()
+    for name in PRELUDE_FILES:
+        (cache / name).write_bytes(b"#\n")
+        _pin(monkeypatch, name, b"#\n")
+    work = tmp_path / "work"
+    prepare_workdir(schema, work, prelude_cache=cache)
+    assert (work / ".rime-eval-work").is_file()
+
+
+def test_work_guard_rejects_repo_root_and_ancestors(tmp_path):
+    from rime_eval import REPO, work_dir_problem
+
+    schema = REPO / "schema"
+    assert work_dir_problem(REPO, schema)
+    assert work_dir_problem(REPO.parent, schema)
+    assert work_dir_problem(tmp_path, tmp_path / "x" / "schema")  # ancestor of schema
+
+
+def test_work_guard_rejects_existing_dir_without_marker(tmp_path):
+    from rime_eval import REPO, work_dir_problem
+
+    work = tmp_path / "precious"
+    work.mkdir()
+    assert work_dir_problem(work, REPO / "schema")
+    (work / ".rime-eval-work").write_text("", encoding="utf-8")
+    assert work_dir_problem(work, REPO / "schema") is None
+    assert work_dir_problem(tmp_path / "new", REPO / "schema") is None
+
+
+def test_main_refuses_unmarked_work_dir(tmp_path, capsys):
+    # Returns before any RimeSession is created, so in-process is safe.
+    from rime_eval import REPO, main
+
+    work = tmp_path / "precious"
+    work.mkdir()
+    (work / "file.txt").write_text("keep", encoding="utf-8")
+    assert main(["--golden", str(REPO / "tests" / "golden.tsv"), "--work", str(work)]) == 2
+    assert (work / "file.txt").exists()
+    err = capsys.readouterr().err
+    assert "delete it yourself or pass a different --work" in err
+
+
+# -- prelude hash verification -------------------------------------------------
+
+
+def _no_network(monkeypatch):
+    import urllib.request
+
+    def boom(*a, **k):
+        raise AssertionError("network must not be used")
+
+    monkeypatch.setattr(urllib.request, "urlopen", boom)
+
+
+def test_prelude_sha256_covers_every_file():
+    from rime_eval import PRELUDE_SHA256
+
+    assert set(PRELUDE_SHA256) == set(PRELUDE_FILES)
+    assert all(len(h) == 64 and h == h.lower() for h in PRELUDE_SHA256.values())
+
+
+def test_fetch_prelude_rejects_tampered_cache_and_deletes_it(tmp_path, monkeypatch):
+    from rime_eval import PRELUDE_SHA256, _fetch_prelude
+
+    _no_network(monkeypatch)
+    (tmp_path / "default.yaml").write_text("evil\n", encoding="utf-8")
+    with pytest.raises(RuntimeError, match="default.yaml") as exc:
+        _fetch_prelude("default.yaml", tmp_path)
+    assert PRELUDE_SHA256["default.yaml"] in str(exc.value)
+    assert not (tmp_path / "default.yaml").exists()
+
+
+def test_fetch_prelude_accepts_valid_cache_without_network(tmp_path, monkeypatch):
+    import hashlib
+
+    import rime_eval
+
+    _no_network(monkeypatch)
+    data = b"good\n"
+    monkeypatch.setitem(rime_eval.PRELUDE_SHA256, "default.yaml", hashlib.sha256(data).hexdigest())
+    (tmp_path / "default.yaml").write_bytes(data)
+    assert rime_eval._fetch_prelude("default.yaml", tmp_path) == data
+
+
+def test_fetch_prelude_rejects_bad_download(tmp_path, monkeypatch):
+    import io
+    import urllib.request
+
+    import rime_eval
+
+    monkeypatch.setattr(urllib.request, "urlopen", lambda *a, **k: io.BytesIO(b"tampered"))
+    with pytest.raises(RuntimeError, match="default.yaml"):
+        rime_eval._fetch_prelude("default.yaml", tmp_path)
+    assert not (tmp_path / "default.yaml").exists()
+
+
+def test_cached_prelude_files_match_pinned_hashes():
+    import hashlib
+
+    from rime_eval import PRELUDE_CACHE, PRELUDE_SHA256
+
+    for name, digest in PRELUDE_SHA256.items():
+        f = PRELUDE_CACHE / name
+        if f.is_file():
+            assert hashlib.sha256(f.read_bytes()).hexdigest() == digest
+
+
+# -- seed gate -----------------------------------------------------------------
+
+
+def _golden(tmp_path, rows):
+    golden = tmp_path / "g.tsv"
+    golden.write_text(GOLDEN_HEADER + "".join(f"{i}\t{e}\t{s}\t\n" for i, e, s in rows),
+                      encoding="utf-8")
+    return golden
+
+
+def _code(prefix: str, n: int) -> str:
+    """A distinct golden input made of letters only (inputs must match [a-z']+)."""
+    return prefix + chr(97 + n // 26) + chr(97 + n % 26)
+
+
+def test_one_wrong_seed_row_fails_even_above_min_top1(tmp_path, monkeypatch, capsys):
+    rows = [(_code("w", n), "ກ", "seed") for n in range(19)] + [("bad", "ຂ", "seed")]
+    menus = {_code("w", n): ["ກ"] for n in range(19)} | {"bad": ["ກ"]}
+    rime_eval = _fake_eval(monkeypatch, menus)
+    args = ["--golden", str(_golden(tmp_path, rows)), "--work", str(tmp_path / "w")]
+    assert rime_eval.main(args + ["--min-top1", "0.90"]) == 1       # 0.95 seed rate
+    assert "FAIL: seed top-1 0.950 < 1.0" in capsys.readouterr().out
+    assert rime_eval.main(args + ["--min-top1", "0.90", "--min-seed-top1", "0.90"]) == 0
+
+
+def test_helper_rows_still_use_min_top1(tmp_path, monkeypatch, capsys):
+    rows = [("s", "ກ", "seed")] + [(_code("h", n), "ກ", "helper") for n in range(200)]
+    menus = {"s": ["ກ"]} | {_code("h", n): ["ກ"] if n >= 15 else ["ຂ"] for n in range(200)}
+    rime_eval = _fake_eval(monkeypatch, menus)
+    args = ["--golden", str(_golden(tmp_path, rows)), "--work", str(tmp_path / "w")]
+    assert rime_eval.main(args + ["--min-top1", "0.90"]) == 0       # helper 0.925
+    assert rime_eval.main(args + ["--min-top1", "0.95"]) == 1
+    assert "FAIL: helper top-1 0.925 < 0.95" in capsys.readouterr().out
+
+
+@pytest.mark.rime
+def test_main_fails_when_one_seed_row_misses(tmp_path):
+    seed = [r for r in (TOOLS.parent / "tests" / "golden.tsv").read_text(
+        encoding="utf-8").splitlines()[1:] if r.split("\t")[2] == "seed"][:9]
+    golden = tmp_path / "g.tsv"
+    golden.write_text(GOLDEN_HEADER + "\n".join(seed) + "\nsabaidi\tກ\tseed\t\n",
+                      encoding="utf-8")
+    res = _run_eval("--golden", str(golden), "--work", str(tmp_path / "w"),
+                    "--min-top1", "0.90")
+    assert res.returncode == 1, res.stdout + res.stderr
+    assert "seed: top-1 0.900 (9/10)" in res.stdout and "FAIL: seed" in res.stdout
+    assert "::warning::helper rows: 0 (< 200); release gate not enforced" in res.stdout

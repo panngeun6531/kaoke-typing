@@ -26,6 +26,8 @@ POST = frozenset("\u0eb0\u0eb2\u0eb3\u0ebd")  # ະ າ ຳ ຽ
 LO_SUBSCRIPT = "\u0ebc"  # ຼ
 FINALS = frozenset("ກງດນບມຍວ")
 H_CLUSTER = frozenset("ງຍນມລວຣ")  # consonants that ຫ can lead
+R_CLUSTER = frozenset("ກຂຄຕທປພຟຝບດສ")  # consonants that can lead ຣ (ພຣະ, ໂປຣ)
+RO = "ຣ"
 
 SYLLABLE_CHARS = CONSONANTS | LEAD | ABOVE_BELOW | TONE | POST | {LO_SUBSCRIPT}
 _MARKS = ABOVE_BELOW | TONE | POST | {LO_SUBSCRIPT}  # cannot start a syllable
@@ -35,6 +37,7 @@ _SA, _AA, _AM, _NIKHAHIT = "\u0eb0", "\u0eb2", "\u0eb3", "\u0ecd"
 _MAI_KAN, _MAI_KON, _NYO_SIGN = "\u0eb1", "\u0ebb", "\u0ebd"
 _O, _WO, _NYO, _HO = "ອ", "ວ", "ຍ", "ຫ"
 _AI_MAI_MUAN, _AI_MAI_MALAI, _KARAN = "\u0ec3", "\u0ec4", "\u0ecc"
+_MAX_LOOKAHEAD = 50  # nesting limit of the ວ look-ahead in _core
 _SHORT_VOWELS = frozenset("\u0eb4\u0eb6\u0eb8")  # ິ ຶ ຸ
 # common words ending in ກ that are often followed by ວ່າ (ຫາກ|ວ່າ)
 _K_FINAL_WORDS = frozenset(
@@ -99,7 +102,7 @@ def _vowel_after_medial_wo(text: str, i: int) -> bool:
     return _at(text, i) in (_AA, _SA, _MAI_KAN)
 
 
-def _is_medial_wo(text: str, k: int, lead: str) -> bool:
+def _is_medial_wo(text: str, k: int, lead: str, depth: int = 0) -> bool:
     """Whether the ວ just before ``k`` is the second consonant of the onset."""
     if not lead:
         return _vowel_after_medial_wo(text, k)  # ຄວາມ, ກວ່າ
@@ -115,7 +118,7 @@ def _is_medial_wo(text: str, k: int, lead: str) -> bool:
         return True  # ແຂວງ
     if x == "ກ" and _at(text, rest) == _WO and _vowel_after_medial_wo(text, rest + 1):
         return False
-    return _core(text, rest).has_vowel  # ແຂວງ|ວຽງ, but ແມວ|ນອນ
+    return _core(text, rest, depth + 1).has_vowel  # ແຂວງ|ວຽງ, but ແມວ|ນອນ
 
 
 def _is_h_cluster(text: str, j: int, has_lead: bool) -> bool:
@@ -129,8 +132,26 @@ def _is_h_cluster(text: str, j: int, has_lead: bool) -> bool:
     return True
 
 
-def _core(text: str, i: int) -> _Core:
-    """Scan lead vowel, onset, vowel signs and vowel carrier from ``i``."""
+def _has_own_vowel(text: str, i: int) -> bool:
+    """True if ``text[i:]`` is (tone)* then a vowel sign or the carrier ອ."""
+    while _at(text, i) in TONE:
+        i += 1
+    return _at(text, i) in ABOVE_BELOW | POST | {_O}
+
+
+def _core(text: str, i: int, depth: int = 0) -> _Core:
+    """Scan lead vowel, onset, vowel signs and vowel carrier from ``i``.
+
+    A consonant + ຣ onset (ພຣະ, ໂປຣ) is tried first and kept only if the
+    syllable then has a vowel; otherwise ຣ starts the next syllable. After a
+    lead vowel, a ຣ with its own vowel sign or ອ starts the next syllable
+    too (ເສ|ຣີ|ພາບ, ໂທ|ຣະ|ເລກ, ກາ|ໂບ|ຣອນ, but ໂປຣ, ແກຣມ).
+
+    ``depth`` counts the nested look-aheads of :func:`_is_medial_wo`; past
+    ``_MAX_LOOKAHEAD`` the scan stops guessing and reads no vowel.
+    """
+    if depth > _MAX_LOOKAHEAD:
+        return _Core(i, False, False, True)
     j = i
     lead = _at(text, j) if _at(text, j) in LEAD else ""
     j += bool(lead)
@@ -143,11 +164,21 @@ def _core(text: str, i: int) -> _Core:
 
     initial = text[j]
     j += 1
-    if initial == _HO and j < len(text) and _is_h_cluster(text, j, bool(lead)):
+    if initial in R_CLUSTER and _at(text, j) == RO and not (
+            lead and _has_own_vowel(text, j + 1)):
+        clustered = _core_after_onset(text, j + 1, lead, depth)
+        if clustered.has_vowel:
+            return clustered
+    elif initial == _HO and j < len(text) and _is_h_cluster(text, j, bool(lead)):
         j += 1
+    return _core_after_onset(text, j, lead, depth)
+
+
+def _core_after_onset(text: str, j: int, lead: str, depth: int = 0) -> _Core:
+    """Finish :func:`_core` from ``j``, just after the onset consonant(s)."""
     if _at(text, j) == LO_SUBSCRIPT:
         j += 1
-    if _at(text, j) == _WO and _is_medial_wo(text, j + 1, lead):
+    if _at(text, j) == _WO and _is_medial_wo(text, j + 1, lead, depth):
         j += 1
 
     vowels: list[str] = []

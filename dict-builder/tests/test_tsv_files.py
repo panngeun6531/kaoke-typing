@@ -119,3 +119,44 @@ def test_boost_and_overrides_words_are_normalized(tmp_path):
     o = write(tmp_path, "o.tsv", "word\tcode\nຫນ້າ\tna\n")
     assert load_boost(b) == {"ໜ້າ": 5}
     assert load_overrides(o) == [("ໜ້າ", "na")]
+
+
+# ໆ, ຯ and Lao digits are in the Lao block but never inside a dictionary word.
+@pytest.mark.parametrize("word", ["ຫຼາຍໆ", "ຯລຯ", "ກາ໑", "໒໐"])
+def test_boost_rejects_non_syllable_lao(tmp_path, word):
+    p = write(tmp_path, "b.tsv", f"word\tweight\nລາວ\t5\n{word}\t5\n")
+    with pytest.raises(TsvError, match=r"b\.tsv:3"):
+        load_boost(p)
+
+
+@pytest.mark.parametrize("word", ["ຫຼາຍໆ", "ຯລຯ", "ກາ໑", "໒໐"])
+def test_overrides_rejects_non_syllable_lao(tmp_path, word):
+    p = write(tmp_path, "o.tsv", f"word\tcode\nລາວ\tlao\n{word}\tlai\n")
+    with pytest.raises(TsvError, match=r"o\.tsv:3"):
+        load_overrides(p)
+
+
+@pytest.mark.parametrize("code", ["sa  bai", "Sa bai", "sa bai1"])
+def test_overrides_rejects_malformed_code(tmp_path, code):
+    p = write(tmp_path, "o.tsv", f"word\tcode\nລາວ\t{code}\n")
+    with pytest.raises(TsvError, match=r"o\.tsv:2"):
+        load_overrides(p)
+
+
+def test_dict_code_rejects_trailing_newline():
+    # load_overrides strips cells, so the regex is the only guard: fullmatch, not $.
+    from kaoke_dict.tsv_files import _DICT_CODE_RE
+    assert _DICT_CODE_RE.fullmatch("sa bai")
+    assert not _DICT_CODE_RE.fullmatch("sa bai\n")
+
+
+@pytest.mark.parametrize("content", ["", "\n# only a comment\n"])
+def test_empty_or_headerless_file_is_tsv_error(tmp_path, content):
+    p = write(tmp_path, "g.tsv", content)
+    with pytest.raises(TsvError, match="header"):
+        load_golden(p)
+
+
+def test_load_golden_accepts_iteration_mark(tmp_path):
+    p = write(tmp_path, "g.tsv", HEADER + "laiilai\tຫຼາຍໆ\tseed\t\n")
+    assert load_golden(p)[0].expected == "ຫຼາຍໆ"

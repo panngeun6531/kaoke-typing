@@ -9,10 +9,14 @@ from datetime import date
 from pathlib import Path
 
 from .lao_text import normalize
-from .romanize import UnsupportedLao, romanize_word
+from .romanize import UnsupportedLao, romanize_word, u_variant
 from .tsv_files import load_boost, load_overrides
 
 SOURCES = Path(__file__).resolve().parents[2] / "sources"
+REPORT_MIN_COUNT = 50  # skipped words this frequent are listed on stderr
+# The u spelling of a ັ word (ຮັກ -> huk) gets weight // 4 (at least 1), so real
+# u-vowel words with the same code (ຮູບ hup vs ຮັບ) keep first place.
+U_VARIANT_DIVISOR = 4
 
 
 @dataclass(frozen=True)
@@ -37,8 +41,10 @@ def build_entries(
     for word in words:
         weight = max(counts.get(word, 0), boost.get(word, 0))
         codes: list[str] = []
+        variant: str | None = None
         try:
             codes.append(romanize_word(word))
+            variant = u_variant(word)
         except UnsupportedLao:
             if word not in extra:
                 skipped.append(word)
@@ -46,6 +52,8 @@ def build_entries(
         codes.extend(extra.get(word, []))
         for code in codes:
             entries.add(DictEntry(word, code, weight))
+        if variant is not None and variant not in codes:
+            entries.add(DictEntry(word, variant, max(1, weight // U_VARIANT_DIVISOR)))
 
     ordered = sorted(entries, key=lambda e: (-e.weight, e.text, e.code))
     skipped.sort(key=lambda w: (-max(counts.get(w, 0), boost.get(w, 0)), w))
@@ -74,14 +82,22 @@ def load_counts(word_counts: Path, wordlist: Path) -> dict[str, int]:
     }
     counts: dict[str, int] = {}
     with word_counts.open(encoding="utf-8", newline="") as f:
-        reader = csv.reader(f, delimiter="\t")
-        next(reader, None)
+        reader = csv.reader(f, delimiter="\t", quoting=csv.QUOTE_NONE)
+        header = next(reader, None)
+        if header != ["word", "count"]:
+            raise ValueError(f"{word_counts.name}:1: expected header word<TAB>count")
         for row in reader:
             if len(row) < 2 or not row[0]:
                 continue
+            try:
+                n = int(row[1])
+            except ValueError:
+                raise ValueError(
+                    f"{word_counts.name}:{reader.line_num}: count must be an integer, "
+                    f"got {row[1]!r}") from None
             word = normalize(row[0])
             if word in words:
-                counts[word] = max(counts.get(word, 0), int(row[1]), 1)
+                counts[word] = max(counts.get(word, 0), n, 1)
             else:
                 counts.setdefault(word, 1)
     for word in words:
@@ -95,8 +111,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--version", default=date.today().strftime("%Y.%m.%d"))
     ap.add_argument("--sources", type=Path, default=SOURCES)
     args = ap.parse_args(argv)
-    if hasattr(sys.stdout, "reconfigure"):
-        sys.stdout.reconfigure(encoding="utf-8")
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8")
 
     counts = load_counts(args.sources / "word_counts.tsv", args.sources / "wordlist.txt")
     boost = {normalize(w): n for w, n in load_boost(args.sources / "chat_boost.tsv").items()}
@@ -109,8 +126,11 @@ def main(argv: list[str] | None = None) -> int:
     with args.out.open("w", encoding="utf-8", newline="\n") as f:
         f.write(render_dict(entries, args.version))
     print(f"entries: {len(entries)}")
-    print(f"skipped: {len(skipped)}")
-    print("first 20 skipped:", " ".join(skipped[:20]))
+    for word in skipped:  # most frequent first
+        count = counts.get(word, 0)
+        if count >= REPORT_MIN_COUNT:
+            print(f"skipped (count>={REPORT_MIN_COUNT}): {word}\t{count}", file=sys.stderr)
+    print(f"skipped: {len(skipped)} words", file=sys.stderr)
     return 0
 
 

@@ -8,3 +8,6 @@ build/
 rime-work/
 librime/
 *.bz2
+*.part
+.coverage
+.ruff_cache/

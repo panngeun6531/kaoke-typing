@@ -298,8 +298,20 @@ Section "Uninstall"
   Call un.StopServer
   ; Unregister the TSF profile, remove Lao from the language list, delete the
   ; system-folder DLLs and HKLM\Software\KaokeTyping.
+  ; FIELD-3: a non-zero exit means regsvr32 /u failed or something could not
+  ; be removed; KaokeSetup has then already deleted our TIP and CLSID keys
+  ; directly and scheduled locked DLLs for deletion at restart. Report it and
+  ; finish the uninstall anyway: stopping here would leave a half-removed
+  ; Kaoke without its uninstaller.
+  ClearErrors
   ExecWait '"$INSTDIR\KaokeSetup.exe" /u' $0
-  DetailPrint "KaokeSetup.exe /u exit code: $0"
+  ${If} ${Errors}
+    DetailPrint "WARNING: KaokeSetup.exe /u could not run; the Kaoke text service may still be registered."
+  ${ElseIf} $0 <> 0
+    DetailPrint "WARNING: KaokeSetup.exe /u exit code: $0; unregistering was incomplete (see docs/testing/manual-install-test.md, uninstall checks)."
+  ${Else}
+    DetailPrint "KaokeSetup.exe /u exit code: 0"
+  ${EndIf}
   ; A program may have restarted the server in the meantime.
   Call un.StopServer
 

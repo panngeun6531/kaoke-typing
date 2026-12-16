@@ -143,6 +143,23 @@ def test_uninstall_keeps_user_data(code):
     assert "RMDir /r \"$INSTDIR\"" not in un  # only our own files and data dir
 
 
+def test_uninstall_reports_setup_u_failure_and_continues(code):
+    """FIELD-3: the /u exit code is checked (and a failure to run it), each
+    failure is reported, and the uninstall still goes on to remove the files
+    and the uninstall key (no Abort/Quit in between)."""
+    un = section(code, "Uninstall")
+    m = re.search(r"ClearErrors\s+ExecWait '\"\$INSTDIR\\KaokeSetup.exe\" /u' \$0\s+"
+                  r"\$\{If\} \$\{Errors\}\s+DetailPrint \"WARNING:[^\"]*\"\s+"
+                  r"\$\{ElseIf\} \$0 <> 0\s+DetailPrint \"WARNING:[^\"]*\$0[^\"]*\"\s+"
+                  r"\$\{Else\}\s+DetailPrint \"[^\"]*\"\s+\$\{EndIf\}", un)
+    assert m, "KaokeSetup.exe /u exit code is not handled"
+    rest = un[m.end():]
+    assert not re.search(r"^\s*(Abort|Quit)\b", rest, re.M)
+    for later in ('DeleteRegKey HKLM "${REG_UNINST_KEY}"', 'Delete /REBOOTOK "$INSTDIR\\KaokeSetup.exe"',
+                  'RMDir /REBOOTOK "$INSTDIR"'):
+        assert later in rest, later
+
+
 def test_stop_server_kills_only_kaoke_server(code):
     for name in ("StopServer", "un.StopServer"):
         assert name in code

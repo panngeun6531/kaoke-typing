@@ -213,7 +213,8 @@ elevated จึงเป็นกรณี "server elevated" ไปพร้อ�
    - [ ] มีชื่อเดียว รูป `KaokeTypingNamedPipe_<SID ของ A>_<session id>` ตรงกับสองค่าข้างบน
    - [ ] **ไม่มี** pipe ชื่อเก่า `\\.\pipe\<ชื่อผู้ใช้>\KaokeTypingNamedPipe`
    - [ ] (ถ้าคำสั่งใช้ได้) `(Get-Acl "\\.\pipe\<ชื่อ pipe>").Sddl` ขึ้นต้นด้วย `O:<SID ของ A>`
-     มี `(A;;FA;;;SY)`, `(A;;FA;;;<SID ของ A>)`, `(A;;FA;;;AC)` และ **ไม่มี** `WD` (Everyone)
+     มี `(A;;FA;;;SY)`, `(A;;FA;;;<SID ของ A>)`, `(A;;0x12018b;;;AC)` (AC **ไม่ใช่** `FA`)
+     และ **ไม่มี** `WD` (Everyone)
 
 2. **B เชื่อมต่อ pipe ของ A ไม่ได้** ขณะ KaokeServer ของ A ทำงาน ในหน้าต่างของ A เปิด
    PowerShell เป็น B: `runas /user:kaoketest2 powershell.exe` (ทำซ้ำอีกรอบแบบสลับผู้ใช้:
@@ -259,7 +260,8 @@ elevated จึงเป็นกรณี "server elevated" ไปพร้อ�
    3. ใน session ของ A เริ่ม `& 'C:\Program Files\KaokeTyping\KaokeServer.exe'`
       - [ ] KaokeServer ออกเองภายในไม่กี่วินาที (`Get-Process KaokeServer` ไม่เจอ) ไม่มีไอคอนในถาด
         (ถ้ามี Sysinternals DebugView จะเห็นบรรทัด
-        `KaokeServer: cannot create the first instance of the IPC pipe ... (error 5)`)
+        `KaokeServer: the existing IPC pipe is not this user's (owner or DACL). Not serving.`
+        หรือ `KaokeServer: another process holds the IPC pipe name. Not serving.`)
       - [ ] หน้าต่างของ B ขึ้น `client connected` หนึ่งครั้ง (KaokeServer ลองเชื่อมต่อเพื่อดูว่ามี
         server เก่าทำงานอยู่หรือไม่) ตามด้วย `read 0 bytes` หรือ error เรื่อง pipe ถูกปิด
    4. ใน session ของ A เปิด Notepad เลือก Kaoke Typing แล้วพิมพ์ `sabaidi`
@@ -276,6 +278,40 @@ elevated จึงเป็นกรณี "server elevated" ไปพร้อ�
      เห็นสองชื่อ ต่างกันที่ SID (คนละ session id ด้วย)
    - [ ] ทั้ง A และ B พิมพ์ `sabaidi` ใน Notepad ของตัวเองได้ และกล่องตัวเลือกขึ้นใน session
      ของตัวเองเท่านั้น
+
+## 10. รีสตาร์ต KaokeServer ขณะแอปยังใช้ IME อยู่ (Task 8 fix round 1)
+
+แอปที่เคยใช้ IME ถือ handle ของ pipe ค้างไว้จนกว่าจะพิมพ์ครั้งถัดไป ชื่อ pipe จึงยังอยู่หลัง
+KaokeServer ตัวเก่าออก KaokeServer ตัวใหม่ต้องเข้าร่วม pipe เดิมนั้นได้ (เพราะเป็นของผู้ใช้คนเดียวกัน
+และ DACL ตรงกัน) ไม่ใช่ออกไปเฉย ๆ
+
+1. เปิด Notepad และ Sticky Notes เลือก Kaoke Typing พิมพ์ `sabaidi` ในทั้งสองแอปจนได้
+   ສະບາຍດີ แล้ว **เปิดทั้งสองแอปค้างไว้** ห้ามพิมพ์ในขั้นที่ 2
+2. รีสตาร์ตด้วยคำสั่ง (PowerShell ปกติ):
+
+   ```powershell
+   & 'C:\Program Files\KaokeTyping\KaokeServer.exe' /q
+   Start-Sleep 3; Get-Process KaokeServer -ErrorAction SilentlyContinue   # ต้องไม่เจอ
+   & 'C:\Program Files\KaokeTyping\KaokeServer.exe'
+   Start-Sleep 15; Get-Process KaokeServer                                 # ต้องเจอ
+   ```
+
+   - [ ] หลัง 15 วินาที `KaokeServer` ยังทำงานอยู่ มีไอคอนในถาด (ตรวจซ้ำอีกครั้งหลัง 1 นาที)
+   - [ ] (ถ้ามี DebugView) เห็น `KaokeServer: joined the IPC pipe left by the previous KaokeServer (error 5)`
+     ได้ ถือว่าปกติ ห้ามเห็น `Not serving`
+3. กลับไปพิมพ์ `sabaidi` ใน **Notepad ตัวเดิม** และ **Sticky Notes ตัวเดิม**
+   - [ ] ได้ ສະບາຍດີ (ตัวอักษรแรกหลังรีสตาร์ตอาจหายหรือช้าเล็กน้อย จดไว้ถ้าเกิด)
+4. ทำซ้ำขั้น 1–3 แต่รีสตาร์ตด้วย **KaokeSetup modify**: เปิด
+   `C:\Program Files\KaokeTyping\KaokeSetup.exe` (ไม่ใส่ argument) กด Yes ที่ UAC
+   แล้วกดตกลงในหน้าต่างตั้งค่าโดยไม่ต้องเปลี่ยนอะไร (KaokeSetup สั่ง `/q` แล้วเริ่ม
+   KaokeServer ใหม่ แบบ elevated)
+   - [ ] KaokeServer ยังทำงานหลัง 15 วินาทีและหลัง 1 นาที
+   - [ ] Notepad และ Sticky Notes ตัวเดิมพิมพ์ ສະບາຍດີ ได้
+5. (ถ้ามีเวลา) ทำซ้ำโดยติดตั้งรุ่นเดียวกันทับ (ข้อ 5) ขณะ Notepad เปิดค้างและเคยพิมพ์แล้ว
+   - [ ] หลังติดตั้งเสร็จ KaokeServer ทำงานอยู่ และ Notepad ตัวเดิมพิมพ์ได้
+
+ใช้ตัวติดตั้งจาก build ที่มี Task 8 fix round 1 ขึ้นไปทั้งสองฝั่ง (build ก่อนหน้านั้นมี DACL
+ต่างกัน KaokeServer ใหม่จึงไม่เข้าร่วม pipe เดิมโดยเจตนา)
 
 ## ผลการทดสอบ (กรอกแล้วแปะใน PR)
 
@@ -298,5 +334,7 @@ elevated จึงเป็นกรณี "server elevated" ไปพร้อ�
 | 9 B เชื่อมต่อ/สร้าง instance ไม่ได้ (runas และสลับผู้ใช้) | | | |
 | 9 B แย่งชื่อ: KaokeServer ไม่เริ่ม, B อ่านได้ 0 ไบต์, แอปไม่ค้าง | | | |
 | 9 A และ B ใช้พร้อมกันได้ | | | |
+| 10 รีสตาร์ต `/q` + start: KaokeServer อยู่ต่อ, Notepad/Sticky Notes ตัวเดิมพิมพ์ได้ | | | |
+| 10 รีสตาร์ตด้วย KaokeSetup modify | | | |
 
 แนบ log จาก `%TEMP%\rime.kaoke` ถ้าข้อใดไม่ผ่าน

@@ -256,11 +256,18 @@ and its restart check, `KaokeDeployer.exe`, the service) goes through
   (the pipe-name limit is 256). If the token cannot be read the name is empty
   and nothing connects or listens.
 - **Descriptor** (built at run time):
-  `O:<user SID>S:(ML;;NW;;;LW)D:(A;;FA;;;SY)(A;;FA;;;<user SID>)(A;;FA;;;AC)`,
+  `O:<user SID>S:(ML;;NW;;;LW)D:(A;;FA;;;SY)(A;;FA;;;<user SID>)(A;;0x12018b;;;AC)`,
   `bInheritHandle = FALSE`. Only SYSTEM and this user match an ACE; `AC` (ALL
   APPLICATION PACKAGES) is the AppContainer half of the access check, so this
   user's Store/UWP apps can connect but other accounts' apps cannot (they fail
-  the user half). The low label lets low-integrity clients write. If the
+  the user half). The low label lets low-integrity clients write.
+  `AC` gets only `0x12018B` = `FILE_GENERIC_READ | FILE_WRITE_DATA |
+  FILE_WRITE_ATTRIBUTES` (Task 8 fix round 1; it was `FA`). An AppContainer
+  token gets the intersection of the user and `AC` grants, so Store apps can
+  open the pipe as clients but cannot add server instances (`FILE_APPEND_DATA`
+  = `FILE_CREATE_PIPE_INSTANCE` is missing). The user ACE keeps `FA`:
+  KaokeServer needs `FILE_CREATE_PIPE_INSTANCE` for every instance after the
+  first. If the
   descriptor cannot be built, `_CreateServerPipe` refuses to create the pipe
   (it never falls back to the default descriptor, which lets Everyone read).
 - **Explicit owner**: `O:<user SID>`. An elevated `KaokeServer.exe` (the
@@ -269,17 +276,31 @@ and its restart check, `KaokeDeployer.exe`, the service) goes through
   assigned as owner, elevated or not.
 - **Server**: every instance has `PIPE_REJECT_REMOTE_CLIENTS`. `ServerImpl::Start`
   creates the first instance with `FILE_FLAG_FIRST_PIPE_INSTANCE` before
-  creating its window; if that fails (`ERROR_ACCESS_DENIED`: another process
-  holds the name) it writes a line with `OutputDebugString` and does not serve
+  creating its window; if that fails (`ERROR_ACCESS_DENIED`: the name already
+  exists) it makes the single check described under **Restart** below, and
+  otherwise writes a line with `OutputDebugString` and does not serve
   (`Start` returns 0, `KaokeServer.exe` exits; no retry loop). Later instances
   do not use the flag. `PipeServer::Listen` creates the next instance *before*
   handing a connected one to its thread, and resets (rather than closes) an
   instance whose client went away, so the server always holds an instance and
   the name never becomes free while it runs. If a later instance fails with
   `ERROR_ACCESS_DENIED`, or its owner is not this user, the server stops.
-- **Client**: `CreateFile` asks for `GENERIC_READ | GENERIC_WRITE |
-  READ_CONTROL` with `SECURITY_SQOS_PRESENT | SECURITY_IDENTIFICATION` (the
-  server can identify the client but not impersonate it). Then:
+- **Restart** (Task 8 fix round 1): every app that used the IME keeps its
+  client handle until its next write, and a pipe name lives until every handle
+  of it is closed. So after `KaokeServer.exe /q`, an update or a crash, the
+  name usually still exists with no server instance, and the new server's
+  `FILE_FLAG_FIRST_PIPE_INSTANCE` create fails with `ERROR_ACCESS_DENIED`. The
+  server then tries **exactly one** ordinary `CreateNamedPipe` with its own
+  security attributes and keeps that instance only if the pipe's owner is this
+  user and its DACL is, ACE for ACE, the DACL the server would have set
+  (`PipeChannelBase::_PipeDaclIsOurs`); otherwise it closes it and does not
+  serve, as before. Apps holding stale handles reconnect on their next write.
+- **Client**: `CreateFile` asks for exactly `FILE_GENERIC_READ |
+  FILE_WRITE_DATA | FILE_WRITE_ATTRIBUTES` (= `0x12018B`, the `AC` grant):
+  `ReadFile`, `READ_CONTROL` for the owner check, `WriteFile` /
+  `FlushFileBuffers`, and `SetNamedPipeHandleState`. No `GENERIC_WRITE`, so no
+  `FILE_APPEND_DATA`. It uses `SECURITY_SQOS_PRESENT | SECURITY_IDENTIFICATION`
+  (the server can identify the client but not impersonate it). Then:
   1. *Primary check*: the pipe's owner (`GetSecurityInfo(SE_KERNEL_OBJECT,
      OWNER_SECURITY_INFORMATION)`) must equal the client's `TokenUser` SID
      (`EqualSid`). Another account cannot set this user's SID as the owner
@@ -289,10 +310,13 @@ and its restart check, `KaokeDeployer.exe`, the service) goes through
      Reading the owner needs only `READ_CONTROL` on the client's own handle,
      which works for AppContainer and low-integrity clients.
   2. *Extra check where possible*: `GetNamedPipeServerProcessId` →
-     `OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION)` → `OpenProcessToken` →
-     `TokenUser` must equal the client's. AppContainer clients usually cannot
-     open the server, and medium clients cannot open an elevated server's
-     token; such failures are not treated as a mismatch.
+     `OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION)` → `OpenProcessToken`.
+     The server token's `TokenUser` must equal the client's, its
+     `TokenIntegrityLevel` must be at least Medium, and it must not be an
+     AppContainer token (`TokenIsAppContainer`); KaokeServer always runs at
+     Medium or High. AppContainer clients usually cannot open the server, and
+     medium clients cannot open an elevated server's token; such failures
+     (and failed token queries) are "no information", not a mismatch.
 
   If a check fails, or the owner cannot be read, the client closes the handle
   and does not use the server (fail closed: the IME does nothing in that app).
@@ -330,22 +354,50 @@ which they do because both call `GetPipeName()`.
   `SeRestorePrivilege`, inject into processes); out of scope.
 - **Denial of service by another account**: it can create the name while
   this user's `KaokeServer.exe` is not running (e.g. before it starts at
-  sign-in). The server then refuses to serve and every client refuses that
-  pipe: the IME stops working for this user, but no text reaches the squatter.
-- **This user's own sandboxed processes**: the descriptor gives `FA`, which
-  includes `FILE_CREATE_PIPE_INSTANCE`, to this user, to `AC` and (through the
-  low label) to low-integrity processes. A compromised low-integrity or
-  AppContainer process of the *same* user may be able to add a server
-  instance and receive keystrokes typed in this user's other apps; the
-  owner and token-user checks cannot tell it apart, because it is the same
-  user. This is not "another account" and the descriptor is the one Task 8
-  required, but a follow-up could narrow it: give `AC` and low integrity
-  only `FILE_GENERIC_READ | FILE_WRITE_DATA | FILE_WRITE_ATTRIBUTES` (no
-  `FILE_APPEND_DATA` = `FILE_CREATE_PIPE_INSTANCE`), have the client ask for
-  exactly those rights instead of `GENERIC_WRITE`, and test with a Store app.
-- **Manual tests** (`docs/testing/manual-install-test.md` sections 3, 8, 9)
-  are what prove that UWP/Store apps, low-integrity apps and an elevated
-  server still work and that a second account is refused; CI only compiles.
+  sign-in). The server then refuses to serve (the one ordinary-instance try
+  fails or finds a foreign owner or DACL) and every client refuses that pipe:
+  the IME stops working for this user, but no text reaches the squatter.
+- **This user's own compromised low-integrity code (accepted residual)**. A
+  low-integrity process of this user (not an AppContainer) has this user's
+  SID, so the user ACE (`FA`) applies to it, and the low label (`NW` at Low)
+  does not stop it from writing. It can therefore:
+  1. *add server instances* to the running pipe, or *create the first
+     instance* before KaokeServer starts. The pipe's owner is then this user,
+     so the owner check passes. Medium and elevated clients usually can open
+     the low-integrity process and reject it through the integrity check
+     (check 2 above). **AppContainer clients (Store apps) usually cannot open
+     it, so they get no information and accept it**: keystrokes typed in Store
+     apps could reach that process.
+  2. *rewrite the DACL*: the owner's implicit `WRITE_DAC` (and the user ACE's
+     `FA`) lets it open the pipe with `WRITE_DAC` and, for example, grant
+     another account `FILE_CREATE_PIPE_INSTANCE`. That account's instances
+     still show this user as owner, so the owner check passes, and the
+     client usually cannot open another account's process for check 2. A
+     same-user compromise can thus be chained to a leak to another account.
+
+  Why the descriptor cannot separate these: a DACL tells principals apart by
+  SID, and the low-integrity process has the same user SID as KaokeServer,
+  which needs `FILE_CREATE_PIPE_INSTANCE` (and, as owner, implicitly has
+  `WRITE_DAC`). Only the mandatory label sees integrity, and it only
+  distinguishes read from write: raising the label to Medium (or `NW` above
+  Low) would also block low-integrity clients from `WriteFile` and
+  `SetNamedPipeHandleState`, and they must keep typing. An `OWNER RIGHTS`
+  ACE would not help either, because the user ACE grants the same rights.
+  AppContainer code *is* separable (the `AC` ACE), which is why `AC` lost
+  `FILE_CREATE_PIPE_INSTANCE`; an AppContainer that somehow created the first
+  instance is also rejected by check 2 where the client can open it. Code
+  already running as this user at low integrity can also attack this user
+  in other ways; Task 8 fix round 1 **accepted** this residual (controller
+  ruling) and keeps the `LW` label so AppContainer and low-integrity clients
+  keep working.
+- **Upgrade from a dev build older than Task 8 fix round 1**: if apps still
+  hold handles to the old server's pipe, its old DACL (`AC` with `FA`) does
+  not match, so the new server does not join it and stays down until those
+  apps close or the user signs out. This only affects unreleased dev builds.
+- **Manual tests** (`docs/testing/manual-install-test.md` sections 3, 8, 9
+  and 10) are what prove that UWP/Store apps, low-integrity apps and an
+  elevated server still work, that a restart works while apps hold the IME,
+  and that a second account is refused; CI only compiles.
 
 Until Task 8 is done and those manual tests pass, no `v*` tag and no GitHub
 Release may be created (`docs/release/update-signing.md`).

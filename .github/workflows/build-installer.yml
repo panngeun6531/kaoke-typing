@@ -181,6 +181,11 @@ jobs:
           Get-ChildItem weasel\output -Recurse -Include *.dll, *.exe, *.ime |
             ForEach-Object { "{0,10}  {1}  {2}" -f $_.Length, $_.VersionInfo.FileVersion, $_.FullName.Substring($PWD.Path.Length + 1) }
           if ($missing) { throw "missing build output: $($missing -join ', ')" }
+          # WinSparkle compares the appcast's sparkle:version with this string.
+          foreach ($exe in "KaokeServer.exe", "Win32\KaokeServer.exe") {
+            $fv = (Get-Item "weasel\output\$exe").VersionInfo.FileVersion
+            if ($fv -ne $env:KAOKE_FILE_VERSION) { throw "$exe FileVersion is '$fv', expected '$env:KAOKE_FILE_VERSION'" }
+          }
 
       - name: Prepare installer data
         run: |

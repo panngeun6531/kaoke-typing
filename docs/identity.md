@@ -47,7 +47,7 @@ code uses the macros, not copies of the strings, wherever the string is wide.
 | `WEASEL_REG_KEY_WOW64` | `L"Software\\WOW6432Node\\KaokeTyping"` | HKLM key as 64-bit processes see it: `KaokeSetup.exe` is 32-bit, so its HKLM writes are redirected |
 | (WinSparkle) | `HKCU\Software\KaokeTyping\Updates` | narrow string in `WeaselServerApp.cpp`, cannot use the wide macro |
 | `WEASEL_DEFAULT_USER_DIR` | `L"%AppData%\\KaokeTyping"` | used when `RimeUserDir` is not set |
-| `WEASEL_LOG_DIR` | `L"%TEMP%\\rime.kaoke"` | logs, TSF crash dumps, WER `DumpFolder`. Separate from Weasel's `%TEMP%\rime.weasel` because librime's log cleanup deletes `rime.weasel.*` files in that folder |
+| `WEASEL_LOG_DIR` | `L"%TEMP%\\rime.kaoke"` | logs. Separate from Weasel's `%TEMP%\rime.weasel` because librime's log cleanup deletes `rime.weasel.*` files in that folder. No longer the WER `DumpFolder` (Pass B, L2): that HKLM value was the *installing* account's expanded `%TEMP%` (for a SYSTEM install `C:\Windows\Temp\rime.kaoke`, which any user can create first) and applied to every user. KaokeSetup now deletes it, so KaokeServer.exe dumps go to WER's per-user default `%LOCALAPPDATA%\CrashDumps` |
 | `WEASEL_IPC_PIPE_NAME` | `L"KaokeTypingNamedPipe"` | full name `\\.\pipe\KaokeTypingNamedPipe_<user SID>_<session id>` (Task 8; see "IPC security") |
 | `WEASEL_IPC_WINDOW` | `L"KaokeTypingIPCWindow_1.0"` | server window class and title |
 | Deployer mutexes | `KaokeTypingDeployerMutex`, `KaokeTypingDeployerExclusiveMutex` | |
@@ -194,6 +194,11 @@ upstream's flow did then: the language list, the RIME deploy and a running
 - **Deploy**: `KaokeDeployer.exe /deploy` writes into the user folder of the account that
   runs it, so the installer runs it only for 0. Otherwise `KaokeServer.exe`'s own
   maintenance deploys the user's folder at its first start (seen in the field test).
+  Since Pass B (L1) an elevated `KaokeDeployer.exe` (the installer's and KaokeSetup's
+  `/deploy`) never touches the user folder itself: it starts itself again, with the same
+  arguments, un-elevated through the desktop shell and exits (see "Sessions, buffers
+  and control commands (Pass B)" under "IPC security"). The installer's `ExecWait` therefore returns at once and the deploy
+  runs alongside the server start.
 - **Server**: the installer starts `KaokeServer.exe` with
   `Exec '"$WINDIR\explorer.exe" "$INSTDIR\KaokeServer.exe"'`: explorer.exe hands the file
   to the running shell, which starts it un-elevated with the shell's token, i.e. as the
@@ -202,7 +207,8 @@ upstream's flow did then: the language list, the RIME deploy and a running
   Kaoke (`start_service.bat`). `KaokeSetup.exe`'s "modify" restart does the same through
   explorer.exe (a new server asks the user's running one to quit first) and deploys only
   for 0. `KaokeServer.exe` refuses to run as LocalSystem or a service account (checked by
-  SID).
+  SID). Since Pass B it also exits when started in an AppContainer or below Medium (T7),
+  and an elevated start hands itself to the desktop shell (L1).
 - Upgrades run `KaokeSetup.exe /s` without `/u` first (I4): the DLLs in the system
   folders are replaced (a DLL in use is renamed to `*.old.N` and deleted at restart,
   `copy_file` in `imesetup.cpp`) and registered again, without taking Kaoke out of the
@@ -353,10 +359,11 @@ and its restart check, `KaokeDeployer.exe`, the service) goes through
   (it never falls back to the default descriptor, which lets Everyone read).
 - **Explicit owner**: `O:<user SID>`. An elevated `KaokeServer.exe` would
   otherwise get BUILTIN\Administrators as default owner. Since the fix wave the
-  installer starts the server un-elevated (see "Per-user registration"), but a
-  server can still be elevated, e.g. started by `start_service.bat` from an
-  elevated app. The token's user SID can always be assigned as owner,
-  elevated or not.
+  installer starts the server un-elevated (see "Per-user registration"), and since
+  Pass B (L1) an elevated start (e.g. `start_service.bat` from an elevated app)
+  hands itself to the desktop shell, so a server is elevated only when the whole
+  desktop is (UAC off, or an elevated Explorer). The token's user SID can always
+  be assigned as owner, elevated or not.
 - **Server**: every instance has `PIPE_REJECT_REMOTE_CLIENTS`. `ServerImpl::Start`
   creates the first instance with `FILE_FLAG_FIRST_PIPE_INSTANCE` before
   creating its window; if that fails (`ERROR_ACCESS_DENIED`: the name already
@@ -392,19 +399,23 @@ and its restart check, `KaokeDeployer.exe`, the service) goes through
      descriptor, so a name created first by another account fails here.
      Reading the owner needs only `READ_CONTROL` on the client's own handle,
      which works for AppContainer and low-integrity clients.
-  2. *Extra check where possible*: `GetNamedPipeServerProcessId` →
+  2. *Server process check*: `GetNamedPipeServerProcessId` →
      `OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION)` → `OpenProcessToken`.
      The server token's `TokenUser` must equal the client's, its
      `TokenIntegrityLevel` must be at least Medium, and it must not be an
-     AppContainer token (`TokenIsAppContainer`). KaokeServer normally runs at
-     Medium (started at sign-in, or un-elevated by the installer) or High (an
-     elevated app's `start_service.bat`). It *can* run at Low: an app at low
-     integrity (e.g. a sandboxed browser process) that starts it through
-     `start_service.bat` gets a low-integrity server, and medium and elevated
-     clients then reject it here (the IME does nothing in them until that
-     server exits). AppContainer clients usually cannot open the server, and
-     medium clients cannot open an elevated server's token; such failures
-     (and failed token queries) are "no information", not a mismatch.
+     AppContainer token (`TokenIsAppContainer`). KaokeServer runs at Medium:
+     started at sign-in, un-elevated by the installer, or handed to the shell
+     when started elevated (L1); a sandboxed start exits at once (T7). Since
+     Pass B (M3) only **sandboxed clients** (AppContainer or below Medium, i.e.
+     `weasel::CurrentProcessSandboxState() == 1`) treat "cannot inspect"
+     (no server PID, `OpenProcess` or `OpenProcessToken` failed, a token query
+     failed) as "no information" and accept: they usually cannot open the server
+     process. A Medium or High client can always open its own user's Medium
+     KaokeServer and read its token, so for it any such failure is evidence of
+     another account's process and the server is **rejected**. A client whose
+     own level cannot be read counts as not sandboxed. Consequence: a Medium app
+     does not use a server that runs elevated (only possible when the whole
+     desktop is elevated, where Medium apps are rare).
 
   If a check fails, or the owner cannot be read, the client closes the handle
   and does not use the server (fail closed: the IME does nothing in that app).
@@ -419,9 +430,9 @@ and its restart check, `KaokeDeployer.exe`, the service) goes through
   restarted), the client closes its handle, reconnects within the same budget
   and retries on the *new* handle, or gives up with an error. Before, it
   retried on the old handle after closing it, which could write key data to
-  an unrelated object that had reused the handle value. The server's
-  responses go through `_SendResponse`, which never reconnects (it used to
-  connect to its own pipe as a client when a client went away).
+  an unrelated object that had reused the handle value. The server writes
+  each reply on the connection's own instance and never reconnects (it used
+  to connect to its own pipe as a client when a client went away).
 - **Handle ownership and callbacks** (FIELD-2): the old retry is not
   theoretical. On the field machine the Start menu's `SearchHost.exe`, an
   AppContainer process with strict handle checking, died with
@@ -438,6 +449,101 @@ and its restart check, `KaokeDeployer.exe`, the service) goes through
   procedure and its timers catch all C++ exceptions and fail safe (a key
   sink reports the key as not eaten, so the app types it). The DLL no longer
   installs a process-wide unhandled-exception filter in its host.
+
+### Sessions, buffers and control commands (Pass B)
+
+The end-of-plan security review (H1, M1, M2) found that the server side of the
+IPC, inherited from upstream, trusted every client equally. The DACL admits this
+user's AppContainer and low-integrity code on purpose (Store apps must type), so
+that code could read and drive other apps' compositions. Code:
+`weasel/WeaselIPCServer/WeaselServerImpl.cpp`, `weasel/RimeWithWeasel/RimeWithWeasel.cpp`.
+
+- **Per-connection buffers (M1).** Upstream read every request body into the
+  channel's one shared 64 KB buffer without the API lock, while another thread
+  built its reply in the same buffer: one client could overwrite another
+  client's reply (text injected into another app) or blank it. Now each
+  connection thread (`PipeServer::_ProcessPipeThread`) reads its requests into
+  its own zeroed buffer (`PipeChannelBase::_ReceiveMessage` touches no member)
+  and writes its replies from its own buffer. Only the request handler runs
+  under `g_api_mutex`; `ReadFile`/`WriteFile` do not, so a client that stops
+  reading its replies cannot block the others. The wire format is unchanged
+  (12-byte request header + optional body; 4-byte reply code + optional body,
+  zero padded to 64 KB).
+- **Sessions belong to their connection (H1).** Each connection gets an id. The
+  server records which connection created each RIME session
+  (`m_session_owner`, under `g_api_mutex`). Every request that names a session
+  in `lParam` (ECHO, END_SESSION, key events, focus in/out, input position,
+  commit/clear, candidate selection/highlight, page change, and
+  ENABLE/DISABLE_ASCII with a session) must name one of the asking
+  connection's own sessions; otherwise the reply is 0 with no body and nothing
+  is looked up. So ECHO tells a client only about its own sessions. A
+  connection's sessions are ended when it goes away; one connection holds at
+  most 8 live sessions (a client uses one). Session ids are random 32-bit
+  values from `BCryptGenRandom` (never 0, never a live id), not upstream's
+  "server PID shifted + 1, + 2, ...", and `RimeWithWeasel` looks them up with
+  `find()`, so unknown ids never create map entries.
+- **Control commands (M2).** After the first message of a connection the server
+  reads the client's token as the pipe captured it at connect time
+  (`ImpersonateNamedPipeClient` → `OpenThreadToken(OpenAsSelf)` →
+  `RevertToSelf`; the process ends if reverting fails). This works for every
+  client, including elevated ones whose process token a Medium server cannot
+  open, and is not fooled by PID reuse. `SHUTDOWN_SERVER`,
+  `START/END_MAINTENANCE` and every `TRAY_COMMAND` (quit, deploy, settings,
+  dictionary, sync, update check, folders, URLs; ENABLE/DISABLE_ASCII without a
+  session) are refused unless that token is Medium or higher and not an
+  AppContainer; a token that cannot be read means refused. Any client may still
+  switch ascii mode on its **own** session. So the IME's language-bar menu
+  items other than the ascii switch do nothing in Store and low-integrity apps.
+- **Pipe DACL re-checked (M3).** When the server takes the name it records the
+  pipe's owner SID and DACL; at every accepted connection and every new
+  instance it reads them again and, if either changed, stops serving and
+  exits. Same-user code can rewrite the DACL (the owner has `WRITE_DAC`), e.g.
+  to let another account add instances; that is now noticed at the next
+  connect.
+- **Client reply parser (L4).** The client passes the parser only the reply
+  bytes it received (0 without a body; upstream passed the whole buffer, which
+  could still hold its own request), `ctx.preedit.cursor` needs three fields
+  (upstream read `vec[2]` after checking for two), the candidate list is read
+  into a copy and made consistent (at most 100 candidates, as many comments
+  and labels as candidates, `highlighted` inside the list), and a bad
+  serialized reply is logged, not shown in a message box inside the host app.
+- **Elevation and integrity of the server (T7, L1).** `include/KaokeElevation.h`.
+  `KaokeServer.exe` handles `/ascii` and `/q` (client-only) first. Then, if it
+  runs in an AppContainer or below Medium (or its token cannot be read), it
+  exits with 0 before the restart of a running server, the single-instance
+  mutex and the pipe (T7): a low-integrity app's `start_service.bat` used to
+  start a Low server that Medium and High clients reject and that held the
+  mutex and the name for the whole session. The TSF DLL no longer runs
+  `start_service.bat` from an AppContainer or low-integrity app at all: those
+  apps use the server started at sign-in (HKLM `Run`) or by any desktop app.
+  If it runs elevated through UAC (`TokenElevationTypeFull`) and the desktop
+  shell runs as the same user un-elevated, it starts itself again with the
+  same command line through the shell (`Shell.Application.ShellExecute` of the
+  running Explorer, found through `IShellWindows`; without arguments the
+  installer's `explorer.exe "<exe>"` hand-off is the fallback) and exits (L1).
+  It serves elevated only if the shell itself runs elevated as this user (the
+  whole desktop is elevated; also UAC off, where tokens are not split). With
+  another account's shell (over-the-shoulder elevation in another user's
+  session) or no shell it does not serve: that account's elevated apps get no
+  Kaoke. Before, the elevated server loaded the user's YAML and any Lua
+  (librime-lua is in `rime.dll`) at High integrity.
+- **Deployer elevation (L1).** `KaokeDeployer.exe` makes the same hand-off first
+  thing, before it creates or reads the user folder; if it cannot, it exits 1
+  without touching it. This replaces checking the folder for junctions: a check
+  races with the Medium code that controls the folder, and hard links to files
+  are not reparse points.
+- **Script paths (L3).** `start_service.bat` and `stop_service.bat` run
+  `"%~dp0KaokeServer.exe"`, not a bare `KaokeServer.exe` that cmd.exe could find
+  on `PATH` (e.g. a planted copy in `%LOCALAPPDATA%\Microsoft\WindowsApps`).
+- **`RimeUserDir`** is read with `RegGetValueW(RRF_RT_REG_SZ)`, which always
+  NUL-terminates (a `MAX_PATH`-character value used to be read past its end).
+- **Updates in dev builds (L5).** Verified against the WinSparkle 0.9.4 source:
+  `win_sparkle_init()` never reads the EdDSA key; the key is used only after a
+  download, so the placeholder fails closed (bad base64) but only after
+  downloading the feed's installer, with an error window. With no key at all
+  WinSparkle accepts unsigned updates. KaokeServer now configures and starts
+  WinSparkle only when the `EdDSAPub` resource is a non-empty key other than
+  the placeholder; otherwise update checks (tray menu, `/update`) do nothing.
 
 ### Why the session id is in the name
 
@@ -473,23 +579,43 @@ which they do because both call `GetPipeName()`.
   sign-in). The server then refuses to serve (the one ordinary-instance try
   fails or finds a foreign owner or DACL) and every client refuses that pipe:
   the IME stops working for this user, but no text reaches the squatter.
-- **This user's own compromised low-integrity code (accepted residual)**. A
-  low-integrity process of this user (not an AppContainer) has this user's
-  SID, so the user ACE (`FA`) applies to it, and the low label (`NW` at Low)
-  does not stop it from writing. It can therefore:
+- **This user's own compromised low-integrity code (accepted residual,
+  re-judged in Pass B)**. A low-integrity process of this user (not an
+  AppContainer) has this user's SID, so the user ACE (`FA`) applies to it, and
+  the low label (`NW` at Low) does not stop it from writing. It can therefore:
   1. *add server instances* to the running pipe, or *create the first
-     instance* before KaokeServer starts. The pipe's owner is then this user,
-     so the owner check passes. Medium and elevated clients usually can open
-     the low-integrity process and reject it through the integrity check
-     (check 2 above). **AppContainer clients (Store apps) usually cannot open
-     it, so they get no information and accept it**: keystrokes typed in Store
-     apps could reach that process.
+     instance* while KaokeServer is not running (before it starts at sign-in,
+     or after the user quit it or it crashed). The pipe's owner is then this
+     user, so the owner check passes. Medium and elevated clients open the
+     low-integrity process and reject it through check 2. **AppContainer
+     clients (Store apps) usually cannot open it, so they get no information
+     and accept it**: keystrokes typed in Store apps could reach that process.
+     Since Pass B it can no longer *make* that moment: `SHUTDOWN_SERVER`, the
+     tray Quit and maintenance are refused from low-integrity and AppContainer
+     clients (M2), and it cannot open the Medium server process to end it.
   2. *rewrite the DACL*: the owner's implicit `WRITE_DAC` (and the user ACE's
      `FA`) lets it open the pipe with `WRITE_DAC` and, for example, grant
      another account `FILE_CREATE_PIPE_INSTANCE`. That account's instances
-     still show this user as owner, so the owner check passes, and the
-     client usually cannot open another account's process for check 2. A
-     same-user compromise can thus be chained to a leak to another account.
+     still show this user as owner, so the owner check passes. Since Pass B
+     Medium and elevated clients **reject** them (they cannot open another
+     account's process, and for them that is a mismatch: M3), and KaokeServer
+     notices the changed DACL at its next accepted connection and exits.
+     AppContainer clients still get no information and accept such instances,
+     so Store-app keystrokes could reach the other account.
+
+  What remains accepted after Pass B: **Store-app (AppContainer) keystrokes can
+  reach an active low-integrity process of this user, or another account that
+  such a process granted instance rights to.** It needs a same-user
+  low-integrity foothold with an unrestricted user SID (Chromium renderers are
+  Untrusted with restricted tokens and cannot even write to the pipe), and,
+  for the first case, a moment when KaokeServer is not running. Medium and
+  elevated apps are not exposed. AppContainer code itself cannot read other
+  apps' sessions any more (H1), cannot stop the server (M2), and cannot add
+  instances (the `AC` ACE lacks `FILE_CREATE_PIPE_INSTANCE`). Possible later
+  hardening, not done: give ALL APPLICATION PACKAGES
+  `PROCESS_QUERY_LIMITED_INFORMATION` on the server process and `TOKEN_QUERY`
+  on its token, so AppContainer clients could run check 2 too (needs testing on
+  Windows 10 and 11).
 
   Why the descriptor cannot separate these: a DACL tells principals apart by
   SID, and the low-integrity process has the same user SID as KaokeServer,
@@ -511,9 +637,12 @@ which they do because both call `GetPipeName()`.
   not match, so the new server does not join it and stays down until those
   apps close or the user signs out. This only affects unreleased dev builds.
 - **Manual tests** (`docs/testing/manual-install-test.md` sections 3, 8, 9,
-  10 and 11) are what prove that UWP/Store apps, low-integrity apps and an
-  elevated server still work, that a restart works while apps hold the IME,
-  and that a second account is refused; CI only compiles.
+  10, 11 and 13) are what prove that UWP/Store apps, low-integrity apps and
+  elevated apps still work, that an elevated start hands the server to the
+  shell, that a restart works while apps hold the IME, that apps typing at the
+  same time never see each other's text, and that a second account is
+  refused; CI only compiles (and `installer/tests/test_fork_security_pass_b.py`
+  pins the Pass B source shapes).
 
 Until Task 8 is done and those manual tests pass, no `v*` tag and no GitHub
 Release may be created (`docs/release/update-signing.md`).

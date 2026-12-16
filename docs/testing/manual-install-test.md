@@ -6,8 +6,9 @@
 แล้วกรอกตารางผลท้ายไฟล์ลงใน PR
 
 ควรใช้ VM ที่ทำ snapshot ไว้ก่อนเริ่ม เพราะต้องติดตั้งและถอนหลายรอบ หัวข้อ 4
-ต้องมี Weasel ตัวจริงติดตั้งอยู่ และหัวข้อ 9 ต้องมีบัญชีผู้ใช้ local บัญชีที่สอง
-(ผู้ใช้ทั่วไป ไม่ใช่ admin) บนเครื่องเดียวกัน
+ต้องมี Weasel ตัวจริงติดตั้งอยู่ หัวข้อ 9 ต้องมีบัญชีผู้ใช้ local บัญชีที่สอง
+(ผู้ใช้ทั่วไป ไม่ใช่ admin) บนเครื่องเดียวกัน และหัวข้อ 11 ต้องมีบัญชีผู้ใช้ทั่วไปหนึ่งบัญชี
+กับบัญชี admin อีกบัญชีหนึ่ง และ Sysinternals PsExec
 
 ค่าที่ใช้ตรวจ (จาก `docs/identity.md`):
 
@@ -20,6 +21,8 @@
 | TSF CLSID | `{BCE10CA4-3B61-4005-93F9-B6C972C7C62E}` |
 | Language profile | `{3B20938B-F624-47A1-B56B-490C9ADEAEB4}` |
 | ค่าภาษาลาว | `0454:{BCE10CA4-3B61-4005-93F9-B6C972C7C62E}{3B20938B-F624-47A1-B56B-490C9ADEAEB4}` |
+| Marker ของการติดตั้ง | `HKLM\SOFTWARE\WOW6432Node\KaokeTyping` (Windows 32 บิต: `HKLM\SOFTWARE\KaokeTyping`) ค่า `InstallId` |
+| Marker รายการภาษาของผู้ใช้ | `HKCU\Software\KaokeTyping` ค่า `LanguageListInstallId` (KaokeServer เขียนหลังเพิ่ม Kaoke ลงรายการภาษาให้ผู้ใช้คนนั้นแล้ว ต้องเท่ากับ `InstallId`) |
 | Log | `%TEMP%\rime.kaoke` |
 
 คำสั่ง PowerShell ที่ใช้บ่อย เปิด PowerShell **แบบปกติ (ไม่ใช่ Run as administrator)**
@@ -61,11 +64,21 @@ Test-Path 'HKLM:\SOFTWARE\Microsoft\CTF\TIP\{BCE10CA4-3B61-4005-93F9-B6C972C7C62
 
 ## 2. ติดตั้งแบบปกติ (Review Focus 3)
 
+ข้อนี้ทำในบัญชี **admin** ที่ sign in อยู่ (UAC ถามแค่ Yes/No) กรณีผู้ใช้ทั่วไปที่ admin
+คนอื่นใส่รหัสให้ อยู่ในข้อ 11
+
 - [ ] ติดตั้งแบบปกติ: Welcome → Install → Finish ไม่มีหน้าเลือกโฟลเดอร์
 - [ ] KaokeSetup อาจถามโฟลเดอร์ข้อมูลผู้ใช้: ใช้ค่าเริ่มต้น (`%AppData%\KaokeTyping`)
+- [ ] ระหว่างติดตั้ง (ติดตั้งครั้งแรกเท่านั้น) มีกล่องข้อความของ KaokeSetup หัวข้อ **Setup**
+  ข้อความ **"Installation completed"** ขึ้นมาหนึ่งครั้ง ตัวติดตั้งรอจนกด OK เป็นเรื่องปกติ
+  (ติดตั้งแบบเงียบ อัปเกรด และกรณีข้อ 11 ต้องไม่มีกล่องนี้)
 - [ ] ติดตั้งเสร็จโดยไม่มีข้อความผิดพลาด และ **ไม่มีหน้าต่าง error ของ WinSparkle**
   (ตอนนี้ `EdDSAPub` ใน `WeaselServer.rc` ยังเป็น placeholder: KaokeServer ต้องเริ่มได้เงียบ ๆ)
 - [ ] `Get-Process KaokeServer` เจอโปรเซส และมีไอคอนในถาด (tray)
+- [ ] Task Manager → Details (เปิดคอลัมน์ **Elevated** และ **User name**): `KaokeServer.exe`
+  เป็น Elevated = **No** และ User name เป็นบัญชีที่ sign in อยู่ (ตัวติดตั้งเริ่ม server ผ่าน
+  explorer.exe จึงไม่ elevated)
+- [ ] `HKCU\Software\KaokeTyping` มีค่า `LanguageListInstallId` เท่ากับ `InstallId` ใน HKLM
 - [ ] **ทันทีหลังติดตั้ง** (ไม่ต้อง sign out หรือ restart) กด **Win+Space** แล้วเห็น
   "ລາວ" พร้อม "Kaoke Typing"
 - [ ] `Get-WinUserLanguageList` มี `LanguageTag : lo` และ `InputMethodTips` มี
@@ -76,12 +89,30 @@ Test-Path 'HKLM:\SOFTWARE\Microsoft\CTF\TIP\{BCE10CA4-3B61-4005-93F9-B6C972C7C62
 - [ ] ไฟล์ใน `C:\Program Files\KaokeTyping`: `KaokeServer.exe`, `KaokeDeployer.exe`,
   `KaokeSetup.exe`, `rime.dll`, `WinSparkle.dll`, `kaoke*.dll`, `uninstall.exe`, `data\`
   และ **ไม่มี** `*.ime`, `curl.exe`, `7z.exe`, `rime-install.bat`, `data\opencc`, `data\preview`
-- [ ] `C:\Windows\System32\kaoke*.dll` มีอยู่ (และ `SysWOW64\kaoke.dll` บน Windows 64 บิต)
+- [ ] DLL ในโฟลเดอร์ระบบ: Windows x64 มี `System32\kaoke.dll` (ตัว x64) และ
+  `SysWOW64\kaoke.dll` (ตัว x86); Windows ARM64 มี `System32\kaoke.dll` (ตัว redirect ARM64X),
+  `System32\kaokex64.dll`, `System32\kaokeARM64.dll` และ `SysArm32\kaoke.dll` (ถ้า Windows
+  ยังรองรับ ARM32); Windows 32 บิตมีแค่ `System32\kaoke.dll`
 - [ ] `%AppData%\KaokeTyping` ถูกสร้าง มี `build\lao_karaoke.prism.bin` (deploy สำเร็จ)
 - [ ] Update check อัตโนมัติปิดอยู่: `HKCU\Software\KaokeTyping\Updates` ไม่มี
   `CheckForUpdates` = 1 และไม่มีหน้าต่าง "check for updates automatically?"
 
 ## 3. พิมพ์ภาษาลาว
+
+**FIELD-1 (ต้องผ่านก่อนข้ออื่น):** รอบก่อนบนเครื่องผู้ใช้ พิมพ์ `sabaidi` แล้วได้ ຫັ້ຣກຣ
+(ตัวอักษรตามแป้นพิมพ์ลาว) ไม่มีกล่องตัวเลือก และโหมดอังกฤษก็ออกเป็นตัวลาว ตอนนี้ profile
+ของ Kaoke ใช้แป้น US เป็น substitute layout
+
+- [ ] เลือก ລາວ / Kaoke Typing ใน Notepad แล้วพิมพ์ `sabaidi`: **กล่องตัวเลือกขึ้น และ
+  ສະບາຍດີ เป็นตัวแรก** ระหว่างพิมพ์ preedit เป็น `sabaidi` (อักษรละติน) ไม่ใช่ตัวลาวจากแป้นลาว
+  กด Space ได้ ສະບາຍດີ
+- [ ] กด **Shift** หนึ่งครั้ง (สลับเป็นโหมด ABC/อังกฤษ ไอคอนเปลี่ยน) แล้วพิมพ์ `hello`
+  ต้องได้ `hello` ตรงตัว (ไม่ใช่ตัวลาว) กด Shift อีกครั้งแล้วพิมพ์ `sabaidi` ได้กล่องตัวเลือกอีก
+- [ ] ในโหมด ABC พิมพ์ `Hello, World! 123 [;'/]` ได้ตรงตัว (ตัวพิมพ์ใหญ่และเครื่องหมายตามแป้น US)
+- [ ] ทำซ้ำสองข้อแรกใน Word
+- [ ] (ถ้าข้อแรกไม่ผ่าน) จดผลของคำสั่งนี้ใน PowerShell ปกติแล้วแนบมา:
+  `Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\CTF\TIP\{BCE10CA4-3B61-4005-93F9-B6C972C7C62E}\LanguageProfile\0x00000454\{3B20938B-F624-47A1-B56B-490C9ADEAEB4}'`
+  (ควรมีค่า substitute layout `0x04090409`) และ `Get-WinUserLanguageList`
 
 ในแต่ละแอป เลือก ລາວ / Kaoke Typing แล้วพิมพ์ `sabaidi`:
 
@@ -92,7 +123,8 @@ Test-Path 'HKLM:\SOFTWARE\Microsoft\CTF\TIP\{BCE10CA4-3B61-4005-93F9-B6C972C7C62
 | Word | เหมือนกัน |
 | แอป Store (Sticky Notes) | เหมือนกัน |
 
-- [ ] กล่องตัวเลือกใช้ฟอนต์ **Phetsarath OT** (ถ้าติดตั้งฟอนต์นี้ไว้; ถ้าไม่มี ใช้ Leelawadee UI)
+- [ ] กล่องตัวเลือกใช้ฟอนต์ **Phetsarath OT** (ถ้าติดตั้งฟอนต์นี้ไว้; ถ้าไม่มี ใช้ Leelawadee UI
+  แล้ว Lao UI บน Windows รุ่นเก่า)
   อ่านตัวลาวได้ ไม่เป็นสี่เหลี่ยม
 - [ ] ข้อความที่พิมพ์ไม่ออกจากเครื่อง: ระหว่างพิมพ์ไม่มีการเชื่อมต่อเครือข่ายจาก
   KaokeServer.exe (Resource Monitor → Network → กรอง KaokeServer.exe)
@@ -120,11 +152,19 @@ Test-Path 'HKLM:\SOFTWARE\Microsoft\CTF\TIP\{BCE10CA4-3B61-4005-93F9-B6C972C7C62
 - [ ] ติดตั้งรุ่นเก่า แล้วพิมพ์คำที่ไม่ใช่ตัวเลือกแรกหลายครั้ง (เลือกตัวเลือกที่ 2 หรือ 3
   ของรหัสเดิมซ้ำ 3–4 ครั้ง) จนคำนั้นขึ้นมาเป็นตัวแรก จดรหัสและคำไว้
 - [ ] จดรายการไฟล์และเวลาแก้ไขใน `%AppData%\KaokeTyping` (โดยเฉพาะ `lao_karaoke.userdb`)
+- [ ] จดผล `Get-WinUserLanguageList` (ลำดับภาษา) และค่า `InstallId` ก่อนอัปเกรด
 - [ ] ติดตั้งรุ่นใหม่ทับ (ขณะ KaokeServer กำลังทำงาน) ติดตั้งเสร็จโดยไม่มี error
   (อาจขอ restart เพราะ DLL เก่ายังถูกโหลด ตอบตามที่ต้องการ)
+- [ ] ระหว่างอัปเกรด **ไม่มี** หน้าต่างเลือกโฟลเดอร์ของ KaokeSetup และไม่มีกล่อง
+  "Installation completed" (อัปเกรดใช้ `KaokeSetup.exe /s` ไม่ถอน `/u` ก่อน)
 - [ ] `%AppData%\KaokeTyping` ยังอยู่ครบ และ **คำที่เรียนรู้ยังขึ้นเป็นตัวแรก**
-- [ ] ภาษาลาวกลับมาใน Win+Space และ `Get-WinUserLanguageList` (การอัปเกรดถอนแล้วลงใหม่
-  ลำดับภาษาในรายการอาจเปลี่ยน ให้จดไว้)
+- [ ] Kaoke ยังอยู่ใน Win+Space และ `Get-WinUserLanguageList` **ลำดับภาษาไม่เปลี่ยน**
+  (ไม่ถูกถอนออกแล้วใส่ใหม่) และ `InstallId` เท่าเดิม
+- [ ] หลัง restart (ถ้าขอ): `C:\Windows\System32\kaoke.dll` เป็นรุ่นใหม่ (Properties → Details)
+  และไม่มีไฟล์ `kaoke.dll.old.*` ค้าง
+- [ ] พิมพ์ตามข้อ 3 (FIELD-1) ได้หลังอัปเกรด
+- [ ] (ถ้าทำได้) ก่อนอัปเกรด ลบ Kaoke ออกจากรายการภาษาเอง (Settings → Language → ລາວ →
+  Keyboards → Remove) แล้วอัปเกรด: Kaoke **ต้องไม่ถูกเพิ่มกลับ** ในรายการภาษา
 - [ ] เมนู Programs and Features มี Kaoke Typing รายการเดียว version เป็นรุ่นใหม่
 
 ## 6. ติดตั้งแบบเงียบ `/S` (Review Focus 4)
@@ -136,7 +176,8 @@ $p = Start-Process .\kaoke-typing-<version>-installer.exe -ArgumentList '/S' -Ve
 $p.ExitCode   # ต้องเป็น 0
 ```
 
-- [ ] exit code = 0
+- [ ] exit code = 0 (ติดตั้งแบบเงียบทับของเดิม = อัปเกรด ต้องได้ **3010** แปลว่าติดตั้งสำเร็จแต่
+  ต้อง restart เพื่อแทน DLL ที่ถูกโหลดอยู่)
 - [ ] **ไม่มีหน้าต่างใดค้างหรือเด้งขึ้น** ระหว่างและหลังติดตั้ง (ไม่มีกล่องของ KaokeSetup,
   ไม่มี message box, ไม่มีหน้าต่าง WinSparkle จาก placeholder key)
 - [ ] `Get-Process KaokeServer` เจอ, Win+Space เห็น ລາວ / Kaoke Typing, พิมพ์ `sabaidi` ได้
@@ -170,11 +211,13 @@ Task 8 เปลี่ยนสิทธิ์ของ named pipe ระหว�
 ให้เหลือเฉพาะผู้ใช้คนนั้น และให้ client ตรวจเจ้าของ pipe ก่อนใช้ แอป Store รันใน
 AppContainer ซึ่งมีสิทธิ์น้อยกว่าแอปปกติ ข้อนี้พิสูจน์ว่ายังใช้ได้ (CI พิสูจน์ไม่ได้ เพราะแค่ compile)
 
-ทำหลังติดตั้งแบบปกติ (ข้อ 2) **โดยยังไม่ sign out** ตัวติดตั้งเริ่ม KaokeServer จากโปรเซสที่
-elevated จึงเป็นกรณี "server elevated" ไปพร้อมกัน
+ทำหลังติดตั้งแบบปกติ (ข้อ 2) ตัวติดตั้งเริ่ม KaokeServer แบบ**ไม่** elevated แล้ว (fix wave)
+กรณี "server elevated" จึงต้องเริ่มเอง: ใน PowerShell แบบ **Run as administrator** (บัญชีเดียวกับ
+ที่ sign in อยู่) รัน `& 'C:\Program Files\KaokeTyping\KaokeServer.exe'` (ตัวใหม่ขอให้ตัวเดิมออก
+แล้วทำงานแทน)
 
 - [ ] Task Manager → Details → คลิกขวาหัวคอลัมน์ → Select columns → เปิด **Elevated**
-  จดว่า `KaokeServer.exe` เป็น Elevated = Yes หรือ No
+  จดว่า `KaokeServer.exe` เป็น Elevated = Yes (หลังเริ่มจาก PowerShell admin)
 - [ ] เลือก ລາວ / Kaoke Typing แล้วพิมพ์ `sabaidi` ได้ ສະບາຍດີ ในแอปต่อไปนี้:
   - [ ] Sticky Notes (แอป Store)
   - [ ] ช่องค้นหาใน Microsoft Store
@@ -190,7 +233,7 @@ elevated จึงเป็นกรณี "server elevated" ไปพร้อ�
   ว่าเป็น Low แล้วพิมพ์ `sabaidi` ต้องได้ ສະບາຍດີ (ถ้ามันเปิด Notepad แบบใหม่จาก Store แทน
   ให้จดไว้และข้าม)
 - [ ] ระหว่างทดสอบ ไม่มีแอปค้าง (ถ้า IME เชื่อมต่อไม่ได้ แอปอาจหน่วงได้ไม่เกินราว 5 วินาที
-  ต่อครั้ง ถ้าค้างนานกว่านั้นถือว่าไม่ผ่าน)
+  ต่อการกดแป้นหนึ่งครั้ง รวมการเชื่อมต่อใหม่แล้ว ถ้าค้างนานกว่านั้นถือว่าไม่ผ่าน)
 
 ถ้าแอป Store พิมพ์ไม่ได้แต่ Notepad พิมพ์ได้ แปลว่าการตรวจเจ้าของ pipe หรือ ACE `AC`
 ใช้ไม่ได้ใน AppContainer: ห้ามออก release และแจ้ง controller พร้อมผลข้อ 9 ขั้นที่ 1 (ชื่อ pipe และ SDDL)
@@ -303,9 +346,11 @@ KaokeServer ตัวเก่าออก KaokeServer ตัวใหม่ต�
    - [ ] ได้ ສະບາຍດີ (ตัวอักษรแรกหลังรีสตาร์ตอาจหายหรือช้าเล็กน้อย จดไว้ถ้าเกิด)
 4. ทำซ้ำขั้น 1–3 แต่รีสตาร์ตด้วย **KaokeSetup modify**: เปิด
    `C:\Program Files\KaokeTyping\KaokeSetup.exe` (ไม่ใส่ argument) กด Yes ที่ UAC
-   แล้วกดตกลงในหน้าต่างตั้งค่าโดยไม่ต้องเปลี่ยนอะไร (KaokeSetup สั่ง `/q` แล้วเริ่ม
-   KaokeServer ใหม่ แบบ elevated)
-   - [ ] KaokeServer ยังทำงานหลัง 15 วินาทีและหลัง 1 นาที
+   แล้วกดตกลงในหน้าต่างตั้งค่าโดยไม่ต้องเปลี่ยนอะไร (KaokeSetup เริ่ม KaokeServer ตัวใหม่
+   ผ่าน explorer.exe แบบ**ไม่** elevated ตัวใหม่ขอให้ตัวเดิมออกเอง)
+   - [ ] มีกล่องข้อความหัวข้อ **"Modified successfully"** ข้อความ
+     **"Modified the user folder location successfully"** กด OK
+   - [ ] KaokeServer ยังทำงานหลัง 15 วินาทีและหลัง 1 นาที และ Elevated = **No**
    - [ ] Notepad และ Sticky Notes ตัวเดิมพิมพ์ ສະບາຍດີ ได้
 5. (ถ้ามีเวลา) ทำซ้ำโดยติดตั้งรุ่นเดียวกันทับ (ข้อ 5) ขณะ Notepad เปิดค้างและเคยพิมพ์แล้ว
    - [ ] หลังติดตั้งเสร็จ KaokeServer ทำงานอยู่ และ Notepad ตัวเดิมพิมพ์ได้
@@ -313,19 +358,68 @@ KaokeServer ตัวเก่าออก KaokeServer ตัวใหม่ต�
 ใช้ตัวติดตั้งจาก build ที่มี Task 8 fix round 1 ขึ้นไปทั้งสองฝั่ง (build ก่อนหน้านั้นมี DACL
 ต่างกัน KaokeServer ใหม่จึงไม่เข้าร่วม pipe เดิมโดยเจตนา)
 
+## 11. ติดตั้งโดยบัญชีที่ไม่ใช่ผู้ใช้หน้าจอ: SYSTEM และ admin คนอื่น (fix wave I1/I2)
+
+ตัวติดตั้งทำงานแบบ elevated แต่บัญชีที่ elevated อาจไม่ใช่ผู้ใช้ที่นั่งหน้าจอ ตอนนี้ตัวติดตั้งทำแค่งาน
+ระดับเครื่อง ส่วนงานของผู้ใช้ (รายการภาษา, deploy, KaokeServer) เป็นของผู้ใช้หน้าจอเสมอ เริ่มจาก
+snapshot ที่ยังไม่มี Kaoke Typing ทุกกรณี
+
+**A. Over-the-shoulder:** sign in เป็นผู้ใช้ทั่วไป **U** (ไม่ใช่ admin) ดับเบิลคลิกตัวติดตั้ง
+UAC ถามรหัส ใส่บัญชี admin อีกบัญชี **X**
+
+- [ ] ติดตั้งเสร็จ **ไม่มี** หน้าต่างเลือกโฟลเดอร์และไม่มีกล่อง "Installation completed"
+- [ ] Task Manager → Details: มี `KaokeServer.exe` **ตัวเดียว** User name = **U**, Elevated = No
+  (ห้ามมีตัวที่เป็นของ X)
+- [ ] ใน PowerShell ปกติของ U: `Get-WinUserLanguageList` มี `0454:{BCE10CA4-…}{3B20938B-…}`
+  (ภายในไม่กี่วินาทีหลังติดตั้ง; KaokeServer ของ U เพิ่มให้) และ `HKCU\Software\KaokeTyping`
+  มี `LanguageListInstallId`
+- [ ] พิมพ์ตามข้อ 3 (FIELD-1) ได้ใน Notepad ของ U
+- [ ] `%AppData%\KaokeTyping` ของ U มี `build\lao_karaoke.prism.bin` (KaokeServer deploy เอง
+  อาจใช้เวลาสักครู่)
+- [ ] ของ X ไม่ถูกแตะ: sign in เป็น X (หรือ `runas /user:X powershell`) แล้ว
+  `Get-WinUserLanguageList` ของ X **ไม่มี** Kaoke และ `C:\Users\X\AppData\Roaming\KaokeTyping`
+  ไม่มี (หรือไม่มี `build\`)
+
+**B. SYSTEM (`/S` แบบ deployment tool):** sign in เป็นผู้ใช้ U ในอีกหน้าต่าง เปิด PowerShell
+แบบ admin แล้วรันด้วย PsExec ในฐานะ SYSTEM ใน session 0 (ไม่มีผู้ใช้หน้าจอ):
+
+```powershell
+psexec -accepteula -s C:\path\kaoke-typing-<version>-installer.exe /S
+$LASTEXITCODE   # ต้องเป็น 0
+```
+
+- [ ] exit code = 0 ไม่มีหน้าต่างใดเด้ง
+- [ ] **ไม่มี** `KaokeServer.exe` ที่ User name = SYSTEM (ตัวติดตั้งไม่เริ่ม server เมื่อไม่มีผู้ใช้หน้าจอ
+  และ KaokeServer ปฏิเสธการทำงานเป็น SYSTEM)
+- [ ] ใน session ของ U: เลือก Kaoke Typing (ถ้ายังไม่มีใน Win+Space ให้ sign out / sign in ก่อน)
+  แล้วพิมพ์ใน Notepad: KaokeServer ของ U เริ่มเอง (Run key หรือ `start_service.bat`),
+  User name = U, Elevated = No และพิมพ์ตามข้อ 3 ได้
+- [ ] หลัง sign in ใหม่ `Get-WinUserLanguageList` ของ U มี Kaoke และมี `LanguageListInstallId`
+- [ ] `C:\Windows\System32\config\systemprofile\AppData\Roaming\KaokeTyping` ไม่มี
+- [ ] ทำซ้ำด้วย `psexec -s -i <session ของ U> ...installer.exe /S` (SYSTEM แต่อยู่ใน session ของ U):
+  ผลต้องเหมือนกัน (ไม่มี KaokeServer ของ SYSTEM)
+- [ ] อัปเกรดแบบเงียบเป็น SYSTEM ทับของเดิม: exit code = **3010**
+
+**C. ผู้ใช้ลบ Kaoke ออกจากรายการภาษาเอง:** หลังข้อ A ใน session ของ U ลบ Kaoke ออก
+(Settings → Language → ລາວ → Keyboards → Remove) แล้ว sign out / sign in
+
+- [ ] Kaoke **ไม่ถูกเพิ่มกลับ** (KaokeServer เพิ่มให้ครั้งเดียวต่อการติดตั้งหนึ่งครั้ง)
+
 ## ผลการทดสอบ (กรอกแล้วแปะใน PR)
 
 | ข้อ | Windows 10 x64 (build ...) | Windows 11 x64 (build ...) | หมายเหตุ |
 | --- | --- | --- | --- |
 | 0 SHA-256 และ Properties | | | |
 | 1 SmartScreen | | | |
-| 2 ติดตั้งปกติ, Win+Space ทันที, User Profile\lo | | | |
+| 2 ติดตั้งปกติ, Win+Space ทันที, User Profile\lo, กล่อง "Installation completed" | | | |
+| 2 KaokeServer ไม่ elevated, `LanguageListInstallId` | | | |
 | 2 ไม่มีหน้าต่าง WinSparkle | | | |
+| 3 FIELD-1: `sabaidi` → ສະບາຍດີ ตัวแรก, Shift → ABC `hello` ได้ `hello` | | | |
 | 3 Notepad / Chrome / Word / Sticky Notes | | | |
 | 3 ฟอนต์ Phetsarath OT | | | |
 | 4 อยู่ร่วมกับ Weasel, ถอนแล้ว Weasel และ `%AppData%\Rime` อยู่ครบ | | | |
-| 5 อัปเกรด: คำที่เรียนรู้อยู่, ภาษาลาวกลับมา | | | |
-| 6 `/S` exit 0 ไม่มีหน้าต่างค้าง | | | |
+| 5 อัปเกรด: คำที่เรียนรู้อยู่, ไม่มีหน้าต่าง KaokeSetup, ลำดับภาษาไม่เปลี่ยน | | | |
+| 6 `/S` exit 0 (ทับของเดิม 3010) ไม่มีหน้าต่างค้าง | | | |
 | 7 ถอนขณะใช้งาน: ไม่มี service/โปรเซส/รายการลาว | | | |
 | 7 lo-LA ค้างใน `Get-WinUserLanguageList` หรือไม่ | | | |
 | 8 Sticky Notes / Store / Start search / Notepad admin, server elevated และไม่ elevated | | | |
@@ -335,6 +429,9 @@ KaokeServer ตัวเก่าออก KaokeServer ตัวใหม่ต�
 | 9 B แย่งชื่อ: KaokeServer ไม่เริ่ม, B อ่านได้ 0 ไบต์, แอปไม่ค้าง | | | |
 | 9 A และ B ใช้พร้อมกันได้ | | | |
 | 10 รีสตาร์ต `/q` + start: KaokeServer อยู่ต่อ, Notepad/Sticky Notes ตัวเดิมพิมพ์ได้ | | | |
-| 10 รีสตาร์ตด้วย KaokeSetup modify | | | |
+| 10 รีสตาร์ตด้วย KaokeSetup modify, กล่อง "Modified successfully", server ไม่ elevated | | | |
+| 11A over-the-shoulder: server/รายการภาษา/deploy เป็นของ U, X ไม่ถูกแตะ | | | |
+| 11B SYSTEM `/S`: ไม่มี server ของ SYSTEM, U ใช้ได้หลัง sign in | | | |
+| 11C ลบ Kaoke เองแล้วไม่ถูกเพิ่มกลับ | | | |
 
 แนบ log จาก `%TEMP%\rime.kaoke` ถ้าข้อใดไม่ผ่าน

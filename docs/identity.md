@@ -29,7 +29,9 @@ once, release, then freeze.
 | Uninstall key | `Software\Microsoft\Windows\CurrentVersion\Uninstall\KaokeTyping` |
 | Named pipe | `KaokeTypingNamedPipe` |
 | IPC window class | `KaokeTypingIPCWindow_1.0` |
-| TSF DLLs (System32 / SysWOW64) | `kaoke.dll`, `kaokex64.dll`, `kaokeARM64X.dll` (replace `weasel.dll`, `weaselx64.dll`, `weaselARM64X.dll`) |
+| TSF DLLs in the system folders | x86 Windows: System32 `kaoke.dll` (x86). x64 Windows: System32 `kaoke.dll` (the x64 build, `kaokex64.dll` renamed) and SysWOW64 `kaoke.dll` (x86). ARM64 Windows: System32 `kaoke.dll` (the ARM64X redirector, `kaokeARM64X.dll` renamed), `kaokex64.dll` and `kaokeARM64.dll`, and SysArm32 `kaoke.dll` (ARM32, `kaokeARM.dll` renamed; only where ARM32 is still supported, before Windows 11 24H2). Weasel's are `weasel*.dll`, never touched. |
+| Install marker | HKLM `Software\KaokeTyping` (32-bit view) `InstallId`: a GUID written by `KaokeSetup.exe` when the key has none; kept by upgrades, gone after uninstall |
+| Per-user language-list marker | HKCU `Software\KaokeTyping` `LanguageListInstallId`: the `InstallId` for which `KaokeServer.exe` added Kaoke to this user's language list |
 | Executables | `KaokeServer.exe`, `KaokeDeployer.exe`, `KaokeSetup.exe` |
 | WER LocalDumps key | `...\Windows Error Reporting\LocalDumps\KaokeServer.exe` |
 
@@ -102,15 +104,36 @@ of `c_clsidTextService` / `c_guidProfile` and the `PSZTITLE`
 - One TSF profile, Lao only: `TEXTSERVICE_LANGID` = `MAKELANGID(LANG_LAO, SUBLANG_LAO_LAO)`
   (`0x0454`) in `WeaselTSF/Globals.h` and `WeaselSetup/imesetup.cpp`. `RegisterProfiles` /
   `UnregisterProfiles` (`WeaselTSF/Register.cpp`) register/unregister only that profile,
-  enabled, with no substitute HKL.
-- `KaokeSetup.exe` registers the TSF DLL with `regsvr32`, enables the profile for
-  `0x0454` and calls `InstallLayoutOrTip(L"0454:{CLSID}{PROFILE}", 0)`, which adds Lao to
-  the user's language list. `/u` calls it with `ILOT_UNINSTALL`, removes the profile and
-  unregisters the DLL.
+  enabled.
+- **Substitute keyboard layout: US (HKL `0x04090409`)** (fix wave, FIELD-1). Without one
+  the TIP runs over the Lao language's default layout `00000454`, which puts Lao letters
+  on the letter keys: on the user's machine `sabaidi` came out as the Lao layout's
+  ຫັ້ຣກຣ with no candidates, and keys RIME does not eat (ascii mode) were typed in
+  Lao too. `RegisterProfiles` passes US as `hklSubstitute` to
+  `ITfInputProcessorProfileMgr::RegisterProfile` and sets it again with
+  `ITfInputProcessorProfiles::SubstituteKeyboardLayout` (so a profile registered by an
+  older build gets it on upgrade); it loads US for the call (`LoadKeyboardLayout(L"00000409",
+  KLF_NOTELLSHELL)`) only if it is not loaded yet, and unloads it again. `UnregisterProfiles`
+  clears the substitute, then removes the profile. As a second line,
+  `ConvertKeyEvent` (`WeaselTSF/KeyEvent.cpp`) takes the character RIME gets from a fixed
+  US-layout table instead of `ToUnicodeEx(..., NULL)` with the thread's layout, so RIME
+  sees `a`-`z` even if Windows did not apply the substitute. (A US HKL passed to
+  `ToUnicodeEx` only works if it is loaded in the session, otherwise the thread's layout
+  is used silently; loading it from inside every app could add a "US" keyboard to the
+  user's list.) Passthrough keys are typed by the app with the thread's layout, so they
+  rely on the substitute; manual test 3 checks both.
+- `KaokeSetup.exe` registers the TSF DLL with `regsvr32` and enables the profile for
+  `0x0454` (machine-wide). It calls `InstallLayoutOrTip(L"0454:{CLSID}{PROFILE}", 0)`,
+  which adds Lao to the *calling account's* language list, only when it runs as the
+  user at the desktop (see "Per-user registration" below). `/u` calls it with
+  `ILOT_UNINSTALL` (calling account only), removes the profile and unregisters the DLL.
+  The entry string is `KAOKE_LANGUAGE_LIST_ENTRY` in `include/KaokeUser.h`.
 - No legacy IMM32 IME: no `.ime` is copied to System32, no `Keyboard Layouts\E020xxxx`
   key or `Keyboard Layout\Preload` value is written.
 - Command line: `/i` installs (options dialog on first run; skipped when HKCU
-  `RimeUserDir` already exists), `/s` installs silently, `/u` uninstalls. `RimeUserDir`
+  `RimeUserDir` already exists), `/s` installs silently, `/u` uninstalls, `/account`
+  only reports who runs it (exit code 0: the desktop user, 1: another account or cannot
+  tell, 2: no desktop user, e.g. SYSTEM; used by the installer). `RimeUserDir`
   is the "options already chosen" marker, but it is not only written by the options
   dialog (`KaokeSetup.exe /i` or with no argument): `KaokeSetup.exe /userdir:<dir>` writes
   it too, so after that `/i` skips the dialog even on a first install. (The language-bar
@@ -126,6 +149,49 @@ are not flagged.
 not in the Windows SDK, it was added by Weasel itself (rime/weasel #263), and its
 only use is inside an `#if 0` block. It is still replaced so the two IMEs cannot
 ever share a preserved-key id.
+
+## Per-user registration (fix wave, I1/I2)
+
+The installer runs elevated, and the elevated account is not always the user at the
+desktop: a silent deployment runs as SYSTEM, and a standard user's UAC prompt is
+answered by another admin ("over-the-shoulder" elevation). The field test showed what
+upstream's flow did then: the language list, the RIME deploy and a running
+`KaokeServer.exe` all belonged to the admin, not to the user. So:
+
+- **Elevated, the installer does only machine-wide work**: files, the TSF registration,
+  HKLM values, the `Run` value. `KaokeSetup.exe /account` (`kaoke::ProcessAccount()` in
+  `include/KaokeUser.h`) compares the process's token user with the user signed in to its
+  session (`WTSUserName`/`WTSDomainName` vs `LookupAccountSid`): 0 the same (an admin
+  elevating themselves), 1 another account (or it cannot tell), 2 no desktop user
+  (LocalSystem/service accounts, or a session without a user such as session 0).
+- **Language list**: `KaokeSetup.exe` calls `InstallLayoutOrTip` and checks
+  `HKCU\Control Panel\International\User Profile` only for 0. For 1 and 2 the check is
+  "cannot tell" (-1) and the install goes on. `KaokeServer.exe`, which runs as the user,
+  calls `kaoke::RegisterLanguageListOnce()` after its pipe is up: if HKCU
+  `LanguageListInstallId` differs from HKLM `InstallId` it calls `InstallLayoutOrTip`,
+  and once the entry is confirmed in the list (or the list cannot be read) it writes the
+  marker. **Once per user per installation**: if the user later removes Kaoke from the
+  list on purpose it is not added back, not even by an upgrade (`KaokeSetup.exe /s`
+  keeps `InstallId`); only a new installation after an uninstall (new `InstallId`) adds
+  it again for each user. If the entry could not be added, the next server start tries
+  again. Uninstall removes it from the uninstalling account's list only; other users'
+  entries then point at a profile that no longer exists.
+- **Deploy**: `KaokeDeployer.exe /deploy` writes into the user folder of the account that
+  runs it, so the installer runs it only for 0. Otherwise `KaokeServer.exe`'s own
+  maintenance deploys the user's folder at its first start (seen in the field test).
+- **Server**: the installer starts `KaokeServer.exe` with
+  `Exec '"$WINDIR\explorer.exe" "$INSTDIR\KaokeServer.exe"'`: explorer.exe hands the file
+  to the running shell, which starts it un-elevated with the shell's token, i.e. as the
+  desktop user at medium integrity, also under over-the-shoulder elevation. For 2 it is
+  not started; it starts at the next sign-in (HKLM `Run`) or when an app first uses
+  Kaoke (`start_service.bat`). `KaokeSetup.exe`'s "modify" restart does the same through
+  explorer.exe (a new server asks the user's running one to quit first) and deploys only
+  for 0. `KaokeServer.exe` refuses to run as LocalSystem or a service account (checked by
+  SID).
+- Upgrades run `KaokeSetup.exe /s` without `/u` first (I4): the DLLs in the system
+  folders are replaced (a DLL in use is renamed to `*.old.N` and deleted at restart,
+  `copy_file` in `imesetup.cpp`) and registered again, without taking Kaoke out of the
+  language list and without the options dialog or message boxes.
 
 ## What the checker flags
 
@@ -270,10 +336,12 @@ and its restart check, `KaokeDeployer.exe`, the service) goes through
   first. If the
   descriptor cannot be built, `_CreateServerPipe` refuses to create the pipe
   (it never falls back to the default descriptor, which lets Everyone read).
-- **Explicit owner**: `O:<user SID>`. An elevated `KaokeServer.exe` (the
-  installer starts it from an elevated context) would otherwise get
-  BUILTIN\Administrators as default owner. The token's user SID can always be
-  assigned as owner, elevated or not.
+- **Explicit owner**: `O:<user SID>`. An elevated `KaokeServer.exe` would
+  otherwise get BUILTIN\Administrators as default owner. Since the fix wave the
+  installer starts the server un-elevated (see "Per-user registration"), but a
+  server can still be elevated, e.g. started by `start_service.bat` from an
+  elevated app. The token's user SID can always be assigned as owner,
+  elevated or not.
 - **Server**: every instance has `PIPE_REJECT_REMOTE_CLIENTS`. `ServerImpl::Start`
   creates the first instance with `FILE_FLAG_FIRST_PIPE_INSTANCE` before
   creating its window; if that fails (`ERROR_ACCESS_DENIED`: the name already
@@ -313,15 +381,32 @@ and its restart check, `KaokeDeployer.exe`, the service) goes through
      `OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION)` → `OpenProcessToken`.
      The server token's `TokenUser` must equal the client's, its
      `TokenIntegrityLevel` must be at least Medium, and it must not be an
-     AppContainer token (`TokenIsAppContainer`); KaokeServer always runs at
-     Medium or High. AppContainer clients usually cannot open the server, and
+     AppContainer token (`TokenIsAppContainer`). KaokeServer normally runs at
+     Medium (started at sign-in, or un-elevated by the installer) or High (an
+     elevated app's `start_service.bat`). It *can* run at Low: an app at low
+     integrity (e.g. a sandboxed browser process) that starts it through
+     `start_service.bat` gets a low-integrity server, and medium and elevated
+     clients then reject it here (the IME does nothing in them until that
+     server exits). AppContainer clients usually cannot open the server, and
      medium clients cannot open an elevated server's token; such failures
      (and failed token queries) are "no information", not a mismatch.
 
   If a check fails, or the owner cannot be read, the client closes the handle
   and does not use the server (fail closed: the IME does nothing in that app).
-  The client also stops waiting for a busy pipe after about 5 s (upstream
-  waited forever), so a squatted, always-busy name cannot hang apps.
+  Each IPC call (`PipeChannel::Connect()` or `Transact()`) has **one wait
+  budget of about 5 s** (`kWaitBudgetMs`) for connecting, shared by the first
+  connect and the single reconnect after a failed write (fix wave, M1; before,
+  a call could wait three times 5 s). Upstream waited forever, so a squatted,
+  always-busy name could hang apps. No server at all fails at once. The read
+  of the reply is not bounded: a server that accepts a request but never
+  answers still blocks the app (only this user's own server can be there).
+- **Write retry** (fix wave, C1): if a write fails (e.g. the server
+  restarted), the client closes its handle, reconnects within the same budget
+  and retries on the *new* handle, or gives up with an error. Before, it
+  retried on the old handle after closing it, which could write key data to
+  an unrelated object that had reused the handle value. The server's
+  responses go through `_SendResponse`, which never reconnects (it used to
+  connect to its own pipe as a client when a client went away).
 
 ### Why the session id is in the name
 
@@ -394,10 +479,30 @@ which they do because both call `GetPipeName()`.
   hold handles to the old server's pipe, its old DACL (`AC` with `FA`) does
   not match, so the new server does not join it and stays down until those
   apps close or the user signs out. This only affects unreleased dev builds.
-- **Manual tests** (`docs/testing/manual-install-test.md` sections 3, 8, 9
-  and 10) are what prove that UWP/Store apps, low-integrity apps and an
+- **Manual tests** (`docs/testing/manual-install-test.md` sections 3, 8, 9,
+  10 and 11) are what prove that UWP/Store apps, low-integrity apps and an
   elevated server still work, that a restart works while apps hold the IME,
   and that a second account is refused; CI only compiles.
 
 Until Task 8 is done and those manual tests pass, no `v*` tag and no GitHub
 Release may be created (`docs/release/update-signing.md`).
+
+## What the shipped rime.dll contains (fix wave, I3)
+
+The pinned librime 1.13.1 release assets (`rime-1c23358-Windows-msvc-x64.7z` and
+`-x86.7z`, SHA-256 in `tools/get_librime.ps1` and `build-installer.yml`; tag `1.13.1` =
+commit `1c23358`) are built with three plugins **statically linked into `rime.dll`**:
+librime-lua (hchunhui, `e3912a4`), librime-octagram (lotem, `dfcc151`) and librime-predict
+(rime, `920bd41`), as the archive's `version-info.txt` says. Checked on the x64 `rime.dll`
+(2026-12-16) with `rime_get_api()->find_module()`: `lua`, `octagram` and `predict` are
+found (a made-up name is not), and the DLL contains Lua 5.4.7 (`"Lua 5.4.7"`,
+`"Copyright (C) 1994-2024 Lua.org, PUC-Rio"`, `lua_translator`, `lua_processor`). The
+x86 archive could not be unpacked locally (no 7-Zip on the dev machine); it comes from
+the same release build with the same `version-info.txt`, and the CI "Get librime" step
+prints the Lua version found in each `rime.dll`.
+
+Kaoke's schema uses none of the plugins, and Lua code only runs if a schema in the
+user's folder asks for `lua_*` components. They still ship, so their licences are in
+`installer/third_party/` (NOTICE.txt), together with what librime itself links in
+(yaml-cpp, leveldb, glog, marisa-trie, OpenCC with darts-clone and RapidJSON, Boost) and
+what `WinSparkle.dll` contains (wxWidgets, Expat, OpenSSL's libcrypto, ed25519).

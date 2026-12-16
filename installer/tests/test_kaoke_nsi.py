@@ -86,14 +86,51 @@ def test_fixed_install_dir_and_no_directory_page(code):
     assert "StrCmp" not in oninit and "Goto" not in oninit
 
 
+SERVER_AS_DESKTOP_USER = 'Exec \'"$WINDIR\\explorer.exe" "$INSTDIR\\KaokeServer.exe"\''
+
+
 def test_install_order_and_silent_paths(code):
     main = section(code, "Kaoke Typing")
     order = [main.index(s) for s in (
-        "Call StopServer", "File ", "KaokeSetup.exe\" /s", "KaokeSetup.exe\" /i",
-        "KaokeDeployer.exe\" /deploy", 'Exec \'"$INSTDIR\\KaokeServer.exe"\'')]
+        "Call StopServer", "File ", "KaokeSetup.exe\" /account", "KaokeSetup.exe\" /s",
+        "KaokeSetup.exe\" /i", "KaokeDeployer.exe\" /deploy", SERVER_AS_DESKTOP_USER)]
     assert order == sorted(order)
-    assert re.search(r"\$\{If\} \$\{Silent\}\s+ExecWait '\"\$INSTDIR\\KaokeSetup.exe\" /s'", main)
+    # /s (no dialog, no message box) when silent, upgrading or not the desktop user.
+    assert re.search(r"\$\{If\} \$\{Silent\}\s+\$\{OrIf\} \$Upgrade = 1\s+"
+                     r"\$\{OrIf\} \$Account <> 0\s+ClearErrors\s+"
+                     r"ExecWait '\"\$INSTDIR\\KaokeSetup.exe\" /s'", main)
     assert "/install" not in main  # KaokeDeployer /install opens the settings window
+
+
+def test_upgrade_does_not_unregister_first(code):
+    """I4/M5: an upgrade runs KaokeSetup /s only; /u would churn the language list."""
+    main = section(code, "Kaoke Typing")
+    assert "KaokeSetup.exe\" /u" not in main
+    assert re.search(r'\$\{If\} \$\{FileExists\} "\$INSTDIR\\KaokeSetup.exe"\s+'
+                     r"StrCpy \$Upgrade 1\s+\$\{EndIf\}", main)
+
+
+def test_per_user_steps_only_for_the_desktop_user(code):
+    """I1/I2: deploy only as the desktop user; the server starts un-elevated
+    through explorer.exe, never directly from the elevated installer, and not
+    at all without a desktop user (SYSTEM)."""
+    main = section(code, "Kaoke Typing")
+    assert re.search(r"ExecWait '\"\$INSTDIR\\KaokeSetup.exe\" /account' \$Account\s+"
+                     r"\$\{If\} \$\{Errors\}\s+StrCpy \$Account 2", main)
+    assert re.search(r"\$\{If\} \$Account = 0\s+ExecWait '\"\$INSTDIR\\KaokeDeployer.exe\" "
+                     r"/deploy'", main)
+    assert re.search(r"\$\{If\} \$Account <> 2\s+" + re.escape(SERVER_AS_DESKTOP_USER), main)
+    # No direct (elevated) start of the server anywhere in the installer.
+    assert not re.search(r"^\s*Exec(?:Wait)?\s+'\"\$INSTDIR\\KaokeServer.exe\"'", code, re.M)
+    assert len(re.findall(r"Exec\w*\s+'\"\$INSTDIR\\KaokeDeployer.exe\"", main)) == 1
+
+
+def test_silent_reboot_exit_code(code):
+    """M6: silent install/uninstall that needs a restart exits with 3010."""
+    for name in ("Kaoke Typing", "Uninstall"):
+        sec = section(code, name)
+        assert re.search(r"\$\{If\} \$\{Silent\}\s+\$\{AndIf\} \$\{RebootFlag\}\s+"
+                         r"SetErrorLevel 3010\s+\$\{EndIf\}\s+SectionEnd", sec), name
 
 
 def test_uninstall_keeps_user_data(code):

@@ -11,11 +11,16 @@
 ;   build\data\         python installer/prepare_data.py --out installer/build/data
 ;   icons\kaoke.ico     python tools/make_icons.py
 ;
-; Install: stop the running server -> unregister the previous version (upgrade)
-; -> copy files -> KaokeSetup.exe /i (/s when silent) -> KaokeDeployer.exe
-; /deploy -> start KaokeServer.exe. The install folder is fixed (no directory
-; page; /D= is ignored). Uninstall keeps the user's data (%AppData%\KaokeTyping
-; or the folder chosen in setup).
+; Install: stop the running server -> copy files -> KaokeSetup.exe /account
+; (who runs the installer) -> KaokeSetup.exe /i (first install by the desktop
+; user) or /s (silent, upgrade, or another account) -> KaokeDeployer.exe
+; /deploy (desktop user only) -> start KaokeServer.exe un-elevated as the
+; desktop user (not when there is none, e.g. SYSTEM). Elevated, the installer
+; does only machine-wide work; KaokeServer.exe adds Kaoke to each user's
+; language list itself (docs/identity.md, "Per-user registration"). The
+; install folder is fixed (no directory page; /D= is ignored). Uninstall keeps
+; the user's data (%AppData%\KaokeTyping or the folder chosen in setup). A
+; silent install or uninstall that needs a restart exits with 3010.
 
 Unicode true
 
@@ -71,6 +76,10 @@ BrandingText "${PRODUCT_NAME} ${PRODUCT_VERSION}"
 
 Var UseX64 ; 1: install the x64 server/deployer/rime.dll, 0: the Win32 ones
 Var Upgrade
+; KaokeSetup.exe /account: 0 the installer runs as the user at the desktop
+; (elevated or not), 1 as another account (over-the-shoulder UAC) or cannot
+; tell, 2 there is no desktop user (SYSTEM, e.g. /S deployment).
+Var Account
 
 ;--------------------------------
 ; Pages (no directory page: the install folder is fixed)
@@ -139,16 +148,15 @@ FunctionEnd
 Section "Kaoke Typing" SecMain
   SectionIn RO
 
-  ; Upgrade: stop the server and unregister the previous version, so that
-  ; KaokeSetup copies the new TSF DLLs to the system folders. User data and
-  ; the HKCU choices (e.g. RimeUserDir) are kept.
+  ; Upgrade: stop the server; KaokeSetup.exe /s below replaces the TSF DLLs in
+  ; the system folders (a DLL in use is renamed and deleted at restart) and
+  ; registers them again. No /u first: that would take Kaoke out of the
+  ; language list and put it back. User data and the HKCU choices (e.g.
+  ; RimeUserDir) are kept.
   Call StopServer
   StrCpy $Upgrade 0
   ${If} ${FileExists} "$INSTDIR\KaokeSetup.exe"
     StrCpy $Upgrade 1
-    DetailPrint "Removing the previous registration"
-    ExecWait '"$INSTDIR\KaokeSetup.exe" /u' $0
-    DetailPrint "KaokeSetup.exe /u exit code: $0"
   ${EndIf}
 
   SetOverwrite on
@@ -198,14 +206,29 @@ Section "Kaoke Typing" SecMain
   WriteRegDWORD HKLM "${REG_UNINST_KEY}" "NoModify" 1
   WriteRegDWORD HKLM "${REG_UNINST_KEY}" "NoRepair" 1
 
-  ; Register the Lao (0x0454) TSF profile and add Lao to the language list.
-  ; /i may show the user-folder dialog; /s never shows anything. If
-  ; KaokeSetup.exe cannot be started, ExecWait sets the error flag and leaves
-  ; $0 unchanged, so both count as a failure.
+  ; Who runs this installer? The per-user steps (user-folder dialog, deploy,
+  ; server) are for the user at the desktop, not for SYSTEM or another admin.
   ClearErrors
+  ExecWait '"$INSTDIR\KaokeSetup.exe" /account' $Account
+  ${If} ${Errors}
+    StrCpy $Account 2
+  ${EndIf}
+  DetailPrint "KaokeSetup.exe /account: $Account"
+
+  ; Register the Lao (0x0454) TSF profile (machine-wide). /i may show the
+  ; user-folder dialog and an "installation completed" message, so only on a
+  ; first, interactive install by the desktop user; /s never shows anything
+  ; (silent, upgrade, another account). KaokeSetup adds Kaoke to the language
+  ; list only as the desktop user; otherwise KaokeServer.exe does it at its
+  ; first start as the user. If KaokeSetup.exe cannot be started, ExecWait
+  ; sets the error flag and leaves $0 unchanged, so both count as a failure.
   ${If} ${Silent}
+  ${OrIf} $Upgrade = 1
+  ${OrIf} $Account <> 0
+    ClearErrors
     ExecWait '"$INSTDIR\KaokeSetup.exe" /s' $0
   ${Else}
+    ClearErrors
     ExecWait '"$INSTDIR\KaokeSetup.exe" /i' $0
   ${EndIf}
   ${If} ${Errors}
@@ -217,9 +240,15 @@ Section "Kaoke Typing" SecMain
     Abort "KaokeSetup.exe failed (exit code $0)"
   ${EndIf}
 
-  ; Build the RIME data for this user (no window).
-  ExecWait '"$INSTDIR\KaokeDeployer.exe" /deploy' $0
-  DetailPrint "KaokeDeployer.exe /deploy exit code: $0"
+  ; Build the RIME data (no window) into the user folder of the account that
+  ; runs it, so only as the desktop user. Otherwise KaokeServer.exe deploys
+  ; the user's folder itself when it first starts as the user.
+  ${If} $Account = 0
+    ExecWait '"$INSTDIR\KaokeDeployer.exe" /deploy' $0
+    DetailPrint "KaokeDeployer.exe /deploy exit code: $0"
+  ${Else}
+    DetailPrint "KaokeDeployer.exe /deploy skipped: not the desktop user's account"
+  ${EndIf}
 
   ; Start the server now and at every sign-in. The Run value is read by
   ; 64-bit Windows from the 64-bit registry view.
@@ -228,11 +257,26 @@ Section "Kaoke Typing" SecMain
   ${EndIf}
   WriteRegStr HKLM "${REG_RUN_KEY}" "${RUN_VALUE}" '"$INSTDIR\KaokeServer.exe"'
   SetRegView 32
-  Exec '"$INSTDIR\KaokeServer.exe"'
+  ; Start it now un-elevated, as the desktop user: explorer.exe hands the
+  ; file to the running shell, which starts it with the shell's token (also
+  ; when the installer is elevated as another admin). Without a desktop user
+  ; (SYSTEM) it starts at the next sign-in, or when an app first uses Kaoke
+  ; (start_service.bat).
+  ${If} $Account <> 2
+    Exec '"$WINDIR\explorer.exe" "$INSTDIR\KaokeServer.exe"'
+  ${Else}
+    DetailPrint "KaokeServer.exe not started: no desktop user"
+  ${EndIf}
 
   ; Old TSF DLLs still loaded in running programs are replaced at restart.
   ${If} $Upgrade = 1
     SetRebootFlag true
+  ${EndIf}
+  ; A silent install that needs a restart says so in its exit code
+  ; (ERROR_SUCCESS_REBOOT_REQUIRED), as deployment tools expect.
+  ${If} ${Silent}
+  ${AndIf} ${RebootFlag}
+    SetErrorLevel 3010
   ${EndIf}
 SectionEnd
 
@@ -287,4 +331,8 @@ Section "Uninstall"
   Delete /REBOOTOK "$INSTDIR\stop_service.bat"
   Delete /REBOOTOK "$INSTDIR\uninstall.exe"
   RMDir /REBOOTOK "$INSTDIR"
+  ${If} ${Silent}
+  ${AndIf} ${RebootFlag}
+    SetErrorLevel 3010
+  ${EndIf}
 SectionEnd

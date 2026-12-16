@@ -113,7 +113,12 @@ of `c_clsidTextService` / `c_guidProfile` and the `PSZTITLE`
   `ITfInputProcessorProfileMgr::RegisterProfile` and sets it again with
   `ITfInputProcessorProfiles::SubstituteKeyboardLayout` (so a profile registered by an
   older build gets it on upgrade); it loads US for the call (`LoadKeyboardLayout(L"00000409",
-  KLF_NOTELLSHELL)`) only if it is not loaded yet, and unloads it again. `UnregisterProfiles`
+  KLF_NOTELLSHELL)`) only if it is not loaded yet, and unloads it again. The substitute
+  never costs the IME (follow-up N2): if `RegisterProfile` refuses it, the profile is
+  registered once more without it, and the `SubstituteKeyboardLayout` call is best
+  effort; both failures are logged with `OutputDebugString`. `KaokeSetup.exe` checks
+  regsvr32's exit code, so a registration that still fails is an install failure.
+  `UnregisterProfiles`
   clears the substitute, then removes the profile. As a second line,
   `ConvertKeyEvent` (`WeaselTSF/KeyEvent.cpp`) takes the character RIME gets from a fixed
   US-layout table instead of `ToUnicodeEx(..., NULL)` with the thread's layout, so RIME
@@ -164,10 +169,13 @@ upstream's flow did then: the language list, the RIME deploy and a running
   session (`WTSUserName`/`WTSDomainName` vs `LookupAccountSid`): 0 the same (an admin
   elevating themselves), 1 another account (or it cannot tell), 2 no desktop user
   (LocalSystem/service accounts, or a session without a user such as session 0).
-- **Language list**: `KaokeSetup.exe` calls `InstallLayoutOrTip` and checks
-  `HKCU\Control Panel\International\User Profile` only for 0. For 1 and 2 the check is
-  "cannot tell" (-1) and the install goes on. `KaokeServer.exe`, which runs as the user,
-  calls `kaoke::RegisterLanguageListOnce()` after its pipe is up: if HKCU
+- **Language list**: `KaokeSetup.exe` calls `kaoke::RegisterLanguageListOnce()` (which
+  checks `HKCU\Control Panel\International\User Profile`) only for 0; a confirmed absence
+  fails the install. For 1 and 2, and when the marker below says this installation was
+  already handled, the result is "cannot tell" (-1) and the install goes on.
+  `KaokeServer.exe` calls the same function only when it runs as the desktop user (0;
+  it still serves otherwise), on a worker thread after its pipe's first instance exists,
+  so starting clients do not wait on it: if HKCU
   `LanguageListInstallId` differs from HKLM `InstallId` it calls `InstallLayoutOrTip`,
   and once the entry is confirmed in the list (or the list cannot be read) it writes the
   marker. **Once per user per installation**: if the user later removes Kaoke from the

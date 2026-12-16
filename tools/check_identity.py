@@ -101,6 +101,7 @@ PATTERN_NAMES = frozenset(LEGACY_PATTERNS) | {BUILD_OUTPUT}
 # missing one of them is a finding, so a rename cannot disable `langid`.
 REGISTRATION_FILES = frozenset({
     "WeaselSetup/imesetup.cpp",
+    "include/KaokeUser.h",  # the "0454:{CLSID}{PROFILE}" language-list entry
     "WeaselTSF/Globals.h",
     "WeaselTSF/LanguageBar.cpp",
     "WeaselTSF/Register.cpp",

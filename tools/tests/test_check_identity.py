@@ -238,7 +238,7 @@ def test_langid_chinese_ui_text_elsewhere_is_not_flagged(tmp_path):
 
 def test_cli_reports_missing_language_bar_file(tmp_path):
     put(tmp_path, "weasel.sln", "")
-    for rel in ("WeaselSetup/imesetup.cpp", "WeaselTSF/Globals.h",
+    for rel in ("WeaselSetup/imesetup.cpp", "include/KaokeUser.h", "WeaselTSF/Globals.h",
                 "WeaselTSF/Register.cpp"):
         put(tmp_path, rel, "\n")
     r = run_cli(tmp_path)
@@ -505,3 +505,24 @@ def test_lua_files_are_scanned(tmp_path):
     put(tmp_path, "ok/xmake.lua", 'fname = "kaokex64.dll"\n')
     assert {(f.path.as_posix(), f.pattern_name) for f in scan(tmp_path, set())} == {
         ("WeaselTSF/xmake.lua", "binary_dll"), ("WeaselServer/xmake.lua", "binary_exe")}
+
+
+def test_language_list_header_is_a_registration_file(tmp_path):
+    """include/KaokeUser.h holds the InstallLayoutOrTip entry: a Chinese
+    profile string there is flagged, and the file must exist in a fork tree."""
+    put(tmp_path, "include/KaokeUser.h",
+        '#define E L"0804:{BCE10CA4-3B61-4005-93F9-B6C972C7C62E}"\n')
+    found = scan(tmp_path, set())
+    assert [f.path.as_posix() for f in found] == ["include/KaokeUser.h"]
+    assert names(found) == ["langid"]
+    put(tmp_path, "include/KaokeUser.h",
+        '#define E L"0454:{BCE10CA4-3B61-4005-93F9-B6C972C7C62E}"\n')
+    assert scan(tmp_path, set()) == []
+    put(tmp_path, "weasel.sln", "")
+    for rel in ("WeaselSetup/imesetup.cpp", "WeaselTSF/Globals.h",
+                "WeaselTSF/Register.cpp", "WeaselTSF/LanguageBar.cpp"):
+        put(tmp_path, rel, "\n")
+    (tmp_path / "include" / "KaokeUser.h").unlink()
+    r = run_cli(tmp_path)
+    assert r.returncode == 1
+    assert "include/KaokeUser.h:0: [missing_file]" in r.stdout

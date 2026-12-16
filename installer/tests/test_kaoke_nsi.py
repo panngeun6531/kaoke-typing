@@ -111,3 +111,12 @@ def test_stop_server_kills_only_kaoke_server(code):
         assert name in code
     for m in re.findall(r"taskkill[^'\n]*", code, re.I):
         assert "/IM KaokeServer.exe" in m
+
+
+def test_setup_failure_includes_exec_errors(code):
+    """ExecWait sets the error flag (and leaves $0 unset) if KaokeSetup.exe cannot run."""
+    main = section(code, "Kaoke Typing")
+    setup = main.index("KaokeSetup.exe\" /s")
+    clear = main.rfind("ClearErrors", 0, setup)
+    assert clear != -1 and main[clear:setup].count("ExecWait") == 1  # only the /s one
+    assert re.search(r"\$\{If\} \$\{Errors\}\s+\$\{OrIf\} \$0 != 0", main[setup:])

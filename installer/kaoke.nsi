@@ -199,13 +199,17 @@ Section "Kaoke Typing" SecMain
   WriteRegDWORD HKLM "${REG_UNINST_KEY}" "NoRepair" 1
 
   ; Register the Lao (0x0454) TSF profile and add Lao to the language list.
-  ; /i may show the user-folder dialog; /s never shows anything.
+  ; /i may show the user-folder dialog; /s never shows anything. If
+  ; KaokeSetup.exe cannot be started, ExecWait sets the error flag and leaves
+  ; $0 unchanged, so both count as a failure.
+  ClearErrors
   ${If} ${Silent}
     ExecWait '"$INSTDIR\KaokeSetup.exe" /s' $0
   ${Else}
     ExecWait '"$INSTDIR\KaokeSetup.exe" /i' $0
   ${EndIf}
-  ${If} $0 != 0
+  ${If} ${Errors}
+  ${OrIf} $0 != 0
     ${IfNot} ${Silent}
       MessageBox MB_OK|MB_ICONSTOP "Kaoke Typing could not register its input method (KaokeSetup.exe exit code $0)."
     ${EndIf}

@@ -46,7 +46,7 @@ code uses the macros, not copies of the strings, wherever the string is wide.
 | (WinSparkle) | `HKCU\Software\KaokeTyping\Updates` | narrow string in `WeaselServerApp.cpp`, cannot use the wide macro |
 | `WEASEL_DEFAULT_USER_DIR` | `L"%AppData%\\KaokeTyping"` | used when `RimeUserDir` is not set |
 | `WEASEL_LOG_DIR` | `L"%TEMP%\\rime.kaoke"` | logs, TSF crash dumps, WER `DumpFolder`. Separate from Weasel's `%TEMP%\rime.weasel` because librime's log cleanup deletes `rime.weasel.*` files in that folder |
-| `WEASEL_IPC_PIPE_NAME` | `L"KaokeTypingNamedPipe"` | full name `\\.\pipe\<user name>\KaokeTypingNamedPipe` |
+| `WEASEL_IPC_PIPE_NAME` | `L"KaokeTypingNamedPipe"` | full name `\\.\pipe\KaokeTypingNamedPipe_<user SID>_<session id>` (Task 8; see "IPC security") |
 | `WEASEL_IPC_WINDOW` | `L"KaokeTypingIPCWindow_1.0"` | server window class and title |
 | Deployer mutexes | `KaokeTypingDeployerMutex`, `KaokeTypingDeployerExclusiveMutex` | |
 | Server single-instance mutex | `(KAOKETYPING)Furandōru-Sukāretto-<user name>` | |
@@ -217,73 +217,135 @@ renamed file cannot silently disable that check.
 
 ## IPC security
 
-Reviewed in Plan 2 Task 3 (security review item D7). Only the pipe *name* was
-changed; the code below is upstream Weasel 0.17.4, unchanged.
+Reviewed in Plan 2 Task 3 (security review item D7) and **fixed in Plan 2
+Task 8**. Typed text goes over this pipe, between the TSF DLL loaded in every
+app (client) and `KaokeServer.exe` (server). The spec's anti-goal is that
+typed text never leaves the machine and never reaches anyone else.
 
-### What the code does
+### What upstream Weasel 0.17.4 did (and Kaoke did until Task 8)
 
-- **Pipe name** (`include/WeaselIPC.h`, `GetPipeName()`):
-  `\\.\pipe\<user name>\KaokeTypingNamedPipe`, where `<user name>` is
-  `GetUserName()`: the account name only. No SID, no domain, no session id. The
-  named-pipe namespace is machine-wide (not per session), so two sessions of the
-  same account share one name, and two accounts with the same short name (for
-  example a local and a domain `alice`) collide.
-- **Creation** (`WeaselIPC/PipeChannel.cpp`, `PipeChannelBase::_ConnectServerPipe`,
-  called in a loop by `PipeServer::Listen` in `WeaselIPCServer/WeaselServerImpl.cpp`):
-  `CreateNamedPipe(name, PIPE_ACCESS_DUPLEX, PIPE_TYPE_MESSAGE | PIPE_READMODE_MESSAGE | PIPE_WAIT, PIPE_UNLIMITED_INSTANCES, ...)`.
-  **No `FILE_FLAG_FIRST_PIPE_INSTANCE`** and no `PIPE_REJECT_REMOTE_CLIENTS`. Each
-  loop iteration creates a new instance and blocks in `ConnectNamedPipe`; every
-  error is caught and the loop retries at once.
-- **Security descriptor** (`WeaselIPCServer/SecurityAttribute.cpp`):
-  `S:(ML;;NW;;;LW)D:(A;;FA;;;SY)(A;;FA;;;WD)(A;;FA;;;AC)`, i.e. low mandatory
-  label (low-integrity clients may write), and `FILE_ALL_ACCESS` for SYSTEM,
-  **Everyone** and ALL APPLICATION PACKAGES; `bInheritHandle = TRUE`. The upstream
-  comment says the low label and `AC` are for UWP apps and IE protected mode.
-- **Single instance**: the server's mutex `(KAOKETYPING)...<user name>` has no
-  `Global\` prefix, so it is per session, while the pipe name is not.
+- Name `\\.\pipe\<user name>\KaokeTypingNamedPipe` (`GetUserName()` only: no
+  SID, no domain, no session). The named-pipe namespace is machine-wide, so
+  two accounts with the same short name, or two sessions of one account,
+  shared a name.
+- `S:(ML;;NW;;;LW)D:(A;;FA;;;SY)(A;;FA;;;WD)(A;;FA;;;AC)`: `FILE_ALL_ACCESS`
+  for **Everyone**, `bInheritHandle = TRUE`, no `FILE_FLAG_FIRST_PIPE_INSTANCE`,
+  no `PIPE_REJECT_REMOTE_CLIENTS`, and the client used whatever pipe had the
+  name.
+- So another account on the machine (fast user switching, RDP, terminal
+  server) could create the name before this user's server, or add instances
+  to it (Everyone had `FILE_CREATE_PIPE_INSTANCE`), and receive this user's IME
+  connections, i.e. keystrokes. Remote users the DACL admitted could also
+  reach it over SMB.
 
-### Risk
+### What the fork does now (Task 8)
 
-`FILE_ALL_ACCESS` for Everyone includes `FILE_CREATE_PIPE_INSTANCE`. Another
-account logged on to the same machine (fast user switching, RDP, terminal server)
-can therefore:
+Code: `weasel/include/WeaselIPC.h` (name and token helpers),
+`weasel/WeaselIPCServer/SecurityAttribute.cpp` (descriptor),
+`weasel/WeaselIPC/PipeChannel.cpp` (create and connect),
+`weasel/WeaselIPCServer/WeaselServerImpl.cpp` (`PipeServer`, `ServerImpl::Start`).
+Every process that talks to the server (the TSF DLL, `KaokeServer.exe /q`
+and its restart check, `KaokeDeployer.exe`, the service) goes through
+`weasel::Client` → `PipeChannel`, so they all get the same name and checks.
 
-1. connect to this user's server as a client and send it IPC commands; and
-2. create extra server instances of the same pipe name and receive some of this
-   user's IME client connections, i.e. their keystrokes. If it creates the name
-   first (before this user's server starts), it owns the first instance and its
-   DACL, and the real server, lacking `FILE_FLAG_FIRST_PIPE_INSTANCE`, either
-   becomes an extra instance or fails, without noticing.
+- **Name**: `\\.\pipe\KaokeTypingNamedPipe_<user SID>_<session id>`, e.g.
+  `\\.\pipe\KaokeTypingNamedPipe_S-1-5-21-1111111111-2222222222-3333333333-1001_1`.
+  Both parts come from the process token (`OpenProcessToken(TOKEN_QUERY)`,
+  `TokenUser`, `TokenSessionId`), which every process can read about itself,
+  AppContainer and low-integrity ones included. At most about 225 characters
+  (the pipe-name limit is 256). If the token cannot be read the name is empty
+  and nothing connects or listens.
+- **Descriptor** (built at run time):
+  `O:<user SID>S:(ML;;NW;;;LW)D:(A;;FA;;;SY)(A;;FA;;;<user SID>)(A;;FA;;;AC)`,
+  `bInheritHandle = FALSE`. Only SYSTEM and this user match an ACE; `AC` (ALL
+  APPLICATION PACKAGES) is the AppContainer half of the access check, so this
+  user's Store/UWP apps can connect but other accounts' apps cannot (they fail
+  the user half). The low label lets low-integrity clients write. If the
+  descriptor cannot be built, `_CreateServerPipe` refuses to create the pipe
+  (it never falls back to the default descriptor, which lets Everyone read).
+- **Explicit owner**: `O:<user SID>`. An elevated `KaokeServer.exe` (the
+  installer starts it from an elevated context) would otherwise get
+  BUILTIN\Administrators as default owner. The token's user SID can always be
+  assigned as owner, elevated or not.
+- **Server**: every instance has `PIPE_REJECT_REMOTE_CLIENTS`. `ServerImpl::Start`
+  creates the first instance with `FILE_FLAG_FIRST_PIPE_INSTANCE` before
+  creating its window; if that fails (`ERROR_ACCESS_DENIED`: another process
+  holds the name) it writes a line with `OutputDebugString` and does not serve
+  (`Start` returns 0, `KaokeServer.exe` exits; no retry loop). Later instances
+  do not use the flag. `PipeServer::Listen` creates the next instance *before*
+  handing a connected one to its thread, and resets (rather than closes) an
+  instance whose client went away, so the server always holds an instance and
+  the name never becomes free while it runs. If a later instance fails with
+  `ERROR_ACCESS_DENIED`, or its owner is not this user, the server stops.
+- **Client**: `CreateFile` asks for `GENERIC_READ | GENERIC_WRITE |
+  READ_CONTROL` with `SECURITY_SQOS_PRESENT | SECURITY_IDENTIFICATION` (the
+  server can identify the client but not impersonate it). Then:
+  1. *Primary check*: the pipe's owner (`GetSecurityInfo(SE_KERNEL_OBJECT,
+     OWNER_SECURITY_INFORMATION)`) must equal the client's `TokenUser` SID
+     (`EqualSid`). Another account cannot set this user's SID as the owner
+     of a pipe it creates (that needs `SeRestorePrivilege`, i.e. an
+     administrator), and all instances of a pipe share the first instance's
+     descriptor, so a name created first by another account fails here.
+     Reading the owner needs only `READ_CONTROL` on the client's own handle,
+     which works for AppContainer and low-integrity clients.
+  2. *Extra check where possible*: `GetNamedPipeServerProcessId` →
+     `OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION)` → `OpenProcessToken` →
+     `TokenUser` must equal the client's. AppContainer clients usually cannot
+     open the server, and medium clients cannot open an elevated server's
+     token; such failures are not treated as a mismatch.
 
-Without `PIPE_REJECT_REMOTE_CLIENTS` the pipe is also reachable over SMB by
-authenticated remote users that the DACL admits (Everyone).
+  If a check fails, or the owner cannot be read, the client closes the handle
+  and does not use the server (fail closed: the IME does nothing in that app).
+  The client also stops waiting for a busy pipe after about 5 s (upstream
+  waited forever), so a squatted, always-busy name cannot hang apps.
 
-### Why it is not changed yet
+### Why the session id is in the name
 
-`FILE_FLAG_FIRST_PIPE_INSTANCE` must be on the first `CreateNamedPipe` only.
-`_ConnectServerPipe` is a shared base-class method with no notion of "first", and
-`Listen` swallows every error and retries immediately, so adding the flag
-mechanically would turn a squatted name into a 100% CPU loop. Doing it properly
-needs new state and new error handling, which cannot be compiled or tested on the
-machine Task 3 ran on.
+The pipe namespace is machine-wide, not per session. When one account is
+logged on in two sessions at once (Windows Server / Remote Desktop Services
+with "Restrict each user to a single session" off), each session runs its own
+`KaokeServer.exe` (the single-instance mutex has no `Global\` prefix, so it is
+per session). With a SID-only name the second server would fail
+`FILE_FLAG_FIRST_PIPE_INSTANCE` and stop, and that session's apps would
+connect to the first session's server: candidate window on the other
+session's desktop, text typed into the wrong session. This is the same user,
+so not a leak to anyone else, but it breaks typing; the session id gives each
+session its own pipe.
 
-### Recommended change (before the first public release; needs a build and a manual test with a UWP/low-integrity app)
+The session id comes from `GetTokenInformation(TokenSessionId)` on the
+process's own token, not `ProcessIdToSessionId`: the latter opens the process
+by id (`PROCESS_QUERY_LIMITED_INFORMATION`), which is an extra access check
+that an AppContainer process may or may not pass, while the token query
+needs only the `TOKEN_QUERY` handle already opened for `TokenUser`. The
+session id is not a security boundary (the owner check is); it only keeps
+sessions apart.
 
-1. **DACL**: replace `(A;;FA;;;WD)` with an ACE for the current user's SID
-   (`OpenProcessToken` → `GetTokenInformation(TokenUser)` → `ConvertSidToStringSid`),
-   keep `SY`, `AC` and the low-integrity label, and use `FILE_GENERIC_READ |
-   FILE_GENERIC_WRITE` instead of `FA` for clients. AppContainer clients must pass
-   both the user-SID check and the `AC` check, so other accounts' apps are still
-   refused. Set `bInheritHandle = FALSE`.
-2. **Server**: pass `FILE_FLAG_FIRST_PIPE_INSTANCE` on the first `CreateNamedPipe`
-   (a member flag set after the first success), add `PIPE_REJECT_REMOTE_CLIENTS`
-   to every instance, and if the first instance fails with `ERROR_ACCESS_DENIED`
-   log it and stop the server instead of retrying.
-3. **Client (TSF)**: after `CreateFile` succeeds, call
-   `GetNamedPipeServerProcessId`, open that process, and check that its token
-   user SID (and session id) equal the client's; otherwise disconnect. This is the
-   only check that stops a squatter that got the name first.
-4. **Name**: build the prefix from the user SID (and session id) instead of
-   `GetUserName()`. `WEASEL_IPC_PIPE_NAME` (the frozen last component) does not
-   change; the pipe name is runtime-only, so this can change in any release as
-   long as the DLL and server of one release agree.
+Kaoke has never been released, so the name change needs no compatibility
+handling. The TSF DLL and `KaokeServer.exe` of one build must agree on it,
+which they do because both call `GetPipeName()`.
+
+### What is still possible
+
+- **An administrator** can do anything (take ownership, set any owner with
+  `SeRestorePrivilege`, inject into processes); out of scope.
+- **Denial of service by another account**: it can create the name while
+  this user's `KaokeServer.exe` is not running (e.g. before it starts at
+  sign-in). The server then refuses to serve and every client refuses that
+  pipe: the IME stops working for this user, but no text reaches the squatter.
+- **This user's own sandboxed processes**: the descriptor gives `FA`, which
+  includes `FILE_CREATE_PIPE_INSTANCE`, to this user, to `AC` and (through the
+  low label) to low-integrity processes. A compromised low-integrity or
+  AppContainer process of the *same* user may be able to add a server
+  instance and receive keystrokes typed in this user's other apps; the
+  owner and token-user checks cannot tell it apart, because it is the same
+  user. This is not "another account" and the descriptor is the one Task 8
+  required, but a follow-up could narrow it: give `AC` and low integrity
+  only `FILE_GENERIC_READ | FILE_WRITE_DATA | FILE_WRITE_ATTRIBUTES` (no
+  `FILE_APPEND_DATA` = `FILE_CREATE_PIPE_INSTANCE`), have the client ask for
+  exactly those rights instead of `GENERIC_WRITE`, and test with a Store app.
+- **Manual tests** (`docs/testing/manual-install-test.md` sections 3, 8, 9)
+  are what prove that UWP/Store apps, low-integrity apps and an elevated
+  server still work and that a second account is refused; CI only compiles.
+
+Until Task 8 is done and those manual tests pass, no `v*` tag and no GitHub
+Release may be created (`docs/release/update-signing.md`).

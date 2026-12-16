@@ -7,6 +7,19 @@ WinSparkle จะติดตั้งอัปเดตก็ต่อเมื
 ขั้นตอนนี้ **เจ้าของโปรเจกต์ทำเองบนเครื่องของตัวเอง** ห้ามให้ผู้อื่น (รวมถึง Claude หรือ
 subagent ใด ๆ) สร้าง เห็น หรือถือ private key ส่งต่อได้เฉพาะ public key
 
+## เงื่อนไขก่อนออก release ใด ๆ
+
+**ห้ามสร้างแท็ก `v*` หรือ GitHub Release ใด ๆ** จนกว่า:
+
+1. Task 8 (ปิดช่องโหว่ named pipe, ดู "IPC security" ใน `docs/identity.md`) เสร็จ
+   และ CI เขียวบน commit ที่จะออก
+2. ทำ `docs/testing/manual-install-test.md` ครบทุกข้อ **รวมข้อ 8 (แอป UWP/Store
+   ยังพิมพ์ได้) และข้อ 9 (บัญชีที่สองบนเครื่องเดียวกันเชื่อมต่อ pipe ไม่ได้)** และผ่าน
+   บน Windows 10 และ Windows 11
+
+ก่อนหน้านั้น ข้อความที่ผู้ใช้พิมพ์อาจไปถึงบัญชีอื่นบนเครื่องเดียวกันได้ (pipe ของ Weasel
+ต้นฉบับเปิดให้ Everyone) จึงห้ามแจกตัวติดตั้งให้ผู้ใช้ทุกช่องทาง ไม่ใช่แค่ GitHub Release
+
 ## สถานะตอนนี้
 
 - `WeaselServer.rc` ยังมี `EdDSAPub EDDSA {"KAOKE_EDDSA_PUBLIC_KEY_PLACEHOLDER"}`
@@ -44,17 +57,22 @@ subagent ใด ๆ) สร้าง เห็น หรือถือ private 
 
 1. เปิด https://github.com/panngeun6531/kaoke-typing/settings/environments → **New environment**
    ตั้งชื่อ `release`
+   (ทำข้อนี้ **ก่อน** push แท็ก `v*` ครั้งแรก: ถ้า push แท็กก่อน GitHub จะสร้าง environment
+   `release` ให้เองแบบ **ไม่มี** required reviewer และไม่จำกัดแท็ก job `release` ยัง fail
+   เพราะไม่มี secret แต่ต้องกลับมาตั้งค่าข้อ 2–3 ให้ environment นั้นก่อนใช้จริง)
 2. เปิด **Required reviewers** แล้วใส่ชื่อตัวเอง (job `release` จะรอให้กดอนุมัติก่อนทำงานทุกครั้ง)
 3. ใน **Deployment branches and tags** เลือก **Selected branches and tags** แล้วเพิ่มกฎ
    แท็ก `v*` เพื่อให้เฉพาะแท็กเวอร์ชันใช้ environment นี้ได้
 
 ## 3. ใส่ private key เป็น secret
 
-ใส่ทั้งเนื้อไฟล์เป็น secret ของ environment `release` (ไม่ใช่ secret ของ repo):
+ใส่ทั้งเนื้อไฟล์เป็น secret ของ environment `release` (ไม่ใช่ secret ของ repo)
+โดยส่งผ่าน stdin ไม่ใช้ `--body` เพื่อไม่ให้ private key ไปอยู่ใน command line ของโปรเซส
+(ซึ่งโปรแกรมอื่นและ log ของระบบอ่านได้):
 
 ```powershell
-gh secret set WINSPARKLE_EDDSA_PRIVATE_KEY --env release --repo panngeun6531/kaoke-typing `
-  --body (Get-Content -Raw .\kaoke-eddsa-private.key)
+Get-Content -Raw .\kaoke-eddsa-private.key |
+  gh secret set WINSPARKLE_EDDSA_PRIVATE_KEY --env release --repo panngeun6531/kaoke-typing
 ```
 
 หรือทางหน้าเว็บ: environment `release` → **Add environment secret** → ชื่อ
@@ -72,9 +90,15 @@ gh secret set WINSPARKLE_EDDSA_PRIVATE_KEY --env release --repo panngeun6531/kao
 
 ## 5. ออก release
 
-1. ตรวจว่า CI บน `main` เขียว และทำ `docs/testing/manual-install-test.md` ครบ
+1. ตรวจว่า CI บน `main` เขียว ทำ `docs/testing/manual-install-test.md` ครบ และผ่าน
+   "เงื่อนไขก่อนออก release ใด ๆ" ด้านบน
 2. `git tag v<a.b.c>` แล้ว `git push origin v<a.b.c>` (แท็กต้องเป็นรูป `v1.2.3` เท่านั้น
    รูปอื่น job `build` จะ fail)
+   - **แท็กแรกต้องเป็น `v0.1.1` หรือสูงกว่า** build ที่ไม่ใช่แท็กมี file version
+     `0.1.0.<run number>` ส่วนแท็ก `v<a.b.c>` ได้ `a.b.c.0` (ใช้เป็น `sparkle:version`)
+     ถ้าใช้ `v0.1.0` จะได้ `0.1.0.0` ซึ่งต่ำกว่า dev build ทุกตัว WinSparkle บนเครื่องที่ลง
+     dev build ไว้จะไม่เห็นว่าเป็นรุ่นใหม่ กฎทั่วไป: แท็กใหม่ต้องมากกว่า `0.1.0.<run>` ทุกตัวที่
+     แจกออกไปแล้ว และมากกว่าแท็กก่อนหน้า
 3. job `build` สร้างตัวติดตั้งรุ่น `a.b.c` จากนั้น job `release` รออนุมัติ กด **Approve**
 4. job `release` ตรวจ SHA-256 ของ artifact เซ็น ตรวจลายเซ็น สร้าง `appcast.xml`
    แล้ว publish GitHub Release ที่มีตัวติดตั้ง `appcast.xml` และ `SHA256SUMS`

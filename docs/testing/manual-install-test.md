@@ -5,8 +5,9 @@
 (x64 ทั้งคู่; ถ้ามีเครื่อง Windows 11 ARM64 หรือ Windows 10 32 บิต ให้ทำข้อ 1–3 เพิ่ม)
 แล้วกรอกตารางผลท้ายไฟล์ลงใน PR
 
-ควรใช้ VM ที่ทำ snapshot ไว้ก่อนเริ่ม เพราะต้องติดตั้งและถอนหลายรอบ และหัวข้อ 4
-ต้องมี Weasel ตัวจริงติดตั้งอยู่
+ควรใช้ VM ที่ทำ snapshot ไว้ก่อนเริ่ม เพราะต้องติดตั้งและถอนหลายรอบ หัวข้อ 4
+ต้องมี Weasel ตัวจริงติดตั้งอยู่ และหัวข้อ 9 ต้องมีบัญชีผู้ใช้ local บัญชีที่สอง
+(ผู้ใช้ทั่วไป ไม่ใช่ admin) บนเครื่องเดียวกัน
 
 ค่าที่ใช้ตรวจ (จาก `docs/identity.md`):
 
@@ -21,7 +22,10 @@
 | ค่าภาษาลาว | `0454:{BCE10CA4-3B61-4005-93F9-B6C972C7C62E}{3B20938B-F624-47A1-B56B-490C9ADEAEB4}` |
 | Log | `%TEMP%\rime.kaoke` |
 
-คำสั่ง PowerShell ที่ใช้บ่อย (เปิด PowerShell แบบ **Run as administrator**):
+คำสั่ง PowerShell ที่ใช้บ่อย เปิด PowerShell **แบบปกติ (ไม่ใช่ Run as administrator)**
+ในบัญชีที่ sign in อยู่ คำสั่ง 1) และ 2) อ่านค่าของ *ผู้ใช้ที่รันคำสั่ง* (HKCU และรายการภาษา)
+ถ้ารันแบบ elevated ด้วยบัญชี admin อื่น (เช่น ผู้ใช้ทั่วไปที่ UAC ถามรหัส admin)
+จะได้ค่าของบัญชี admin นั้นแทน ส่วนคำสั่ง 3) และ 4) ไม่ต้องใช้สิทธิ์ admin เช่นกัน:
 
 ```powershell
 $tip = '0454:{BCE10CA4-3B61-4005-93F9-B6C972C7C62E}{3B20938B-F624-47A1-B56B-490C9ADEAEB4}'
@@ -160,6 +164,119 @@ $p.ExitCode   # ต้องเป็น 0
 - [ ] `%AppData%\KaokeTyping` **ยังอยู่** (ข้อมูลผู้ใช้ไม่ถูกลบ)
 - [ ] หลัง restart: ไม่มี KaokeServer เริ่มเอง และไม่มีหน้าต่าง error ใด ๆ
 
+## 8. แอป UWP/Store และแอปสิทธิ์ต่ำยังพิมพ์ได้ (Task 8)
+
+Task 8 เปลี่ยนสิทธิ์ของ named pipe ระหว่าง `kaoke*.dll` (โหลดในทุกแอป) กับ KaokeServer
+ให้เหลือเฉพาะผู้ใช้คนนั้น และให้ client ตรวจเจ้าของ pipe ก่อนใช้ แอป Store รันใน
+AppContainer ซึ่งมีสิทธิ์น้อยกว่าแอปปกติ ข้อนี้พิสูจน์ว่ายังใช้ได้ (CI พิสูจน์ไม่ได้ เพราะแค่ compile)
+
+ทำหลังติดตั้งแบบปกติ (ข้อ 2) **โดยยังไม่ sign out** ตัวติดตั้งเริ่ม KaokeServer จากโปรเซสที่
+elevated จึงเป็นกรณี "server elevated" ไปพร้อมกัน
+
+- [ ] Task Manager → Details → คลิกขวาหัวคอลัมน์ → Select columns → เปิด **Elevated**
+  จดว่า `KaokeServer.exe` เป็น Elevated = Yes หรือ No
+- [ ] เลือก ລາວ / Kaoke Typing แล้วพิมพ์ `sabaidi` ได้ ສະບາຍດີ ในแอปต่อไปนี้:
+  - [ ] Sticky Notes (แอป Store)
+  - [ ] ช่องค้นหาใน Microsoft Store
+  - [ ] ช่องค้นหาของ Start menu / Windows Search
+  - [ ] Notepad ที่เปิดแบบ **Run as administrator** (client elevated)
+  - [ ] Notepad แบบปกติ (ซ้ำข้อ 3 แต่ตอนที่ server ยัง elevated)
+- [ ] sign out แล้ว sign in ใหม่ (KaokeServer เริ่มใหม่แบบไม่ elevated จาก Run key)
+  จด Elevated อีกครั้ง แล้วพิมพ์ในแอปทั้งหมดข้างบนซ้ำ ต้องได้ผลเหมือนกัน
+- [ ] (ถ้าทำได้) แอปสิทธิ์ต่ำ (low integrity): คัดลอก `C:\Windows\System32\notepad.exe`
+  ไปไว้ใน `C:\lowtest\` แล้วรันใน PowerShell แบบ admin:
+  `icacls C:\lowtest\notepad.exe /setintegritylevel Low` จากนั้นเปิด `C:\lowtest\notepad.exe`
+  แบบปกติ ตรวจใน Process Explorer หรือ Task Manager (คอลัมน์ Integrity level ถ้ามี)
+  ว่าเป็น Low แล้วพิมพ์ `sabaidi` ต้องได้ ສະບາຍດີ (ถ้ามันเปิด Notepad แบบใหม่จาก Store แทน
+  ให้จดไว้และข้าม)
+- [ ] ระหว่างทดสอบ ไม่มีแอปค้าง (ถ้า IME เชื่อมต่อไม่ได้ แอปอาจหน่วงได้ไม่เกินราว 5 วินาที
+  ต่อครั้ง ถ้าค้างนานกว่านั้นถือว่าไม่ผ่าน)
+
+ถ้าแอป Store พิมพ์ไม่ได้แต่ Notepad พิมพ์ได้ แปลว่าการตรวจเจ้าของ pipe หรือ ACE `AC`
+ใช้ไม่ได้ใน AppContainer: ห้ามออก release และแจ้ง controller พร้อมผลข้อ 9 ขั้นที่ 1 (ชื่อ pipe และ SDDL)
+
+## 9. บัญชีที่สองบนเครื่องเดียวกันเชื่อมต่อ pipe ไม่ได้ (Task 8)
+
+ใช้ **Windows PowerShell 5.1** (`powershell.exe` ไม่ใช่ `pwsh`) เพราะคำสั่งสร้าง pipe
+ข้างล่างใช้ .NET Framework ให้บัญชีหลักที่ติดตั้ง Kaoke Typing คือ **A** และบัญชีที่สอง
+(ผู้ใช้ทั่วไป) คือ **B** เช่น สร้างด้วย PowerShell แบบ admin:
+`net user kaoketest2 <รหัสผ่าน> /add`
+
+1. **หาชื่อ pipe** (ใน session ของ A, PowerShell ปกติ ขณะ KaokeServer ทำงาน):
+
+   ```powershell
+   Get-ChildItem \\.\pipe\ | Where-Object Name -like 'KaokeTypingNamedPipe_*' | Select-Object -ExpandProperty Name
+   whoami /user        # SID ของ A
+   (Get-Process -Id $PID).SessionId
+   ```
+
+   - [ ] มีชื่อเดียว รูป `KaokeTypingNamedPipe_<SID ของ A>_<session id>` ตรงกับสองค่าข้างบน
+   - [ ] **ไม่มี** pipe ชื่อเก่า `\\.\pipe\<ชื่อผู้ใช้>\KaokeTypingNamedPipe`
+   - [ ] (ถ้าคำสั่งใช้ได้) `(Get-Acl "\\.\pipe\<ชื่อ pipe>").Sddl` ขึ้นต้นด้วย `O:<SID ของ A>`
+     มี `(A;;FA;;;SY)`, `(A;;FA;;;<SID ของ A>)`, `(A;;FA;;;AC)` และ **ไม่มี** `WD` (Everyone)
+
+2. **B เชื่อมต่อ pipe ของ A ไม่ได้** ขณะ KaokeServer ของ A ทำงาน ในหน้าต่างของ A เปิด
+   PowerShell เป็น B: `runas /user:kaoketest2 powershell.exe` (ทำซ้ำอีกรอบแบบสลับผู้ใช้:
+   Start → ชื่อผู้ใช้ → Switch user → sign in เป็น B ขณะ A ยัง sign in อยู่) แล้วรัน:
+
+   ```powershell
+   $name = 'KaokeTypingNamedPipe_<SID ของ A>_<session id>'   # จากขั้นที่ 1 ไม่ต้องมี \\.\pipe\
+   function Show-Error($err) { $e = $err.Exception; while ($e.InnerException) { $e = $e.InnerException }; "$($e.GetType().FullName): $($e.Message)" }
+   $c = New-Object System.IO.Pipes.NamedPipeClientStream('.', $name, [System.IO.Pipes.PipeDirection]::InOut)
+   try { $c.Connect(3000); 'CONNECTED: ไม่ผ่าน' } catch { Show-Error $_ } finally { $c.Dispose() }
+   # B สร้าง instance เพิ่มให้ pipe ของ A ก็ไม่ได้:
+   try { $s = New-Object System.IO.Pipes.NamedPipeServerStream($name, 'InOut', -1, 'Message'); 'CREATED: ไม่ผ่าน'; $s.Dispose() }
+   catch { Show-Error $_ }
+   ```
+
+   - [ ] การเชื่อมต่อได้ `System.UnauthorizedAccessException` (Access to the path is denied)
+     ไม่ใช่ `CONNECTED` และไม่ใช่ timeout
+   - [ ] การสร้าง instance ได้ `System.UnauthorizedAccessException` ไม่ใช่ `CREATED`
+
+3. **B แย่งชื่อไว้ก่อน (squatting) ตอน KaokeServer ของ A ไม่ทำงาน**
+   1. ใน session ของ A: `& 'C:\Program Files\KaokeTyping\KaokeServer.exe' /q`
+      แล้ว `Get-Process KaokeServer` ต้องไม่เจอ และคำสั่งในขั้นที่ 1 ไม่เจอ pipe
+   2. ใน PowerShell ของ B (runas หรือ session ของ B) สร้าง pipe ชื่อเดียวกันที่ให้
+      Everyone เข้าได้ (กรณีที่อันตรายที่สุด) แล้วรับการเชื่อมต่อไปเรื่อย ๆ (หยุดด้วย Ctrl+C)
+      สคริปต์สร้าง instance ถัดไปก่อนปิดอันเดิม ชื่อจึงไม่ว่างระหว่างรอบ:
+
+      ```powershell
+      $name = 'KaokeTypingNamedPipe_<SID ของ A>_<session id>'
+      $ps = New-Object System.IO.Pipes.PipeSecurity
+      $everyone = New-Object System.Security.Principal.SecurityIdentifier([System.Security.Principal.WellKnownSidType]::WorldSid, $null)
+      $ps.AddAccessRule((New-Object System.IO.Pipes.PipeAccessRule($everyone, 'FullControl', 'Allow')))
+      function New-Squat { New-Object System.IO.Pipes.NamedPipeServerStream($name, 'InOut', -1, 'Message', 'None', 4096, 4096, $ps) }
+      $s = New-Squat
+      while ($true) {
+        'waiting'; $s.WaitForConnection(); "client connected $(Get-Date -Format T)"
+        $next = New-Squat
+        $buf = New-Object byte[] 4096
+        try { $n = $s.Read($buf, 0, $buf.Length); "read $n bytes" } catch { $_.Exception.Message }
+        $s.Dispose(); $s = $next
+      }
+      ```
+
+   3. ใน session ของ A เริ่ม `& 'C:\Program Files\KaokeTyping\KaokeServer.exe'`
+      - [ ] KaokeServer ออกเองภายในไม่กี่วินาที (`Get-Process KaokeServer` ไม่เจอ) ไม่มีไอคอนในถาด
+        (ถ้ามี Sysinternals DebugView จะเห็นบรรทัด
+        `KaokeServer: cannot create the first instance of the IPC pipe ... (error 5)`)
+      - [ ] หน้าต่างของ B ขึ้น `client connected` หนึ่งครั้ง (KaokeServer ลองเชื่อมต่อเพื่อดูว่ามี
+        server เก่าทำงานอยู่หรือไม่) ตามด้วย `read 0 bytes` หรือ error เรื่อง pipe ถูกปิด
+   4. ใน session ของ A เปิด Notepad เลือก Kaoke Typing แล้วพิมพ์ `sabaidi`
+      - [ ] IME ไม่ทำงาน (ไม่มีกล่องตัวเลือก) และ Notepad ไม่ค้างเกินราว 5 วินาที
+      - [ ] หน้าต่างของ B อาจขึ้น `client connected` แต่ทุกครั้งต้องตามด้วย `read 0 bytes`
+        หรือ error เรื่อง pipe ถูกปิด **ห้ามได้จำนวนไบต์มากกว่า 0** (แปลว่าข้อมูลจาก IME ไปถึง B)
+      - [ ] สลับไปแอปอื่น (Sticky Notes, Word) แล้วกลับมาพิมพ์อีกหลายครั้ง ผลต้องเหมือนเดิมทุกครั้ง
+   5. ปิด PowerShell ของ B (ชื่อ pipe จะว่าง) แล้วใน session ของ A เริ่ม KaokeServer
+      ใหม่ (หรือ sign out / sign in) และพิมพ์ใน Notepad ได้ตามปกติ
+
+4. **สองบัญชีใช้พร้อมกันได้**: sign in ทั้ง A และ B (สลับผู้ใช้) KaokeServer ของแต่ละคน
+   ทำงานแยกกัน
+   - [ ] ในแต่ละ session `Get-ChildItem \\.\pipe\ | Where-Object Name -like 'KaokeTypingNamedPipe_*'`
+     เห็นสองชื่อ ต่างกันที่ SID (คนละ session id ด้วย)
+   - [ ] ทั้ง A และ B พิมพ์ `sabaidi` ใน Notepad ของตัวเองได้ และกล่องตัวเลือกขึ้นใน session
+     ของตัวเองเท่านั้น
+
 ## ผลการทดสอบ (กรอกแล้วแปะใน PR)
 
 | ข้อ | Windows 10 x64 (build ...) | Windows 11 x64 (build ...) | หมายเหตุ |
@@ -175,5 +292,11 @@ $p.ExitCode   # ต้องเป็น 0
 | 6 `/S` exit 0 ไม่มีหน้าต่างค้าง | | | |
 | 7 ถอนขณะใช้งาน: ไม่มี service/โปรเซส/รายการลาว | | | |
 | 7 lo-LA ค้างใน `Get-WinUserLanguageList` หรือไม่ | | | |
+| 8 Sticky Notes / Store / Start search / Notepad admin, server elevated และไม่ elevated | | | |
+| 8 แอป low integrity (ถ้าทำได้) | | | |
+| 9 ชื่อ pipe มี SID + session, SDDL ไม่มี `WD` | | | |
+| 9 B เชื่อมต่อ/สร้าง instance ไม่ได้ (runas และสลับผู้ใช้) | | | |
+| 9 B แย่งชื่อ: KaokeServer ไม่เริ่ม, B อ่านได้ 0 ไบต์, แอปไม่ค้าง | | | |
+| 9 A และ B ใช้พร้อมกันได้ | | | |
 
 แนบ log จาก `%TEMP%\rime.kaoke` ถ้าข้อใดไม่ผ่าน

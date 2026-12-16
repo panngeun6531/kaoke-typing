@@ -224,7 +224,7 @@ def test_repo_weasel_yaml_uses_lao_fonts():
     style = text[text.index("\nstyle:"):]
     for key in ("font_face", "label_font_face", "comment_font_face"):
         m = re.search(rf"^  {key}:[ \t]*(.*?)[ \t]*$", style, re.MULTILINE)
-        assert m and m.group(1) == '"Phetsarath OT, Leelawadee UI"', key
+        assert m and m.group(1) == '"Phetsarath OT, Leelawadee UI, Lao UI"', key
 
 
 THIRD_PARTY = {"NOTICE.txt", "librime-LICENSE.txt", "Boost-LICENSE_1_0.txt",

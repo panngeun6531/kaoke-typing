@@ -229,7 +229,22 @@ def test_repo_weasel_yaml_uses_lao_fonts():
 
 THIRD_PARTY = {"NOTICE.txt", "librime-LICENSE.txt", "Boost-LICENSE_1_0.txt",
                "WinSparkle-COPYING.txt", "WinSparkle-expat-COPYING.txt",
-               "rime-prelude-LICENSE.txt"}
+               "rime-prelude-LICENSE.txt",
+               # inside rime.dll and WinSparkle.dll (Task 7 m5, fix wave I3)
+               "yaml-cpp-LICENSE.txt",
+               "leveldb-LICENSE.txt",
+               "glog-COPYING.txt",
+               "marisa-trie-COPYING.txt",
+               "OpenCC-LICENSE.txt",
+               "RapidJSON-license.txt",
+               "darts-clone-COPYING.txt",
+               "librime-lua-LICENSE.txt",
+               "Lua-LICENSE.txt",
+               "librime-predict-LICENSE.txt",
+               "wxWidgets-licence.txt",
+               "OpenSSL-LICENSE.txt",
+               "ed25519-license.txt",
+}
 
 
 def test_repo_has_third_party_licences():
@@ -248,3 +263,20 @@ def test_prepare_ships_third_party_licences(tmp_path, monkeypatch):
     for n in THIRD_PARTY:
         assert ((out / "licenses" / "third_party" / n).read_bytes()
                 == (prepare_data.THIRD_PARTY / n).read_bytes())
+
+
+def test_notice_names_every_licence_file_and_the_lua_in_rime_dll():
+    """NOTICE.txt points at each licence file it relies on, and lists what
+    rime.dll contains (Lua 5.4.7 through librime-lua, I3) and what
+    WinSparkle.dll contains."""
+    notice = (prepare_data.THIRD_PARTY / "NOTICE.txt").read_text(encoding="utf-8")
+    for n in THIRD_PARTY - {"NOTICE.txt"}:
+        assert n in notice, n
+    for name in ("yaml-cpp", "LevelDB", "glog", "marisa-trie", "OpenCC", "Lua 5.4.7",
+                 "librime-lua", "librime-predict", "librime-octagram", "wxWidgets", "OpenSSL",
+                 "Expat", "ed25519", "Uncertainty"):
+        assert name in notice, name
+    assert "Copyright (C) 1994-2024 Lua.org, PUC-Rio." in (
+        prepare_data.THIRD_PARTY / "Lua-LICENSE.txt").read_text(encoding="utf-8")
+    assert "Apache License" in (prepare_data.THIRD_PARTY / "OpenCC-LICENSE.txt").read_text(
+        encoding="utf-8")

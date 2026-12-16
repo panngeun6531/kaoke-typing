@@ -497,9 +497,10 @@ librime-lua (hchunhui, `e3912a4`), librime-octagram (lotem, `dfcc151`) and libri
 (2026-12-16) with `rime_get_api()->find_module()`: `lua`, `octagram` and `predict` are
 found (a made-up name is not), and the DLL contains Lua 5.4.7 (`"Lua 5.4.7"`,
 `"Copyright (C) 1994-2024 Lua.org, PUC-Rio"`, `lua_translator`, `lua_processor`). The
-x86 archive could not be unpacked locally (no 7-Zip on the dev machine); it comes from
-the same release build with the same `version-info.txt`, and the CI "Get librime" step
-prints the Lua version found in each `rime.dll`.
+x86 archive could not be unpacked locally (no 7-Zip on the dev machine); the CI "Get
+librime" step, added for this, prints each archive's `version-info.txt` and the Lua
+version in each `rime.dll`: run 49732825363 shows the same three plugins and
+`Lua 5.4.7` with `lua_translator` for both x86 and x64.
 
 Kaoke's schema uses none of the plugins, and Lua code only runs if a schema in the
 user's folder asks for `lua_*` components. They still ship, so their licences are in

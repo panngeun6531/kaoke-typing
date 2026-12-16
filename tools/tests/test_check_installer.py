@@ -16,6 +16,19 @@ GOOD = [
     "data/licenses/third_party/WinSparkle-COPYING.txt",
     "data/licenses/third_party/WinSparkle-expat-COPYING.txt",
     "data/licenses/third_party/rime-prelude-LICENSE.txt",
+    "data/licenses/third_party/yaml-cpp-LICENSE.txt",
+    "data/licenses/third_party/leveldb-LICENSE.txt",
+    "data/licenses/third_party/glog-COPYING.txt",
+    "data/licenses/third_party/marisa-trie-COPYING.txt",
+    "data/licenses/third_party/OpenCC-LICENSE.txt",
+    "data/licenses/third_party/RapidJSON-license.txt",
+    "data/licenses/third_party/darts-clone-COPYING.txt",
+    "data/licenses/third_party/librime-lua-LICENSE.txt",
+    "data/licenses/third_party/Lua-LICENSE.txt",
+    "data/licenses/third_party/librime-predict-LICENSE.txt",
+    "data/licenses/third_party/wxWidgets-licence.txt",
+    "data/licenses/third_party/OpenSSL-LICENSE.txt",
+    "data/licenses/third_party/ed25519-license.txt",
 ]
 
 
@@ -43,7 +56,9 @@ def test_forbidden_files_fail(bad):
     assert problems and all(bad in p for p in problems)
 
 
-@pytest.mark.parametrize("required", ["kaokeARM64X.dll", "data/weasel.yaml",
+@pytest.mark.parametrize("required", ["kaokeARM64X.dll", "kaokeARM.dll", "data/weasel.yaml",
+                                      "data/licenses/third_party/Lua-LICENSE.txt",
+                                      "data/licenses/third_party/OpenCC-LICENSE.txt",
                                       "data/licenses/third_party/Boost-LICENSE_1_0.txt"])
 def test_missing_required_file_fails(required):
     paths = [p for p in GOOD if p != required]

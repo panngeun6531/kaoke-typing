@@ -21,7 +21,7 @@ from pathlib import Path
 
 REQUIRED = {
     # binaries (installer/kaoke.nsi)
-    "kaoke.dll", "kaokex64.dll", "kaokearm64.dll", "kaokearm64x.dll",
+    "kaoke.dll", "kaokex64.dll", "kaokearm.dll", "kaokearm64.dll", "kaokearm64x.dll",
     "kaokeserver.exe", "kaokedeployer.exe", "kaokesetup.exe", "rime.dll", "winsparkle.dll",
     # RIME data (installer/prepare_data.py)
     "lao_karaoke.schema.yaml", "lao_karaoke.dict.yaml",
@@ -30,6 +30,20 @@ REQUIRED = {
     # licences
     "license", "licenses.md", "notice.txt", "librime-license.txt", "boost-license_1_0.txt",
     "winsparkle-copying.txt", "winsparkle-expat-copying.txt", "rime-prelude-license.txt",
+    # what rime.dll and WinSparkle.dll contain (installer/third_party/NOTICE.txt)
+    "yaml-cpp-license.txt",
+    "leveldb-license.txt",
+    "glog-copying.txt",
+    "marisa-trie-copying.txt",
+    "opencc-license.txt",
+    "rapidjson-license.txt",
+    "darts-clone-copying.txt",
+    "librime-lua-license.txt",
+    "lua-license.txt",
+    "librime-predict-license.txt",
+    "wxwidgets-licence.txt",
+    "openssl-license.txt",
+    "ed25519-license.txt",
 }
 FORBIDDEN_NAMES = {
     "rime-install.bat", "rime-install-config.bat", "install.bat", "uninstall.bat", "install.nsi",

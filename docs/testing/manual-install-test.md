@@ -229,21 +229,23 @@ Task 8 เปลี่ยนสิทธิ์ของ named pipe ระหว�
 AppContainer ซึ่งมีสิทธิ์น้อยกว่าแอปปกติ ข้อนี้พิสูจน์ว่ายังใช้ได้ (CI พิสูจน์ไม่ได้ เพราะแค่ compile)
 
 ทำหลังติดตั้งแบบปกติ (ข้อ 2) ตัวติดตั้งเริ่ม KaokeServer แบบ**ไม่** elevated แล้ว (fix wave)
-กรณี "server elevated" จึงต้องเริ่มเอง: ใน PowerShell แบบ **Run as administrator** (บัญชีเดียวกับ
-ที่ sign in อยู่) รัน `& 'C:\Program Files\KaokeTyping\KaokeServer.exe'` (ตัวใหม่ขอให้ตัวเดิมออก
-แล้วทำงานแทน)
+ตั้งแต่ Pass B (L1) KaokeServer ไม่ทำงานแบบ elevated อีกแล้ว: ถ้าเริ่มแบบ elevated มันจะเริ่มตัวเอง
+ใหม่ผ่าน Explorer แบบไม่ elevated แล้วออก ทดสอบดังนี้: ใน PowerShell แบบ **Run as administrator**
+(บัญชีเดียวกับที่ sign in อยู่) รัน `& 'C:\Program Files\KaokeTyping\KaokeServer.exe'`
 
 - [ ] Task Manager → Details → คลิกขวาหัวคอลัมน์ → Select columns → เปิด **Elevated**
-  จดว่า `KaokeServer.exe` เป็น Elevated = Yes (หลังเริ่มจาก PowerShell admin)
+  หลังเริ่มจาก PowerShell admin ราว 5 วินาที มี `KaokeServer.exe` **ตัวเดียว** และ Elevated = **No**
+  (ตัวที่ elevated เริ่มตัวใหม่ผ่าน Explorer แล้วออกเอง ตัวใหม่ขอให้ตัวเดิมออกแล้วทำงานแทน)
 - [ ] เลือก ລາວ / Kaoke Typing แล้วพิมพ์ `sabaidi` ได้ ສະບາຍດີ ในแอปต่อไปนี้:
   - [ ] Sticky Notes (แอป Store)
   - [ ] ช่องค้นหาใน Microsoft Store
   - [ ] ช่องค้นหาของ Start menu / Windows Search
   - [ ] Notepad ที่เปิดแบบ **Run as administrator** (client elevated)
-  - [ ] Notepad แบบปกติ (ซ้ำข้อ 3 แต่ตอนที่ server ยัง elevated)
+  - [ ] Notepad แบบปกติ
 - [ ] sign out แล้ว sign in ใหม่ (KaokeServer เริ่มใหม่แบบไม่ elevated จาก Run key)
   จด Elevated อีกครั้ง แล้วพิมพ์ในแอปทั้งหมดข้างบนซ้ำ ต้องได้ผลเหมือนกัน
-- [ ] (ถ้าทำได้) แอปสิทธิ์ต่ำ (low integrity): คัดลอก `C:\Windows\System32\notepad.exe`
+- [ ] (ถ้าทำได้) แอปสิทธิ์ต่ำ (low integrity) ขณะที่ KaokeServer ทำงานอยู่แล้ว (กรณีที่แอป
+  low integrity เปิดก่อน server อยู่ในข้อ 13D): คัดลอก `C:\Windows\System32\notepad.exe`
   ไปไว้ใน `C:\lowtest\` แล้วรันใน PowerShell แบบ admin:
   `icacls C:\lowtest\notepad.exe /setintegritylevel Low` จากนั้นเปิด `C:\lowtest\notepad.exe`
   แบบปกติ ตรวจใน Process Explorer หรือ Task Manager (คอลัมน์ Integrity level ถ้ามี)
@@ -454,6 +456,105 @@ handle แบบเข้มงวด) ล่มด้วย `0xC0000008` แล
      `%LOCALAPPDATA%\CrashDumps\SearchHost.exe.*.dmp` ถ้ามี
 7. ทำซ้ำข้อ 1-6 กับ Sticky Notes และช่องค้นหาใน Settings (แอป AppContainer อื่น)
 
+## 13. ความปลอดภัยของ IPC (Pass B: H1, M1, M2, M3, L1, L2, L5, T7)
+
+Pass B แก้ฝั่ง server ของ pipe: session ของ RIME ผูกกับการเชื่อมต่อ (connection) ที่สร้างมัน
+(แอปหนึ่งอ่านหรือส่งแป้นเข้า session ของแอปอื่นไม่ได้), แต่ละการเชื่อมต่อมี buffer ของตัวเอง
+(คำตอบของแอปหนึ่งไม่ไปโผล่ในอีกแอป), คำสั่งควบคุม (ปิด server, maintenance, เมนูถาด) ไม่รับจากแอป
+Store/low integrity, KaokeServer ที่เริ่มแบบ low integrity ออกทันที และที่เริ่มแบบ elevated ส่งต่อให้
+Explorer เริ่มแบบไม่ elevated CI แค่ compile ข้อนี้คือสิ่งเดียวที่พิสูจน์ว่าพฤติกรรมถูก ทำบน build
+ใหม่หลังติดตั้งแบบปกติ (ข้อ 2) ถ้ามี DebugView (Sysinternals) ให้เปิดไว้ระหว่างทดสอบ (เปิด Capture
+Global Win32 ไม่ต้อง) และจดบรรทัดที่ขึ้นต้นด้วย `KaokeServer:` หรือ `KaokeDeployer:`
+
+**A. สองแอปพิมพ์พร้อมกัน (H1, M1)**
+
+1. เปิด Notepad สองหน้าต่าง (หรือ Notepad กับ WordPad/Chrome) วางข้างกัน เลือก Kaoke Typing ทั้งสอง
+2. พิมพ์ `sabai` ในหน้าต่างแรกโดย**ยังไม่กด Space** แล้วคลิกไปหน้าต่างที่สอง พิมพ์ `khopjai` แล้วกด Space
+   - [ ] หน้าต่างที่สองได้คำของ `khopjai` เท่านั้น ไม่มีตัวอักษรของ `sabai` ปน
+3. กลับไปหน้าต่างแรก กด Space
+   - [ ] ได้คำของ `sabai` (หรือ composition เดิมยังอยู่) ไม่มีของ `khopjai` ปน
+4. สลับพิมพ์เร็ว ๆ ระหว่างสองหน้าต่างประมาณ 1 นาที (คำละ 2-3 ตัวอักษรแล้วสลับ) ใช้ทั้ง
+   Space, Enter, Backspace, ลูกศรเลือกคำ และ Shift สลับ ABC
+   - [ ] ข้อความในแต่ละหน้าต่างมาจากแป้นที่กดในหน้าต่างนั้นเท่านั้น ไม่มีคำโผล่ข้ามหน้าต่าง
+   - [ ] กล่องตัวเลือกแสดงตรงหน้าต่างที่กำลังพิมพ์เสมอ แป้นไม่หาย แอปไม่ค้าง
+5. ปิดหน้าต่างแรกทั้งที่ยังมี composition ค้าง (ไม่กด Space) แล้วพิมพ์ต่อในหน้าต่างที่สอง
+   - [ ] หน้าต่างที่สองพิมพ์ได้ตามปกติ กล่องตัวเลือกไม่หายระหว่างพิมพ์
+
+**B. แอป Store กับ Word พร้อมกัน (H1, M2)**
+
+1. เปิด Sticky Notes (แอป Store, AppContainer) กับ Word วางข้างกัน ทำข้อ A ขั้น 2-4 ระหว่างสองแอปนี้
+   - [ ] ไม่มีข้อความข้ามแอป ทั้งสองแอปพิมพ์ ສະບາຍດີ ได้
+2. ใน Sticky Notes กด Shift สลับ ABC/ລາວ หลายครั้ง
+   - [ ] สลับได้ตามปกติ (ascii mode ของ session ตัวเองยังทำได้)
+3. ใน Sticky Notes คลิกตัวบ่งชี้ภาษา (input indicator) ของ Kaoke บนแถบงาน ถ้ามีเมนูของ Kaoke
+   ให้เลือก **Deploy** / **Sync** / **Quit** ทีละอย่าง (ถ้าไม่มีเมนูในแอป Store ให้จดว่า "ไม่มีเมนู" แล้วข้าม)
+   - [ ] จากแอป Store คำสั่งเหล่านี้**ไม่มีผล**: ไม่มี KaokeDeployer เด้ง และ `KaokeServer.exe` ยังทำงาน
+4. ทำขั้น 3 ซ้ำจาก Word (แอปปกติ) เลือก **Deploy**
+   - [ ] KaokeDeployer ทำงาน (หรือ server เข้าสู่ maintenance แล้วกลับมา) และพิมพ์ต่อได้หลังจากนั้น
+
+**C. kill server แล้วเริ่มใหม่ (H1, M3, FIELD-2)**
+
+1. เปิด Notepad, Word และ Sticky Notes พิมพ์ในทุกแอปแล้วเปิดค้างไว้
+2. ฆ่า server แบบกะทันหัน: `taskkill /F /IM KaokeServer.exe`
+3. พิมพ์ในแต่ละแอปหลายแป้น (ไม่มี server: ตัวอักษรอาจออกเป็นภาษาอังกฤษ แอปอาจหน่วงไม่เกินราว 5 วินาที
+   ต่อแป้น) ระหว่างนี้ server อาจเริ่มใหม่เองจากแอปปกติ (`start_service.bat`)
+   - [ ] ไม่มีแอปล่มหรือค้าง
+4. ถ้า server ยังไม่กลับ: `& 'C:\Program Files\KaokeTyping\KaokeServer.exe'` แล้วพิมพ์ `sabaidi`
+   ในทั้งสามแอป
+   - [ ] ทั้งสามแอปพิมพ์ได้ ສະບາຍດີ อีกครั้ง (อาจต้องกด 2-3 แป้นก่อนเชื่อมต่อใหม่)
+   - [ ] มี `KaokeServer.exe` ตัวเดียว Elevated = No
+   - [ ] (DebugView) ไม่มี `owner or DACL changed` หรือ `Not serving`
+5. ทำซ้ำขั้น 2-4 สามรอบ แล้วตรวจ Event Viewer ตามข้อ 12 ขั้น 6
+   - [ ] ไม่มีรายการ Application Error ของแอปที่ใช้ `kaoke.dll`
+
+**D. Notepad low integrity เปิดก่อน server (T7)**
+
+1. เตรียม Notepad low integrity ตามข้อ 8 (`C:\lowtest\notepad.exe` +
+   `icacls ... /setintegritylevel Low`)
+2. ปิด server: `& 'C:\Program Files\KaokeTyping\KaokeServer.exe' /q` และปิดแอปอื่นทั้งหมดที่ใช้ Kaoke
+   - [ ] `Get-Process KaokeServer -ErrorAction SilentlyContinue` ไม่เจอ
+3. เปิด `C:\lowtest\notepad.exe` (Low) เลือก Kaoke Typing แล้วพิมพ์ 10-20 แป้น
+   - [ ] แอปไม่ค้าง (ตัวอักษรออกเป็นภาษาอังกฤษได้ เพราะยังไม่มี server)
+   - [ ] **ไม่มี** `KaokeServer.exe` เกิดขึ้น (Process Explorer: ไม่มีตัวที่ Integrity = Low แม้แต่ชั่วครู่;
+     Notepad low integrity ไม่เรียก `start_service.bat` แล้ว และถ้า server ถูกเริ่มแบบ Low ก็ออกทันที)
+4. เปิด Notepad ปกติ (Medium) เลือก Kaoke Typing แล้วพิมพ์ `sabaidi` (หรือรอให้ IME เริ่ม server เอง
+   หลังกดหลายแป้น)
+   - [ ] `KaokeServer.exe` เริ่ม Integrity = Medium, Elevated = No และ Notepad ปกติพิมพ์ได้ ສະບາຍດີ
+5. กลับไปพิมพ์ `sabaidi` ใน Notepad low integrity ตัวเดิม
+   - [ ] ได้ ສະບາຍດີ (Notepad Low ใช้ server Medium ได้)
+6. (ทางเลือก ยืนยันว่า server แบบ Low ออกเอง) ปิด server ด้วย `/q` แล้วรัน
+   `& 'C:\Program Files\KaokeTyping\KaokeServer.exe'` จาก cmd ที่เป็น low integrity
+   (เช่น `icacls` คัดลอก `cmd.exe` ไป `C:\lowtest\` ตั้ง Low แล้วเปิด)
+   - [ ] ไม่มี `KaokeServer.exe` ค้างอยู่หลัง 5 วินาที แล้ว Notepad ปกติยังเริ่ม server Medium ได้ตามขั้น 4
+
+**E. เริ่มแบบ elevated ถูกส่งต่อให้ Explorer (L1)**
+
+1. ทำข้อ 8 ส่วนแรก (เริ่ม KaokeServer จาก PowerShell admin): ต้องได้ตัวเดียว Elevated = No
+2. เปิด Notepad แบบ **Run as administrator** ปิด server ด้วย `/q` แล้วพิมพ์ใน Notepad admin หลายแป้น
+   จน IME เริ่ม server เอง (`start_service.bat` จากแอป elevated)
+   - [ ] ภายในไม่กี่วินาทีมี `KaokeServer.exe` ตัวเดียว Elevated = **No** และ Notepad admin พิมพ์ได้ ສະບາຍດີ
+3. ใน PowerShell admin: `& 'C:\Program Files\KaokeTyping\KaokeDeployer.exe' /deploy`
+   - [ ] Process Explorer / Task Manager: `KaokeDeployer.exe` ที่ทำงานจริงเป็น Elevated = No
+     (ตัว elevated ออกทันที) และหลังจากนั้นพิมพ์ได้ตามปกติ
+4. (ถ้ามีผู้ใช้ทั่วไป U และบัญชี admin X) over-the-shoulder: sign in เป็น U แล้วเปิด PowerShell
+   แบบ **Run as administrator** ใส่รหัสของ X ที่ UAC (PowerShell นี้เป็น X แบบ elevated) แล้วรัน
+   `& 'C:\Program Files\KaokeTyping\KaokeDeployer.exe' /deploy; $LASTEXITCODE`
+   - [ ] exit code = **1** และ `C:\Users\X\AppData\Roaming\KaokeTyping` ไม่ถูกสร้างหรือแก้
+     (deployer ที่ elevated ไม่แตะโฟลเดอร์ผู้ใช้ และส่งต่อไม่ได้เพราะ shell เป็นของ U)
+   - [ ] รัน `& 'C:\Program Files\KaokeTyping\KaokeServer.exe'` ใน PowerShell เดียวกัน: ไม่มี
+     `KaokeServer.exe` ของ X เกิดขึ้น (แอป elevated ของ X ใน session ของ U จึงไม่มี Kaoke: ตั้งใจ)
+
+**F. WER และ WinSparkle (L2, L5)**
+
+```powershell
+Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps\KaokeServer.exe'
+```
+
+- [ ] มี `DumpType`, `CustomDumpFlags`, `DumpCount` แต่**ไม่มี** `DumpFolder` (ทั้งติดตั้งใหม่และอัปเกรดทับ
+  build เก่า)
+- [ ] (build dev ที่ยังใช้ key placeholder) คลิกขวาไอคอนถาด → Check for updates: **ไม่มีอะไรเกิดขึ้น**
+  ไม่มีหน้าต่าง WinSparkle ไม่มีการดาวน์โหลด (DebugView: `no update signing key in this build`)
+
 ## ผลการทดสอบ (กรอกแล้วแปะใน PR)
 
 | ข้อ | Windows 10 x64 (build ...) | Windows 11 x64 (build ...) | หมายเหตุ |
@@ -472,7 +573,7 @@ handle แบบเข้มงวด) ล่มด้วย `0xC0000008` แล
 | 7 ถอนขณะใช้งาน: ไม่มี service/โปรเซส/รายการลาว | | | |
 | 7 lo-LA ค้างใน `Get-WinUserLanguageList` หรือไม่ | | | |
 | 7 FIELD-3: ไม่มี TIP/CLSID key (ทั้ง 2 view), ไม่มี `kaoke*.dll*` หลัง restart, `/u exit code: 0` | | | |
-| 8 Sticky Notes / Store / Start search / Notepad admin, server elevated และไม่ elevated | | | |
+| 8 Sticky Notes / Store / Start search / Notepad admin; เริ่มจาก PowerShell admin แล้ว server Elevated = No | | | |
 | 8 แอป low integrity (ถ้าทำได้) | | | |
 | 9 ชื่อ pipe มี SID + session, SDDL ไม่มี `WD` | | | |
 | 9 B เชื่อมต่อ/สร้าง instance ไม่ได้ (runas และสลับผู้ใช้) | | | |
@@ -484,5 +585,11 @@ handle แบบเข้มงวด) ล่มด้วย `0xC0000008` แล
 | 11B SYSTEM `/S`: ไม่มี server ของ SYSTEM, U ใช้ได้หลัง sign in | | | |
 | 11C ลบ Kaoke เองแล้วไม่ถูกเพิ่มกลับ | | | |
 | 12 FIELD-2: Start search ไม่ล่มเมื่อ server หยุด/กลับมา, Event Viewer ไม่มี SearchHost | | | |
+| 13A สองแอปพิมพ์พร้อมกัน: ไม่มีข้อความข้ามหน้าต่าง, ปิดแอปหนึ่งแล้วอีกแอปพิมพ์ต่อได้ | | | |
+| 13B Sticky Notes + Word พร้อมกัน; Shift ใน Store ได้; Deploy/Quit จาก Store ไม่มีผล, จาก Word ได้ | | | |
+| 13C `taskkill /F` server 3 รอบ: ทุกแอปกลับมาพิมพ์ได้, ไม่มี Application Error | | | |
+| 13D Notepad Low เปิดก่อน: ไม่มี server Low, server Medium เริ่มจาก Notepad ปกติ แล้ว Low พิมพ์ได้ | | | |
+| 13E เริ่มจากแอป elevated: server Elevated = No; `KaokeDeployer /deploy` จาก admin ทำงานแบบไม่ elevated | | | |
+| 13F ไม่มี WER `DumpFolder`; Check for updates ใน dev build ไม่มีผล | | | |
 
 แนบ log จาก `%TEMP%\rime.kaoke` ถ้าข้อใดไม่ผ่าน

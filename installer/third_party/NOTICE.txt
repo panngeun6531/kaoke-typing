@@ -1,0 +1,25 @@
+Third-party software in Kaoke Typing
+
+Kaoke Typing (GPL-3.0, see ..\LICENSE) is built on the following components.
+Their licence texts are in this folder.
+
+- Weasel 0.17.4 (https://github.com/rime/weasel), GPL-3.0: the input method
+  front end Kaoke Typing is a fork of. Licence: ..\LICENSE (the same GPL-3.0 text).
+
+- librime 1.13.1 (https://github.com/rime/librime), BSD-3-Clause:
+  rime.dll. Licence: librime-LICENSE.txt
+
+- rime-prelude (https://github.com/rime/rime-prelude), LGPL-3.0:
+  default.yaml, key_bindings.yaml, punctuation.yaml. Licence:
+  rime-prelude-LICENSE.txt (LGPL-3.0, which supplements the GPL-3.0 text in
+  ..\LICENSE)
+
+- Boost 1.84.0 (https://www.boost.org), Boost Software License 1.0:
+  statically linked into the Kaoke Typing programs. Licence:
+  Boost-LICENSE_1_0.txt
+
+- WinSparkle 0.9.4 (https://github.com/vslavik/winsparkle), MIT:
+  WinSparkle.dll (update checks). Licence: WinSparkle-COPYING.txt. WinSparkle
+  includes Expat (MIT, WinSparkle-expat-COPYING.txt) and software developed
+  by the OpenSSL Project for use in the OpenSSL Toolkit
+  (http://www.openssl.org/).

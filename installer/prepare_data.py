@@ -6,8 +6,9 @@ Usage:
 Writes into ``--out``: our schema files, the pinned and SHA-256-verified
 rime-prelude files (LGPL-3.0; ``default.yaml`` is the generated one with
 ``schema_list`` reduced to lao_karaoke), the fork's ``weasel.yaml`` (candidate
-window style, Lao fonts) and ``licenses/`` (LICENSE, LICENSES.md and the
-licence texts). ``schema/default.custom.yaml`` is never shipped: that file
+window style, Lao fonts) and ``licenses/`` (LICENSE, LICENSES.md, the
+dictionary sources' licence texts and ``third_party/``: the notices and
+licences of librime, rime-prelude, Boost and WinSparkle). ``schema/default.custom.yaml`` is never shipped: that file
 belongs to the user and to Kaoke Settings.
 
 ``--out`` is wiped first, but only if it is empty or was written by this
@@ -44,6 +45,9 @@ REQUIRED_SCHEMA_FILES = (
 SOURCES = REPO / "dict-builder" / "sources"
 # Weasel's own config, deployed by KaokeDeployer; Kaoke's copy sets the fonts.
 WEASEL_YAML = REPO / "weasel" / "output" / "data" / "weasel.yaml"
+# Licence texts of the third-party software the installer ships (NOTICE.txt
+# says which file covers what); copied to licenses/third_party/.
+THIRD_PARTY = REPO / "installer" / "third_party"
 # Marks a folder prepare() wrote, so a rerun may wipe it. installer/kaoke.nsi
 # excludes it from the installer.
 OUT_MARKER = ".kaoke-prepare-data"
@@ -110,6 +114,11 @@ def prepare(out: Path, schema_dir: Path, prelude_dir: Path,
         if src.is_file():
             shutil.copy2(src, lic / "licenses" / src.name)
             written.append(lic / "licenses" / src.name)
+    (lic / "third_party").mkdir()
+    for src in sorted(THIRD_PARTY.iterdir()):
+        if src.is_file():
+            shutil.copy2(src, lic / "third_party" / src.name)
+            written.append(lic / "third_party" / src.name)
     return written
 
 

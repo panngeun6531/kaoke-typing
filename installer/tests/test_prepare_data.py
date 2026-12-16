@@ -225,3 +225,26 @@ def test_repo_weasel_yaml_uses_lao_fonts():
     for key in ("font_face", "label_font_face", "comment_font_face"):
         m = re.search(rf"^  {key}:[ \t]*(.*?)[ \t]*$", style, re.MULTILINE)
         assert m and m.group(1) == '"Phetsarath OT, Leelawadee UI"', key
+
+
+THIRD_PARTY = {"NOTICE.txt", "librime-LICENSE.txt", "Boost-LICENSE_1_0.txt",
+               "WinSparkle-COPYING.txt", "WinSparkle-expat-COPYING.txt",
+               "rime-prelude-LICENSE.txt"}
+
+
+def test_repo_has_third_party_licences():
+    names = {p.name for p in prepare_data.THIRD_PARTY.iterdir() if p.is_file()}
+    assert THIRD_PARTY <= names
+    assert "MIT" in (prepare_data.THIRD_PARTY / "NOTICE.txt").read_text(encoding="utf-8")
+    assert "Boost Software License - Version 1.0" in (
+        prepare_data.THIRD_PARTY / "Boost-LICENSE_1_0.txt").read_text(encoding="utf-8")
+
+
+def test_prepare_ships_third_party_licences(tmp_path, monkeypatch):
+    out = tmp_path / "out"
+    written = prepare_data.prepare(out, _schema_dir(tmp_path), _prelude_dir(tmp_path, monkeypatch))
+    names = {p.relative_to(out).as_posix() for p in written}
+    assert {f"licenses/third_party/{n}" for n in THIRD_PARTY} <= names
+    for n in THIRD_PARTY:
+        assert ((out / "licenses" / "third_party" / n).read_bytes()
+                == (prepare_data.THIRD_PARTY / n).read_bytes())

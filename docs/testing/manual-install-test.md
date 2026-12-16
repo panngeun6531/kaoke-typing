@@ -198,6 +198,23 @@ $p.ExitCode   # ต้องเป็น 0
 - [ ] **จดผล:** `Get-WinUserLanguageList` หลังถอนยังมี `lo` (ລາວ) ค้างอยู่หรือไม่
   ถ้ามี `InputMethodTips` ว่างหรือเหลือแป้นอื่น
 - [ ] `Test-Path 'HKLM:\SOFTWARE\Microsoft\CTF\TIP\{BCE10CA4-3B61-4005-93F9-B6C972C7C62E}'` = False
+- [ ] **FIELD-3: ไม่มี registration ค้าง** (รันใน PowerShell ธรรมดา อ่านอย่างเดียว) ทุกบรรทัดต้องเป็น `False`:
+
+  ```powershell
+  $g = '{BCE10CA4-3B61-4005-93F9-B6C972C7C62E}'
+  Test-Path "HKLM:\SOFTWARE\Microsoft\CTF\TIP\$g"
+  Test-Path "HKLM:\SOFTWARE\WOW6432Node\Microsoft\CTF\TIP\$g"
+  Test-Path "HKLM:\SOFTWARE\Classes\CLSID\$g"
+  Test-Path "HKLM:\SOFTWARE\Classes\WOW6432Node\CLSID\$g"
+  ```
+
+- [ ] **FIELD-3: ไม่มีไฟล์ค้าง** หลัง restart (ถ้าถอนขอ restart) คำสั่งนี้ต้องไม่แสดงอะไรเลย
+  (รวม `kaoke.dll.old.0`, `.old.1`, … จากการติดตั้งหรืออัปเกรดครั้งก่อน):
+  `Get-ChildItem C:\Windows\System32\kaoke*.dll*, C:\Windows\SysWOW64\kaoke*.dll* -Force -ErrorAction SilentlyContinue`
+  ถ้ายังไม่ได้ restart แล้วเห็น `.old.N` ให้จดไว้ แล้วตรวจซ้ำหลัง restart (ไฟล์ที่ยังถูกโหลดอยู่จะถูกลบตอน restart)
+- [ ] ในหน้าต่างถอน กด **Show details** ต้องมีบรรทัด `KaokeSetup.exe /u exit code: 0`
+  ถ้าเป็น `WARNING: KaokeSetup.exe /u exit code: …` ให้จดตัวเลข แล้วยังต้องตรวจ 2 ข้อบนว่าผ่าน
+  (KaokeSetup ลบ key ของเราเองแล้วถึงแม้ regsvr32 /u จะล้มเหลว)
 - [ ] `HKLM\SOFTWARE\KaokeTyping`, `HKCU\Software\KaokeTyping`, Uninstall key `KaokeTyping`
   และค่า `KaokeServer` ใน `HKLM\...\CurrentVersion\Run` ถูกลบ
 - [ ] `C:\Program Files\KaokeTyping` ถูกลบ (หรือหายไปหลัง restart)
@@ -405,6 +422,38 @@ $LASTEXITCODE   # ต้องเป็น 0
 
 - [ ] Kaoke **ไม่ถูกเพิ่มกลับ** (KaokeServer เพิ่มให้ครั้งเดียวต่อการติดตั้งหนึ่งครั้ง)
 
+## 12. Start menu search ไม่ล่มเมื่อ KaokeServer หยุดหรือรีสตาร์ต (FIELD-2)
+
+ผลภาคสนามครั้งที่ 2: `SearchHost.exe` (ช่องค้นหาของ Start menu เป็นแอป AppContainer ที่ตรวจ
+handle แบบเข้มงวด) ล่มด้วย `0xC0000008` แล้ว `0xC000041D` ไม่กี่นาทีหลังติดตั้ง สาเหตุคือ
+`kaoke.dll` เขียนลง pipe handle ที่เพิ่งปิดไป เมื่อการเขียนครั้งแรกล้มเหลวเพราะ KaokeServer
+ตัวเดิมหยุดไป ข้อนี้ทำให้เกิดสถานการณ์เดียวกันซ้ำ ทำบน build ใหม่หลังติดตั้งแบบปกติ (ข้อ 2)
+
+1. จดเวลาเริ่ม แล้วเปิด Start กดพิมพ์ในช่องค้นหาด้วย ລາວ / Kaoke Typing (`sabaidi`)
+   ให้ SearchHost โหลด `kaoke.dll` และเชื่อมต่อ pipe ไว้ก่อน
+2. **server หยุด:** `& 'C:\Program Files\KaokeTyping\KaokeServer.exe' /q`
+   (หรือ `stop_service.bat`) ตรวจว่า `Get-Process KaokeServer` ไม่เจอ
+3. เปิด Start แล้วพิมพ์ในช่องค้นหาอีกหลายตัว (ทั้ง Kaoke และสลับเป็น ABC ด้วย Shift)
+   - [ ] Start search ไม่ปิดหรือกะพริบหายไปเอง ตัวอักษรยังพิมพ์ลงช่องได้ (อาจเป็นตัวอักษรอังกฤษ
+     เพราะไม่มี server ให้แปลง) แอปอาจหน่วงได้ไม่เกินราว 5 วินาทีต่อการกดแป้น
+4. **server กลับมา:** `& 'C:\Program Files\KaokeTyping\start_service.bat'` หรือรอให้ IME
+   เปิดให้เองหลังกดหลายครั้ง แล้วพิมพ์ใน Start search อีกครั้ง
+   - [ ] ไม่ล่ม และพิมพ์ `sabaidi` ได้ ສະບາຍດີ อีกครั้ง (อาจต้องกดสองสามแป้นก่อนจะเชื่อมต่อใหม่)
+5. ทำข้อ 2-4 ซ้ำอีกครั้งด้วยการรีสตาร์ต server ระหว่างที่ช่องค้นหาเปิดค้างไว้
+6. ตรวจ Event Viewer ตั้งแต่เวลาที่จดไว้ (PowerShell ธรรมดา อ่านอย่างเดียว):
+
+   ```powershell
+   $since = (Get-Date).AddMinutes(-30)   # หรือเวลาที่จดไว้
+   Get-WinEvent -FilterHashtable @{LogName='Application'; StartTime=$since} |
+     Where-Object { $_.ProviderName -in 'Application Error','Windows Error Reporting','Application Hang' } |
+     Format-List TimeCreated, ProviderName, Message
+   ```
+
+   - [ ] ไม่มีรายการของ `SearchHost.exe` (หรือแอปใดที่ Faulting module เป็น `kaoke.dll`/`ntdll.dll`
+     พร้อม `0xc0000008` หรือ `0xc000041d`) ถ้ามี ให้แนบข้อความทั้งรายการ และไฟล์
+     `%LOCALAPPDATA%\CrashDumps\SearchHost.exe.*.dmp` ถ้ามี
+7. ทำซ้ำข้อ 1-6 กับ Sticky Notes และช่องค้นหาใน Settings (แอป AppContainer อื่น)
+
 ## ผลการทดสอบ (กรอกแล้วแปะใน PR)
 
 | ข้อ | Windows 10 x64 (build ...) | Windows 11 x64 (build ...) | หมายเหตุ |
@@ -422,6 +471,7 @@ $LASTEXITCODE   # ต้องเป็น 0
 | 6 `/S` exit 0 (ทับของเดิม 3010) ไม่มีหน้าต่างค้าง | | | |
 | 7 ถอนขณะใช้งาน: ไม่มี service/โปรเซส/รายการลาว | | | |
 | 7 lo-LA ค้างใน `Get-WinUserLanguageList` หรือไม่ | | | |
+| 7 FIELD-3: ไม่มี TIP/CLSID key (ทั้ง 2 view), ไม่มี `kaoke*.dll*` หลัง restart, `/u exit code: 0` | | | |
 | 8 Sticky Notes / Store / Start search / Notepad admin, server elevated และไม่ elevated | | | |
 | 8 แอป low integrity (ถ้าทำได้) | | | |
 | 9 ชื่อ pipe มี SID + session, SDDL ไม่มี `WD` | | | |
@@ -433,5 +483,6 @@ $LASTEXITCODE   # ต้องเป็น 0
 | 11A over-the-shoulder: server/รายการภาษา/deploy เป็นของ U, X ไม่ถูกแตะ | | | |
 | 11B SYSTEM `/S`: ไม่มี server ของ SYSTEM, U ใช้ได้หลัง sign in | | | |
 | 11C ลบ Kaoke เองแล้วไม่ถูกเพิ่มกลับ | | | |
+| 12 FIELD-2: Start search ไม่ล่มเมื่อ server หยุด/กลับมา, Event Viewer ไม่มี SearchHost | | | |
 
 แนบ log จาก `%TEMP%\rime.kaoke` ถ้าข้อใดไม่ผ่าน

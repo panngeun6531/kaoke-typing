@@ -1,0 +1,60 @@
+import pytest
+
+import check_installer
+
+GOOD = [
+    "KaokeSetup.exe", "start_service.bat", "stop_service.bat", "kaoke.dll", "kaokex64.dll",
+    "kaokeARM.dll", "kaokeARM64.dll", "kaokeARM64X.dll", "KaokeServer.exe", "KaokeDeployer.exe",
+    "rime.dll", "WinSparkle.dll", "KaokeServer.exe", "KaokeDeployer.exe", "rime.dll",
+    "WinSparkle.dll",
+    "data/lao_karaoke.schema.yaml", "data/lao_karaoke.dict.yaml",
+    "data/lao_karaoke_abbrev.schema.yaml", "data/lao_karaoke_abbrev.dict.yaml",
+    "data/default.yaml", "data/key_bindings.yaml", "data/punctuation.yaml", "data/weasel.yaml",
+    "data/licenses/LICENSE", "data/licenses/LICENSES.md", "data/licenses/licenses/Apache-2.0.txt",
+    "data/licenses/third_party/NOTICE.txt", "data/licenses/third_party/librime-LICENSE.txt",
+    "data/licenses/third_party/Boost-LICENSE_1_0.txt",
+    "data/licenses/third_party/WinSparkle-COPYING.txt",
+    "data/licenses/third_party/WinSparkle-expat-COPYING.txt",
+    "data/licenses/third_party/rime-prelude-LICENSE.txt",
+]
+
+
+def listing(paths):
+    head = "Listing archive: x.exe\n\n--\nPath = x.exe\nType = Nsis\n\n----------\n"
+    return head + "".join(f"Path = {p}\nSize = 1\n\n" for p in paths)
+
+
+def test_read_listing_skips_the_archive_entry():
+    assert check_installer.read_listing(listing(["a\\b.txt", "c.dll"])) == ["a\\b.txt", "c.dll"]
+
+
+def test_complete_installer_passes():
+    assert check_installer.check(GOOD) == []
+
+
+@pytest.mark.parametrize("bad", [
+    "kaoke.ime", "kaokeARM64X.ime", "weasel.dll", "WeaselServer.exe", "rime-install.bat",
+    "curl.exe", "7z.exe", "data/default.custom.yaml", "data/opencc/t2s.json", "data/preview/a.png",
+    "data/essay.txt", "data/.kaoke-prepare-data", "rime-work/x.yaml", "plum/rime-install",
+    "rime.pdb", "data\\opencc\\TSCharacters.ocd2",
+])
+def test_forbidden_files_fail(bad):
+    problems = check_installer.check(GOOD + [bad])
+    assert problems and all(bad in p for p in problems)
+
+
+@pytest.mark.parametrize("required", ["kaokeARM64X.dll", "data/weasel.yaml",
+                                      "data/licenses/third_party/Boost-LICENSE_1_0.txt"])
+def test_missing_required_file_fails(required):
+    paths = [p for p in GOOD if p != required]
+    assert check_installer.check(paths) == [f"missing: {required.split('/')[-1].lower()}"]
+
+
+def test_main(tmp_path):
+    f = tmp_path / "l.txt"
+    f.write_text(listing(GOOD), encoding="utf-8")
+    assert check_installer.main([str(f)]) == 0
+    f.write_text(listing(GOOD + ["kaoke.ime"]), encoding="utf-8")
+    assert check_installer.main([str(f)]) == 1
+    f.write_text("nothing", encoding="utf-8")
+    assert check_installer.main([str(f)]) == 1

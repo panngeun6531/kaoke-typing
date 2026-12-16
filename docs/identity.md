@@ -132,6 +132,13 @@ of `c_clsidTextService` / `c_guidProfile` and the `PSZTITLE`
   which adds Lao to the *calling account's* language list, only when it runs as the
   user at the desktop (see "Per-user registration" below). `/u` calls it with
   `ILOT_UNINSTALL` (calling account only), removes the profile and unregisters the DLL.
+  `/u` unregisters the 64-bit DLL with WOW64 file-system redirection off (32-bit
+  `KaokeSetup.exe` used to run the 32-bit regsvr32 on the already deleted SysWOW64 copy,
+  so the 64-bit registration stayed: FIELD-3), then deletes exactly
+  `HKLM\SOFTWARE\Classes\CLSID\{CLSID}` and `HKLM\SOFTWARE\Microsoft\CTF\TIP\{CLSID}`
+  in both registry views, and removes the DLLs even if unregistering failed (a file in
+  use is renamed to `*.old.N` and deleted at restart; leftovers of earlier installs are
+  removed). It exits 1 if anything failed; the uninstaller logs that and finishes.
   The entry string is `KAOKE_LANGUAGE_LIST_ENTRY` in `include/KaokeUser.h`.
 - No legacy IMM32 IME: no `.ime` is copied to System32, no `Keyboard Layouts\E020xxxx`
   key or `Keyboard Layout\Preload` value is written.
@@ -415,6 +422,22 @@ and its restart check, `KaokeDeployer.exe`, the service) goes through
   an unrelated object that had reused the handle value. The server's
   responses go through `_SendResponse`, which never reconnects (it used to
   connect to its own pipe as a client when a client went away).
+- **Handle ownership and callbacks** (FIELD-2): the old retry is not
+  theoretical. On the field machine the Start menu's `SearchHost.exe`, an
+  AppContainer process with strict handle checking, died with
+  `STATUS_INVALID_HANDLE` (`0xC0000008`, then `0xC000041D` because it was
+  raised inside a TSF key-event callback) after an install stopped the server
+  it was connected to. The minidump shows the a290acb client's retry writing
+  to the handle it had just closed. Now `hpipe` has one owner:
+  `_ClosePipe`/`_FinalizePipe` reset it before closing, never close
+  `INVALID_HANDLE_VALUE` (the process pseudo handle) or `NULL`, clients never
+  call `DisconnectNamedPipe`, and a failed reply read drops the connection.
+  Only the TSF thread uses the client: the worker that starts
+  `start_service.bat` no longer reconnects on the TSF object, and holds a DLL
+  reference until it exits. Every TSF/COM entry point, the candidate window's
+  procedure and its timers catch all C++ exceptions and fail safe (a key
+  sink reports the key as not eaten, so the app types it). The DLL no longer
+  installs a process-wide unhandled-exception filter in its host.
 
 ### Why the session id is in the name
 

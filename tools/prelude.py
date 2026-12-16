@@ -56,16 +56,12 @@ def fetch_prelude(name: str, cache_dir: Path) -> bytes:
     return data
 
 
-def make_default_yaml(prelude_text: str) -> str:
-    """Return the prelude ``default.yaml`` with ``schema_list`` set to lao_karaoke only.
-
-    Edits line by line (comments and order are kept). Raises ``ValueError``
-    unless there is exactly one top-level ``schema_list:`` block.
-    """
-    lines = prelude_text.splitlines(keepends=True)
-    starts = [i for i, ln in enumerate(lines) if ln.rstrip("\r\n").rstrip() == "schema_list:"]
+def _top_level_block(lines: list[str], key: str) -> tuple[int, int]:
+    """(start, end) of the one top-level ``key:`` block; raises ``ValueError``
+    unless there is exactly one. ``end`` excludes trailing blank lines."""
+    starts = [i for i, ln in enumerate(lines) if ln.rstrip("\r\n").rstrip() == f"{key}:"]
     if len(starts) != 1:
-        raise ValueError(f"expected exactly one top-level 'schema_list:' block, found {len(starts)}")
+        raise ValueError(f"expected exactly one top-level '{key}:' block, found {len(starts)}")
     start = starts[0]
     end = start + 1
     while end < len(lines):
@@ -75,6 +71,41 @@ def make_default_yaml(prelude_text: str) -> str:
         end += 1
     while end > start + 1 and not lines[end - 1].strip():  # keep blank separators
         end -= 1
-    nl = "\r\n" if lines[start].endswith("\r\n") else "\n"
+    return start, end
+
+
+def _newline(line: str) -> str:
+    return "\r\n" if line.endswith("\r\n") else "\n"
+
+
+def make_default_yaml(prelude_text: str) -> str:
+    """Return the prelude ``default.yaml`` with ``schema_list`` set to lao_karaoke
+    only and ``switcher/hotkeys`` empty.
+
+    rime-prelude binds F4, Control+grave and Control+Shift+grave to RIME's
+    schema menu, whose caption is Chinese. With Kaoke those keys opened that
+    menu in Word and Excel instead of reaching the app, and Kaoke has a single
+    schema to choose anyway (T3).
+
+    Edits line by line (comments and order are kept). Raises ``ValueError``
+    unless there is exactly one top-level ``schema_list:`` block, exactly one
+    top-level ``switcher:`` block and exactly one ``hotkeys:`` list directly
+    under it.
+    """
+    lines = prelude_text.splitlines(keepends=True)
+    start, end = _top_level_block(lines, "schema_list")
+    nl = _newline(lines[start])
     block = [lines[start].rstrip("\r\n") + nl, f"  - schema: {SCHEMA_ID}{nl}"]
-    return "".join(lines[:start] + block + lines[end:])
+    lines = lines[:start] + block + lines[end:]
+
+    start, end = _top_level_block(lines, "switcher")
+    keys = [i for i in range(start + 1, end) if lines[i].rstrip("\r\n").rstrip() == "  hotkeys:"]
+    if len(keys) != 1:
+        raise ValueError(f"expected exactly one 'switcher/hotkeys:' list, found {len(keys)}")
+    key = keys[0]
+    items = key + 1
+    # The list's items: "  - x" (same indent as the key) or anything deeper.
+    while items < end and (lines[items].startswith("  - ") or lines[items].startswith("   ")):
+        items += 1
+    lines[key:items] = [f"  hotkeys: []{_newline(lines[key])}"]
+    return "".join(lines)

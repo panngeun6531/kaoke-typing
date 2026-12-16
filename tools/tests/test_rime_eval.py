@@ -44,7 +44,8 @@ def _is_lao(text: str) -> bool:
     return bool(text) and all("຀" <= ch <= "໿" for ch in text)
 
 
-FAKE_DEFAULT = "# default.yaml\nschema_list:\n  - schema: luna_pinyin\n"
+FAKE_DEFAULT = ("# default.yaml\nschema_list:\n  - schema: luna_pinyin\n"
+                "switcher:\n  hotkeys:\n    - F4\n")
 
 
 def _fake_prelude(monkeypatch, cache):
@@ -86,7 +87,8 @@ def test_prepare_workdir_copies_schema_and_prelude(tmp_path, monkeypatch):
     prepare_workdir(schema, work, prelude_cache=cache)
     assert (work / "x.schema.yaml").read_text(encoding="utf-8") == "schema: {}\n"
     assert (work / "default.yaml").read_text(encoding="utf-8") == (
-        "# default.yaml\nschema_list:\n  - schema: lao_karaoke\n")
+        "# default.yaml\nschema_list:\n  - schema: lao_karaoke\n"
+        "switcher:\n  hotkeys: []\n")
     assert {p.name for p in work.iterdir()} == {"x.schema.yaml", ".rime-eval-work", *PRELUDE_FILES}
 
 

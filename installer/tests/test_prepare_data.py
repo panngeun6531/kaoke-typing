@@ -1,9 +1,11 @@
 import hashlib
 import io
+import re
 import urllib.request
 from pathlib import Path
 
 import pytest
+import yaml
 
 import prelude
 import prepare_data
@@ -27,6 +29,14 @@ FAKE_DEFAULT = (
     "# switcher comment\n"
     "switcher:\n"
     "  caption: x\n"
+    "  hotkeys:\n"
+    "    - Control+grave\n"
+    "    - F4\n"
+    "  save_options:\n"
+    "    - full_shape\n"
+    "\n"
+    "menu:\n"
+    "  page_size: 5\n"
 )
 
 
@@ -80,7 +90,8 @@ def test_default_yaml_schema_list_only_lao(tmp_path, monkeypatch):
     prepare_data.prepare(out, _schema_dir(tmp_path), _prelude_dir(tmp_path, monkeypatch))
     text = (out / "default.yaml").read_text(encoding="utf-8")
     assert text == FAKE_DEFAULT.replace(
-        "  - schema: luna_pinyin\n  - schema: cangjie5\n", "  - schema: lao_karaoke\n")
+        "  - schema: luna_pinyin\n  - schema: cangjie5\n", "  - schema: lao_karaoke\n").replace(
+        "  hotkeys:\n    - Control+grave\n    - F4\n", "  hotkeys: []\n")
     assert "# header comment" in text and "# switcher comment" in text
 
 
@@ -92,8 +103,48 @@ def test_make_default_yaml_fails_loudly_without_schema_list():
 
 
 def test_make_default_yaml_keeps_crlf_and_list_at_eof():
-    out = prelude.make_default_yaml("a: 1\r\nschema_list:\r\n  - schema: x\r\n")
-    assert out == "a: 1\r\nschema_list:\r\n  - schema: lao_karaoke\r\n"
+    out = prelude.make_default_yaml("switcher:\r\n  hotkeys:\r\n  - F4\r\n"
+                                    "a: 1\r\nschema_list:\r\n  - schema: x\r\n")
+    assert out == ("switcher:\r\n  hotkeys: []\r\n"
+                   "a: 1\r\nschema_list:\r\n  - schema: lao_karaoke\r\n")
+
+
+SWITCHER_OK = "schema_list:\n  - schema: a\n"
+
+
+@pytest.mark.parametrize("switcher, found", [
+    ("", "'switcher:' block, found 0"),
+    ("switcher:\n  caption: x\n", "'switcher/hotkeys:' list, found 0"),
+    ("switcher:\n  hotkeys: [F4]\n", "'switcher/hotkeys:' list, found 0"),
+    ("switcher:\n  hotkeys:\n    - F4\n  hotkeys:\n    - F4\n", "'switcher/hotkeys:' list, found 2"),
+    ("switcher:\n  hotkeys:\n    - F4\nswitcher:\n  hotkeys:\n    - F4\n", "'switcher:' block, found 2"),
+    ("menu:\n  hotkeys:\n    - F4\n", "'switcher:' block, found 0"),
+])
+def test_make_default_yaml_fails_loudly_without_switcher_hotkeys(switcher, found):
+    """T3: never ship a default.yaml whose switcher hotkeys were not cleared."""
+    with pytest.raises(ValueError, match=re.escape(found)):
+        prelude.make_default_yaml(SWITCHER_OK + switcher)
+
+
+def test_real_prelude_default_yaml_has_no_switcher_hotkeys():
+    """T3: on the pinned rime-prelude file, F4 / Control+grave / Control+Shift+grave
+    no longer open RIME's schema menu, and nothing else in the file changes."""
+    cached = prelude.PRELUDE_CACHE / "default.yaml"
+    if not cached.is_file():
+        pytest.skip("pinned rime-prelude not cached (tools/rime_eval.py fetches it)")
+    data = cached.read_bytes()
+    prelude.check_prelude("default.yaml", data)
+    original = yaml.safe_load(data.decode("utf-8"))
+    assert original["switcher"]["hotkeys"]  # the pin still binds the keys
+    out = prelude.make_default_yaml(data.decode("utf-8"))
+    parsed = yaml.safe_load(out)
+    assert parsed["switcher"]["hotkeys"] == []
+    assert parsed["schema_list"] == [{"schema": "lao_karaoke"}]
+    original["switcher"].pop("hotkeys")
+    parsed["switcher"].pop("hotkeys")
+    original.pop("schema_list")
+    parsed.pop("schema_list")
+    assert parsed == original
 
 
 def test_never_ships_default_custom_yaml(tmp_path, monkeypatch):

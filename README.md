@@ -53,6 +53,12 @@ Kaoke Typing in their language list when they sign in.
 often moves up the list. What it learns stays on your computer, in
 `%AppData%\KaokeTyping`.
 
+**Store apps.** In apps from the Microsoft Store (for example Sticky Notes, or
+search in the Start menu), Kaoke Typing types plain English letters until its
+background program is running. That program starts when you sign in to
+Windows, or after you type with Kaoke Typing once in any desktop app, such as
+Notepad. From then on, Store apps type Lao too.
+
 ## Privacy
 
 - What you type never leaves your computer. Kaoke Typing does not send your
@@ -121,6 +127,11 @@ licences are in [installer/third_party](installer/third_party).
 
 **ການຮຽນຮູ້.** ໂປຣແກຣມຈື່ຄຳທີ່ທ່ານເລືອກ. ຄຳທີ່ທ່ານເລືອກເລື້ອຍໆ ຈະຂຶ້ນມາກ່ອນ.
 ຂໍ້ມູນນີ້ຢູ່ໃນຄອມພິວເຕີຂອງທ່ານເທົ່ານັ້ນ (`%AppData%\KaokeTyping`).
+
+**ແອັບຈາກ Microsoft Store.** ໃນແອັບຈາກ Microsoft Store (ເຊັ່ນ Sticky Notes ຫຼື ການຄົ້ນຫາໃນ
+Start) Kaoke Typing ຈະພິມເປັນຕົວອັກສອນອັງກິດທຳມະດາ ຈົນກວ່າໂປຣແກຣມເບື້ອງຫຼັງຂອງມັນຈະເລີ່ມເຮັດວຽກ.
+ໂປຣແກຣມນີ້ເລີ່ມເອງເມື່ອທ່ານເຂົ້າສູ່ລະບົບ Windows ຫຼື ຫຼັງຈາກທ່ານພິມດ້ວຍ Kaoke Typing
+ໃນແອັບທົ່ວໄປ (ເຊັ່ນ Notepad) ເທື່ອໜຶ່ງ. ຫຼັງຈາກນັ້ນ ແອັບຈາກ Store ກໍພິມລາວໄດ້.
 
 **ຄວາມເປັນສ່ວນຕົວ.** ສິ່ງທີ່ທ່ານພິມບໍ່ອອກໄປນອກຄອມພິວເຕີຂອງທ່ານ. ໂປຣແກຣມໃຊ້ອິນເຕີເນັດ
 ສະເພາະເພື່ອກວດຫາລຸ້ນໃໝ່ເທົ່ານັ້ນ. ການກວດອັດຕະໂນມັດປິດໄວ້ເປັນຄ່າເລີ່ມຕົ້ນ: ໂປຣແກຣມຈະກວດ

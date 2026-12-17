@@ -47,3 +47,18 @@ def test_badges_and_developer_links_kept():
         assert (README.parent / link).exists(), link
     assert "git submodule update --init weasel" in t
     assert "pytest dict-builder/tests tools/tests installer/tests" in t
+
+
+def test_store_apps_need_the_running_server():
+    """T7: Store (AppContainer) apps never start the server; until it runs
+    (sign-in, or a desktop app used Kaoke once) they type plain letters."""
+    t = text()
+    en = t[t.index("## How to use it"):t.index("## Privacy")]
+    assert "**Store apps.**" in en
+    for needle in ("Microsoft Store", "plain English letters", "sign in", "desktop app", "Notepad"):
+        assert needle in en, needle
+    lao = t[t.index("## ພາສາລາວ"):t.index("## For developers")]
+    store = lao[lao.index("**ແອັບຈາກ Microsoft Store.**"):]
+    store = store[:store.index("\n\n")]
+    for needle in ("ຕົວອັກສອນອັງກິດ", "ເຂົ້າສູ່ລະບົບ", "Notepad", "ພິມລາວໄດ້"):
+        assert needle in store, needle

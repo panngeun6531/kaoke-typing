@@ -120,7 +120,7 @@ def render_letters_dict(version: str) -> str:
         "...",
         "",
     ]
-    lines.extend(f"{l.char}\t{code}" for l in LETTERS for code in l.codes)
+    lines.extend(f"{l.char}\t`{code}" for l in LETTERS for code in l.codes)
     return "\n".join(lines) + "\n"
 
 
@@ -154,7 +154,7 @@ engine:
     - table_translator
 
 speller:
-  alphabet: "abcdefghijklmnopqrstuvwxyz"
+  alphabet: "`abcdefghijklmnopqrstuvwxyz"
 
 translator:
   dictionary: lao_karaoke_letters

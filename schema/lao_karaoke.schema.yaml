@@ -9,6 +9,7 @@ schema:
     Romanized (karaoke) Lao input. Type e.g. sabaidi and pick Lao words.
   dependencies:
     - lao_karaoke_abbrev  # builds the table used by table_translator@abbrev
+    - lao_karaoke_letters  # builds the table used by table_translator@letters
 
 switches:
   - name: ascii_mode
@@ -32,6 +33,7 @@ engine:
   translators:
     - script_translator
     - table_translator@abbrev
+    - table_translator@letters
     - table_translator@custom_phrase
   filters:
     - uniquifier
@@ -78,6 +80,14 @@ abbrev:
   enable_user_dict: false
   initial_quality: 2
 
+letters:
+  # backtick + a sound lists single Lao letters, vowels, tones and digits
+  tag: letters
+  dictionary: lao_karaoke_letters
+  enable_completion: true
+  enable_user_dict: false
+  enable_sentence: false
+
 custom_phrase:
   dictionary: ""
   user_dict: lao_karaoke_custom_phrase
@@ -85,6 +95,10 @@ custom_phrase:
   enable_completion: false
   enable_sentence: false
   initial_quality: 1
+
+recognizer:
+  patterns:
+    letters: "^`[a-z]*$"
 
 menu:
   page_size: 9

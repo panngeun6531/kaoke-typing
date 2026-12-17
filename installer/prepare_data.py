@@ -41,6 +41,8 @@ REQUIRED_SCHEMA_FILES = (
     "lao_karaoke.dict.yaml",
     "lao_karaoke_abbrev.schema.yaml",
     "lao_karaoke_abbrev.dict.yaml",
+    "lao_karaoke_letters.schema.yaml",
+    "lao_karaoke_letters.dict.yaml",
 )
 SOURCES = REPO / "dict-builder" / "sources"
 # Weasel's own config, deployed by KaokeDeployer; Kaoke's copy sets the fonts.

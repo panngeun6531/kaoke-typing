@@ -46,7 +46,7 @@ def test_letters_dict_lists_every_code_in_table_order():
     text = render_letters_dict("0.1.0")
     assert "name: lao_karaoke_letters" in text and "sort: original" in text
     rows = [line.split("\t") for line in text.split("...\n", 1)[1].splitlines() if "\t" in line]
-    assert rows == [[l.char, c] for l in LETTERS for c in l.codes]
+    assert rows == [[l.char, "`" + c] for l in LETTERS for c in l.codes]
 
 
 def test_generated_files_are_committed_and_current():

@@ -26,6 +26,7 @@ REQUIRED = {
     # RIME data (installer/prepare_data.py)
     "lao_karaoke.schema.yaml", "lao_karaoke.dict.yaml",
     "lao_karaoke_abbrev.schema.yaml", "lao_karaoke_abbrev.dict.yaml",
+    "lao_karaoke_letters.schema.yaml", "lao_karaoke_letters.dict.yaml",
     "default.yaml", "key_bindings.yaml", "punctuation.yaml", "weasel.yaml",
     # licences
     "license", "licenses.md", "notice.txt", "librime-license.txt", "boost-license_1_0.txt",

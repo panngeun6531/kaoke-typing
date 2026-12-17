@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from kaoke_dict.tsv_files import GoldenRow
-from rime_eval import PRELUDE_FILES, prepare_workdir, top1_rate
+from rime_eval import PRELUDE_FILES, REPO, prepare_workdir, top1_rate
 
 TOOLS = Path(__file__).resolve().parent.parent
 GOLDEN_HEADER = "input\texpected\tsource\tnote\n"
@@ -413,3 +413,54 @@ def test_main_fails_when_one_seed_row_misses(tmp_path):
     assert res.returncode == 1, res.stdout + res.stderr
     assert "seed: top-1 0.900 (9/10)" in res.stdout and "FAIL: seed" in res.stdout
     assert "::warning::helper rows: 0 (< 200); release gate not enforced" in res.stdout
+
+
+# ---- letter mode (backtick) -------------------------------------------------
+
+@pytest.mark.rime
+def test_letter_mode_consonants(rime):
+    assert rime.menu("`kh")[:2] == ["ຂ", "ຄ"]
+    assert rime.first("`k") == "ກ"
+
+
+@pytest.mark.rime
+def test_letter_mode_vowels_tones_digits(rime):
+    assert rime.menu("`a")[:3] == ["ະ", "ັ", "າ"]
+    assert rime.menu("`mai")[:4] == ["່", "້", "໊", "໋"]
+    assert rime.first("`ek") == "່" and rime.first("`kao") == "໙"
+
+
+@pytest.mark.rime
+def test_backtick_alone_lists_letters(rime):
+    assert len(rime.menu("`")) == 9          # a full first page
+
+
+@pytest.mark.rime
+def test_letter_mode_digit_selects(rime):
+    assert rime.commit("`kh2") == "ຄ"
+
+
+@pytest.mark.rime
+def test_backtick_enter_and_escape(rime):
+    assert rime.commit("`{Return}") == "`"
+    rime.clear(); rime.simulate("`k{Escape}")
+    assert not rime.is_composing() and rime.take_commit() == ""
+
+
+@pytest.mark.rime
+def test_shift_in_letter_mode_commits_code(rime):
+    assert rime.commit("`kh{Shift_L}{Release+Shift_L}") == "`kh"
+
+
+@pytest.mark.rime
+def test_backspace_out_of_letter_mode(rime):
+    assert rime.first("`k{BackSpace}{BackSpace}sabaidi") == "ສະບາຍດີ"
+
+
+@pytest.mark.rime
+def test_letters_are_not_learned(rime):
+    before = rime.menu("k")
+    for _ in range(3):
+        rime.commit("`k1")
+    assert rime.menu("k") == before
+    assert not list((REPO / "rime-work" / "pytest").rglob("lao_karaoke_letters.userdb*"))

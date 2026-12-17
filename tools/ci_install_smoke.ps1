@@ -1,0 +1,754 @@
+<#
+.SYNOPSIS
+  Install smoke test for the Kaoke Typing installer on a CI runner
+  (.github/workflows/build-installer.yml, job install-smoke; risks B4, T6,
+  I2, I5 and T9 in the plan-2 risk register).
+
+.DESCRIPTION
+  Needs an elevated shell on a throw-away Windows machine: it really installs
+  and uninstalls Kaoke Typing. Never run it on a computer you use.
+
+  1. Checks the build artifact: exactly the installer and SHA256SUMS, and the
+     installer's SHA-256 matches its SHA256SUMS line.
+  2. As this (admin) account: silent install, checks, silent upgrade
+     (install again), checks, silent uninstall, checks.
+  3. As SYSTEM (a scheduled task, as Intune/SCCM run a Win32 app): the same.
+
+  After each install: exit code 0 or 3010; files in Program Files\KaokeTyping
+  and kaoke*.dll in the system folders; the TSF TIP and its Lao (0x0454)
+  language profile; the profile's substitute keyboard layout is US
+  (0x04090409), read through TSF (ITfInputProcessorProfileSubstituteLayout and
+  ITfInputProcessorProfileMgr::GetProfile) and from the registry; each CLSID
+  InprocServer32 points to an existing file; InstallId; uninstall entry. An
+  upgrade keeps InstallId and returns 3010 exactly when a system-folder DLL
+  was in use (a kaoke*.dll.old.* copy is left for the restart, I5).
+
+  After each uninstall: no TIP or CLSID key (both registry views), no
+  kaoke*.dll* in the system folders and no Program Files\KaokeTyping, except
+  files a restart will delete (PendingFileRenameOperations; reported, and the
+  exit code must then be 3010), no HKLM\SOFTWARE\KaokeTyping, and the marker
+  file in %AppData%\KaokeTyping is untouched (user data is kept).
+
+  Every check is printed as PASS/FAIL/INFO with its value, written to
+  <LogDir>\smoke.log (plus registry dumps) and to the job summary. Exit code 1
+  if any check failed.
+
+.EXAMPLE
+  ./tools/ci_install_smoke.ps1 -ArtifactDir dist -LogDir $env:RUNNER_TEMP\smoke-logs
+#>
+[CmdletBinding(DefaultParameterSetName = 'Smoke')]
+param(
+  # Folder with kaoke-typing-<version>-installer.exe and SHA256SUMS only.
+  [Parameter(ParameterSetName = 'Smoke', Mandatory = $true)]
+  [string] $ArtifactDir,
+  [Parameter(ParameterSetName = 'Smoke')]
+  [ValidateSet('admin', 'system', 'all')]
+  [string] $As = 'all',
+  [Parameter(ParameterSetName = 'Smoke')]
+  [string] $LogDir = (Join-Path ([IO.Path]::GetTempPath()) 'kaoke-smoke-logs'),
+
+  # Internal (the SYSTEM scheduled task): run one program, wait for it and
+  # write its exit code and the account it ran as to -ResultFile (JSON).
+  [Parameter(ParameterSetName = 'Exec', Mandatory = $true)]
+  [string] $ExecFile,
+  [Parameter(ParameterSetName = 'Exec')]
+  [string] $ExecArgsBase64 = '',
+  [Parameter(ParameterSetName = 'Exec', Mandatory = $true)]
+  [string] $ResultFile
+)
+
+$ErrorActionPreference = 'Stop'
+
+# Must work in Windows PowerShell 5.1 (the SYSTEM task runs powershell.exe)
+# and in PowerShell 7 (the CI step): no ?:, ??, or other 7-only syntax.
+
+function Invoke-Program([string] $File, [string] $Arguments, [int] $TimeoutSec = 900) {
+  # Not Start-Process -Wait: that also waits for the processes the installer
+  # leaves running (KaokeServer.exe).
+  $psi = New-Object System.Diagnostics.ProcessStartInfo
+  $psi.FileName = $File
+  $psi.Arguments = $Arguments
+  $psi.UseShellExecute = $true
+  $p = [System.Diagnostics.Process]::Start($psi)
+  if (-not $p.WaitForExit($TimeoutSec * 1000)) {
+    try { $p.Kill() } catch { }
+    throw "$File $Arguments did not finish in $TimeoutSec s (a window may be waiting for input)"
+  }
+  return $p.ExitCode
+}
+
+if ($PSCmdlet.ParameterSetName -eq 'Exec') {
+  $result = @{ exitCode = $null; error = $null; user = $null; sessionId = $null }
+  try {
+    $result.user = [Security.Principal.WindowsIdentity]::GetCurrent().Name
+    $result.sessionId = [Diagnostics.Process]::GetCurrentProcess().SessionId
+    $arguments = ''
+    if ($ExecArgsBase64) { $arguments = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($ExecArgsBase64)) }
+    $result.exitCode = Invoke-Program $ExecFile $arguments
+  } catch {
+    $result.error = "$_"
+  }
+  $tmp = "$ResultFile.tmp"
+  [IO.File]::WriteAllText($tmp, (ConvertTo-Json $result -Compress))
+  Move-Item -Force $tmp $ResultFile
+  exit 0
+}
+
+#---------------------------------------------------------------------------
+# Identity (docs/identity.md)
+
+$Clsid = '{BCE10CA4-3B61-4005-93F9-B6C972C7C62E}'
+$ProfileGuid = '{3B20938B-F624-47A1-B56B-490C9ADEAEB4}'
+$LangId = 0x0454
+$LangKey = '0x00000454'
+$UsHkl = 0x04090409
+$TipPath = "SOFTWARE\Microsoft\CTF\TIP\$Clsid"
+$ProfilePath = "$TipPath\LanguageProfile\$LangKey\$ProfileGuid"
+$ClsidPath = "SOFTWARE\Classes\CLSID\$Clsid"
+$KaokeKey = 'SOFTWARE\KaokeTyping'
+$UninstKey = 'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\KaokeTyping'
+$RunKey = 'SOFTWARE\Microsoft\Windows\CurrentVersion\Run'
+$LanguageListEntry = "0454:$Clsid$ProfileGuid"
+$Windir = $env:SystemRoot
+$SystemProfileData = Join-Path $Windir 'System32\config\systemprofile\AppData\Roaming\KaokeTyping'
+
+Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+
+public static class KaokeSmokeNative {
+  [DllImport("kernel32.dll", SetLastError = true)]
+  static extern bool IsWow64Process2(IntPtr process, out ushort processMachine, out ushort nativeMachine);
+  [DllImport("kernel32.dll")]
+  static extern IntPtr GetCurrentProcess();
+
+  // IMAGE_FILE_MACHINE_*: 0x8664 x64, 0xAA64 ARM64, 0x014C x86; 0 unknown.
+  public static ushort NativeMachine() {
+    ushort p, n;
+    try {
+      if (!IsWow64Process2(GetCurrentProcess(), out p, out n)) return 0;
+    } catch (EntryPointNotFoundException) { return 0; }
+    return n;
+  }
+
+  [StructLayout(LayoutKind.Sequential)]
+  public struct TF_INPUTPROCESSORPROFILE {
+    public uint dwProfileType;
+    public ushort langid;
+    public Guid clsid;
+    public Guid guidProfile;
+    public Guid catid;
+    public IntPtr hklSubstitute;
+    public uint dwCaps;
+    public IntPtr hkl;
+    public uint dwFlags;
+  }
+
+  [ComImport, Guid("71c6e74c-0f28-11d8-a82a-00065b84435c"),
+   InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+  interface ITfInputProcessorProfileMgr {
+    [PreserveSig] int ActivateProfile_NotUsed();
+    [PreserveSig] int DeactivateProfile_NotUsed();
+    [PreserveSig] int GetProfile(uint dwProfileType, ushort langid, ref Guid clsid,
+                                 ref Guid guidProfile, IntPtr hkl,
+                                 out TF_INPUTPROCESSORPROFILE pProfile);
+  }
+
+  [ComImport, Guid("4fd67194-1002-4513-bff2-c0ddf6258552"),
+   InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+  interface ITfInputProcessorProfileSubstituteLayout {
+    [PreserveSig] int GetSubstituteKeyboardLayout(ref Guid rclsid, ushort langid,
+                                                  ref Guid guidProfile, out IntPtr phKL);
+  }
+
+  static object CreateProfiles() {
+    // CLSID_TF_InputProcessorProfiles
+    Type t = Type.GetTypeFromCLSID(new Guid("33C53A50-F456-4884-B049-85FD643ECFED"));
+    return Activator.CreateInstance(t);
+  }
+
+  // TF_PROFILETYPE_INPUTPROCESSOR = 1. Returns the HRESULT.
+  public static int GetProfile(Guid clsid, ushort langid, Guid profile,
+                               out TF_INPUTPROCESSORPROFILE result) {
+    object o = CreateProfiles();
+    try {
+      return ((ITfInputProcessorProfileMgr)o).GetProfile(1, langid, ref clsid, ref profile,
+                                                          IntPtr.Zero, out result);
+    } finally { Marshal.ReleaseComObject(o); }
+  }
+
+  public static int GetSubstitute(Guid clsid, ushort langid, Guid profile, out long hkl) {
+    object o = CreateProfiles();
+    try {
+      IntPtr h;
+      int hr = ((ITfInputProcessorProfileSubstituteLayout)o).GetSubstituteKeyboardLayout(
+          ref clsid, langid, ref profile, out h);
+      hkl = h.ToInt64();
+      return hr;
+    } finally { Marshal.ReleaseComObject(o); }
+  }
+}
+'@
+
+#---------------------------------------------------------------------------
+# Reporting
+
+New-Item -ItemType Directory -Force $LogDir | Out-Null
+$LogFile = Join-Path $LogDir 'smoke.log'
+Set-Content -Encoding utf8 $LogFile "Kaoke Typing install smoke test, $(Get-Date -Format o)"
+$script:Failures = New-Object System.Collections.Generic.List[string]
+$script:Rows = New-Object System.Collections.Generic.List[string]
+$script:Phase = 'setup'
+
+function Write-Log([string] $Line) {
+  Write-Host $Line
+  Add-Content -Encoding utf8 $LogFile $Line
+}
+
+function Add-Result([string] $Status, [string] $Check, [string] $Value) {
+  $line = '{0,-4} [{1}] {2}: {3}' -f $Status, $script:Phase, $Check, $Value
+  if ($Status -eq 'FAIL') {
+    $script:Failures.Add($line)
+    if ($env:GITHUB_ACTIONS) { Write-Host "::error title=install smoke ($script:Phase)::${Check}: $Value" }
+  }
+  Write-Log $line
+  $script:Rows.Add(('| {0} | {1} | {2} | {3} |' -f $Status, $script:Phase, $Check, ($Value -replace '\|', '/')))
+}
+
+function Assert-That([bool] $Condition, [string] $Check, [string] $Value) {
+  if ($Condition) { Add-Result 'PASS' $Check $Value } else { Add-Result 'FAIL' $Check $Value }
+}
+
+function Write-Info([string] $Check, [string] $Value) { Add-Result 'INFO' $Check $Value }
+
+#---------------------------------------------------------------------------
+# Registry (explicit 64-/32-bit views, whatever this process's bitness)
+
+function Open-Hklm([string] $View) {
+  $v = [Microsoft.Win32.RegistryView]::Registry64
+  if ($View -eq '32') { $v = [Microsoft.Win32.RegistryView]::Registry32 }
+  return [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::LocalMachine, $v)
+}
+
+function Test-HklmKey([string] $View, [string] $Path) {
+  $base = Open-Hklm $View
+  try {
+    $k = $base.OpenSubKey($Path)
+    if ($k) { $k.Close(); return $true }
+    return $false
+  } finally { $base.Close() }
+}
+
+function Get-HklmValue([string] $View, [string] $Path, [string] $Name) {
+  $base = Open-Hklm $View
+  try {
+    $k = $base.OpenSubKey($Path)
+    if (-not $k) { return $null }
+    try { return $k.GetValue($Name, $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames) }
+    finally { $k.Close() }
+  } finally { $base.Close() }
+}
+
+function Format-RegValue($Key, [string] $Name) {
+  $kind = $Key.GetValueKind($Name)
+  $v = $Key.GetValue($Name, $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+  switch ($kind) {
+    'DWord' { return ('0x{0:X8} (REG_DWORD)' -f [int]$v) }  # X8 of an Int32 is its two's complement
+    'QWord' { return ('0x{0:X16} (REG_QWORD)' -f [uint64]$v) }
+    'Binary' { return ((($v | ForEach-Object { '{0:X2}' -f $_ }) -join ' ') + ' (REG_BINARY)') }
+    'MultiString' { return ('[' + ($v -join '; ') + '] (REG_MULTI_SZ)') }
+    default { return "$v ($kind)" }
+  }
+}
+
+# Every key and value under HKLM\<Path> in one view, for the log.
+function Get-RegistryDump([string] $View, [string] $Path) {
+  $lines = New-Object System.Collections.Generic.List[string]
+  $base = Open-Hklm $View
+  try {
+    $walk = {
+      param($key, $name)
+      $lines.Add("[HKLM\$name] (view $View)")
+      foreach ($vn in $key.GetValueNames()) {
+        $label = $vn
+        if ($vn -eq '') { $label = '(Default)' }
+        $lines.Add("  $label = $(Format-RegValue $key $vn)")
+      }
+      foreach ($sub in $key.GetSubKeyNames()) {
+        $sk = $key.OpenSubKey($sub)
+        if ($sk) { & $walk $sk "$name\$sub"; $sk.Close() }
+      }
+    }
+    $k = $base.OpenSubKey($Path)
+    if ($k) { & $walk $k $Path; $k.Close() } else { $lines.Add("[HKLM\$Path] (view $View): not present") }
+  } finally { $base.Close() }
+  return $lines
+}
+
+function Save-RegistryDump([string] $Name) {
+  $file = Join-Path $LogDir "registry-$Name.txt"
+  $all = @()
+  foreach ($view in '64', '32') {
+    foreach ($p in $TipPath, $ClsidPath, $KaokeKey, $UninstKey) { $all += Get-RegistryDump $view $p }
+  }
+  Set-Content -Encoding utf8 $file $all
+  Write-Log "registry dump: $file"
+  return $all
+}
+
+#---------------------------------------------------------------------------
+# Machine
+
+$NativeMachine = [KaokeSmokeNative]::NativeMachine()
+$IsArm64 = $NativeMachine -eq 0xAA64
+$Is64BitOs = [Environment]::Is64BitOperatingSystem
+# The installer's folder: Program Files (64-bit Windows x64 and Windows 11
+# ARM64) or Program Files (x86) otherwise (installer/kaoke.nsi .onInit).
+$ProgramFiles64 = $env:ProgramW6432
+if (-not $ProgramFiles64) { $ProgramFiles64 = $env:ProgramFiles }
+$InstallDir = Join-Path $ProgramFiles64 'KaokeTyping'
+$OsBuild = [Environment]::OSVersion.Version.ToString()
+try {
+  $cv = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
+  $OsBuild = "$($cv.ProductName) $($cv.DisplayVersion) build $($cv.CurrentBuild).$($cv.UBR)"
+} catch { }
+if ($IsArm64) {
+  $build = [int]([Environment]::OSVersion.Version.Build)
+  if ($build -lt 22000) { $InstallDir = Join-Path ${env:ProgramFiles(x86)} 'KaokeTyping' }
+}
+
+# The system folders and the kaoke DLLs that must be in each after install.
+function Get-SystemDllExpectation {
+  $list = @()
+  $sys32 = Join-Path $Windir 'System32'
+  $wow64 = Join-Path $Windir 'SysWOW64'
+  $arm32 = Join-Path $Windir 'SysArm32'
+  if (-not $Is64BitOs) {
+    $list += @{ Dir = $sys32; Files = @('kaoke.dll') }
+  } elseif ($IsArm64) {
+    $list += @{ Dir = $sys32; Files = @('kaoke.dll', 'kaokex64.dll', 'kaokeARM64.dll') }
+    $list += @{ Dir = $wow64; Files = @('kaoke.dll') }
+    if (Test-Path $arm32) { $list += @{ Dir = $arm32; Files = @('kaoke.dll') } }
+  } else {
+    $list += @{ Dir = $sys32; Files = @('kaoke.dll') }
+    $list += @{ Dir = $wow64; Files = @('kaoke.dll') }
+  }
+  return $list
+}
+
+function Get-SystemDirs {
+  return @('System32', 'SysWOW64', 'SysArm32') | ForEach-Object { Join-Path $Windir $_ } | Where-Object { Test-Path $_ }
+}
+
+# Our files left in the system folders (kaoke*.dll, kaoke*.dll.old.N).
+function Get-KaokeSystemFiles([string] $Pattern = 'kaoke*.dll*') {
+  $found = @()
+  foreach ($d in Get-SystemDirs) {
+    $found += @(Get-ChildItem -LiteralPath $d -Filter $Pattern -Force -File -ErrorAction SilentlyContinue)
+  }
+  return $found
+}
+
+# Files a restart will delete or rename (lower-case full paths).
+function Get-PendingRenames {
+  $set = @{}
+  $v = (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager' -Name PendingFileRenameOperations -ErrorAction SilentlyContinue).PendingFileRenameOperations
+  if ($v) {
+    for ($i = 0; $i -lt $v.Count; $i += 2) {
+      $src = ($v[$i] -replace '^\\\?\?\\', '').ToLowerInvariant()
+      $dst = ''
+      if ($i + 1 -lt $v.Count) { $dst = $v[$i + 1] }
+      if ($src) { $set[$src] = $dst }
+    }
+  }
+  return $set
+}
+
+function Get-KaokeServers {
+  return @(Get-CimInstance Win32_Process -Filter "Name = 'KaokeServer.exe'" -ErrorAction SilentlyContinue | ForEach-Object {
+      $owner = Invoke-CimMethod -InputObject $_ -MethodName GetOwner -ErrorAction SilentlyContinue
+      [pscustomobject]@{ Pid = $_.ProcessId; User = "$($owner.Domain)\$($owner.User)"; Session = $_.SessionId }
+    })
+}
+
+# The current user's Windows language list entry for Kaoke (what
+# InstallLayoutOrTip adds): HKCU\Control Panel\International\User Profile\<lang>.
+function Find-LanguageListEntry {
+  $root = 'HKCU:\Control Panel\International\User Profile'
+  if (-not (Test-Path $root)) { return $null }
+  foreach ($k in Get-ChildItem $root -ErrorAction SilentlyContinue) {
+    foreach ($n in $k.GetValueNames()) {
+      if ($n -ieq $LanguageListEntry) { return "$($k.PSChildName)\$n" }
+    }
+  }
+  return $null
+}
+
+#---------------------------------------------------------------------------
+# Artifact
+
+function Get-VerifiedInstaller([string] $Dir) {
+  $script:Phase = 'artifact'
+  $files = @(Get-ChildItem -LiteralPath $Dir -File | Sort-Object Name)
+  $names = ($files.Name) -join ','
+  $installer = $files | Where-Object { $_.Name -match '^kaoke-typing-(\d+\.\d+\.\d+)-installer\.exe$' }
+  if (@($files).Count -ne 2 -or -not $installer -or -not ($files.Name -contains 'SHA256SUMS')) {
+    Assert-That $false 'artifact contents' "expected kaoke-typing-<a.b.c>-installer.exe and SHA256SUMS, got: $names"
+    throw 'unexpected artifact contents'
+  }
+  $lines = @(Get-Content (Join-Path $Dir 'SHA256SUMS') | Where-Object { $_ })
+  if ($lines.Count -ne 1 -or $lines[0] -notmatch "^([0-9a-f]{64})  $([regex]::Escape($installer.Name))$") {
+    Assert-That $false 'SHA256SUMS' "does not list exactly $($installer.Name): $($lines -join ' / ')"
+    throw 'bad SHA256SUMS'
+  }
+  $want = $Matches[1]
+  $actual = (Get-FileHash -Algorithm SHA256 $installer.FullName).Hash.ToLowerInvariant()
+  Assert-That ($actual -eq $want) 'installer SHA-256 matches SHA256SUMS' "$actual  $($installer.Name)"
+  if ($actual -ne $want) { throw 'SHA-256 mismatch' }
+  return $installer.FullName
+}
+
+#---------------------------------------------------------------------------
+# Running as this account or as SYSTEM
+
+function Invoke-AsSystem([string] $File, [string] $Arguments, [int] $TimeoutSec = 900) {
+  $id = [guid]::NewGuid().ToString('N')
+  $resultFile = Join-Path $LogDir "system-$id.json"
+  $ps = Join-Path $Windir 'System32\WindowsPowerShell\v1.0\powershell.exe'
+  $b64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($Arguments))
+  $taskArgs = "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$PSCommandPath`" " +
+              "-ExecFile `"$File`" -ExecArgsBase64 $b64 -ResultFile `"$resultFile`""
+  $name = "KaokeSmoke-$id"
+  $action = New-ScheduledTaskAction -Execute $ps -Argument $taskArgs
+  $principal = New-ScheduledTaskPrincipal -UserId 'NT AUTHORITY\SYSTEM' -LogonType ServiceAccount -RunLevel Highest
+  $settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Seconds ($TimeoutSec + 120)) `
+    -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
+  Register-ScheduledTask -TaskName $name -Action $action -Principal $principal -Settings $settings -Force | Out-Null
+  try {
+    Start-ScheduledTask -TaskName $name
+    $deadline = (Get-Date).AddSeconds($TimeoutSec + 60)
+    while (-not (Test-Path $resultFile)) {
+      if ((Get-Date) -gt $deadline) {
+        $info = Get-ScheduledTaskInfo -TaskName $name
+        throw "SYSTEM task $name gave no result in time (LastTaskResult $($info.LastTaskResult))"
+      }
+      Start-Sleep -Seconds 2
+    }
+    $r = Get-Content -Raw $resultFile | ConvertFrom-Json
+    Remove-Item -Force $resultFile
+  } finally {
+    Unregister-ScheduledTask -TaskName $name -Confirm:$false -ErrorAction SilentlyContinue
+  }
+  if ($r.error) { throw "as SYSTEM: $($r.error)" }
+  Write-Info 'ran as' "$($r.user) (session $($r.sessionId)): $File $Arguments -> exit $($r.exitCode)"
+  if ($r.user -notmatch '\\SYSTEM$') { Assert-That $false 'scheduled task account' "expected NT AUTHORITY\SYSTEM, got $($r.user)" }
+  return [int]$r.exitCode
+}
+
+function Invoke-As([string] $Who, [string] $File, [string] $Arguments) {
+  if ($Who -eq 'system') { return Invoke-AsSystem $File $Arguments }
+  $code = Invoke-Program $File $Arguments
+  Write-Info 'ran as' "$([Security.Principal.WindowsIdentity]::GetCurrent().Name) (session $([Diagnostics.Process]::GetCurrentProcess().SessionId)): $File $Arguments -> exit $code"
+  return $code
+}
+
+#---------------------------------------------------------------------------
+# Checks
+
+function Test-NotInstalled([string] $What) {
+  foreach ($view in '64', '32') {
+    Assert-That (-not (Test-HklmKey $view $TipPath)) "no TIP key (view $view) $What" "HKLM\$TipPath"
+    Assert-That (-not (Test-HklmKey $view $ClsidPath)) "no CLSID key (view $view) $What" "HKLM\$ClsidPath"
+  }
+}
+
+function Test-Substitute {
+  # 1) TSF itself.
+  $hkl = [int64]0
+  $hr = 0
+  $apiValue = $null
+  try {
+    $hr = [KaokeSmokeNative]::GetSubstitute([guid]$Clsid, [uint16]$LangId, [guid]$ProfileGuid, [ref]$hkl)
+    $apiValue = $hkl
+    Write-Info 'ITfInputProcessorProfileSubstituteLayout::GetSubstituteKeyboardLayout' ('hr=0x{0:X8} hkl=0x{1:X8}' -f $hr, $hkl)
+  } catch {
+    Write-Info 'GetSubstituteKeyboardLayout' "could not call: $_"
+  }
+  $p = New-Object KaokeSmokeNative+TF_INPUTPROCESSORPROFILE
+  try {
+    $hr2 = [KaokeSmokeNative]::GetProfile([guid]$Clsid, [uint16]$LangId, [guid]$ProfileGuid, [ref]$p)
+    $sub = $p.hklSubstitute.ToInt64()
+    Write-Info 'ITfInputProcessorProfileMgr::GetProfile' ('hr=0x{0:X8} langid=0x{1:X4} hklSubstitute=0x{2:X8} dwFlags=0x{3:X} (1 active, 2 enabled) dwCaps=0x{4:X}' -f $hr2, $p.langid, $sub, $p.dwFlags, $p.dwCaps)
+    Assert-That ($hr2 -eq 0) 'TSF knows the Lao profile (GetProfile)' ('hr=0x{0:X8}' -f $hr2)
+    if ($hr2 -eq 0) {
+      Assert-That (($p.dwFlags -band 2) -ne 0) 'profile enabled (TF_IPP_FLAG_ENABLED)' ('dwFlags=0x{0:X}' -f $p.dwFlags)
+      if ($null -eq $apiValue) { $apiValue = $sub }
+      Assert-That ($sub -eq $UsHkl) 'substitute layout (GetProfile hklSubstitute)' ('0x{0:X8}, expected 0x{1:X8}' -f $sub, $UsHkl)
+    }
+  } catch {
+    Write-Info 'GetProfile' "could not call: $_"
+  }
+  if ($null -ne $apiValue) {
+    Assert-That ($apiValue -eq $UsHkl) 'substitute layout (TSF API)' ('0x{0:X8}, expected 0x{1:X8} (US)' -f $apiValue, $UsHkl)
+  }
+
+  # 2) Where TSF keeps it: a value under the profile key.
+  $regValue = $null
+  foreach ($view in '64', '32') {
+    $base = Open-Hklm $view
+    try {
+      $k = $base.OpenSubKey($ProfilePath)
+      if (-not $k) { continue }
+      try {
+        foreach ($n in $k.GetValueNames()) {
+          if ($n -match 'ubstitut') {
+            $raw = $k.GetValue($n)
+            $num = $null
+            if ($raw -is [int]) { $num = [int64][BitConverter]::ToUInt32([BitConverter]::GetBytes([int]$raw), 0) }
+            elseif ($raw -is [long]) { $num = [int64]$raw }
+            elseif ("$raw" -match '^(?:0x)?([0-9a-fA-F]{1,8})$') { $num = [Convert]::ToInt64($Matches[1], 16) }
+            Write-Info "registry substitute value (view $view)" "HKLM\$ProfilePath\$n = $(Format-RegValue $k $n)"
+            if ($view -eq '64') { $regValue = $num }
+            Assert-That ($num -eq $UsHkl) "registry $n (view $view)" ('{0}, expected 0x{1:X8}' -f $(if ($null -ne $num) { '0x{0:X8}' -f $num } else { "'$raw'" }), $UsHkl)
+          }
+        }
+      } finally { $k.Close() }
+    } finally { $base.Close() }
+  }
+  if ($null -eq $regValue) { Write-Info 'registry substitute value' "no value named *Substitut* under HKLM\$ProfilePath (64-bit view); see the registry dump" }
+  if ($null -eq $apiValue -and $null -eq $regValue) {
+    Assert-That $false 'substitute layout' 'neither TSF nor the registry gives a substitute layout'
+  }
+}
+
+function Resolve-InprocPath([string] $View, [string] $Path) {
+  $p = [Environment]::ExpandEnvironmentVariables($Path.Trim('"'))
+  if ($View -eq '32' -and $Is64BitOs) {
+    # A 32-bit process sees System32 as SysWOW64.
+    $sys32 = (Join-Path $Windir 'System32').TrimEnd('\')
+    if ($p.StartsWith($sys32 + '\', [StringComparison]::OrdinalIgnoreCase)) {
+      $p = (Join-Path $Windir 'SysWOW64') + $p.Substring($sys32.Length)
+    }
+  }
+  return $p
+}
+
+function Test-Installed([string] $Who, [int] $ExitCode, [string] $InstallIdBefore) {
+  Assert-That ($ExitCode -eq 0 -or $ExitCode -eq 3010) 'installer exit code 0 or 3010' "$ExitCode"
+
+  # Files
+  $want = @('KaokeServer.exe', 'KaokeDeployer.exe', 'KaokeSetup.exe', 'rime.dll', 'WinSparkle.dll',
+            'kaoke.dll', 'start_service.bat', 'stop_service.bat', 'uninstall.exe', 'data\lao_karaoke.schema.yaml', 'data\weasel.yaml')
+  if ($Is64BitOs) { $want += 'kaokex64.dll' }
+  if ($IsArm64) { $want += 'kaokeARM.dll', 'kaokeARM64.dll', 'kaokeARM64X.dll' }
+  $missing = @($want | Where-Object { -not (Test-Path (Join-Path $InstallDir $_)) })
+  Assert-That ($missing.Count -eq 0) "files in $InstallDir" $(if ($missing) { 'missing: ' + ($missing -join ', ') } else { "$($want.Count) files present" })
+  foreach ($banned in '*.ime', 'curl.exe', '7z.exe', 'rime-install.bat') {
+    $hit = @(Get-ChildItem -LiteralPath $InstallDir -Filter $banned -Recurse -Force -ErrorAction SilentlyContinue)
+    Assert-That ($hit.Count -eq 0) "no $banned in $InstallDir" "$($hit.Count) found"
+  }
+  foreach ($e in Get-SystemDllExpectation) {
+    foreach ($f in $e.Files) {
+      $path = Join-Path $e.Dir $f
+      $item = Get-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
+      $desc = 'missing'
+      if ($item) { $desc = "$($item.Length) bytes, version $($item.VersionInfo.FileVersion)" }
+      Assert-That ($null -ne $item) "system DLL $path" $desc
+    }
+  }
+  $old = @(Get-KaokeSystemFiles 'kaoke*.dll.old.*')
+  Write-Info 'kaoke*.dll.old.* in the system folders' $(if ($old) { ($old.FullName -join ', ') } else { 'none' })
+  # I5: a restart is asked for (3010) exactly when an in-use DLL was renamed
+  # away for the restart to delete.
+  Assert-That (($ExitCode -eq 3010) -eq ($old.Count -gt 0)) 'I5: exit 3010 only when a DLL was in use (old copy left)' "exit $ExitCode, $($old.Count) old copies"
+
+  # TSF registration
+  Assert-That (Test-HklmKey '64' $TipPath) 'TIP key (view 64)' "HKLM\$TipPath"
+  Assert-That (Test-HklmKey '64' $ProfilePath) 'Lao 0x0454 language profile key (view 64)' "HKLM\$ProfilePath"
+  Write-Info 'TIP key (view 32)' "$(Test-HklmKey '32' $TipPath)"
+  $enable = Get-HklmValue '64' $ProfilePath 'Enable'
+  if ($null -ne $enable) { Write-Info 'profile Enable value' "$enable" }
+  Test-Substitute
+
+  $views = @('64')
+  if ($Is64BitOs) { $views += '32' }
+  foreach ($view in $views) {
+    $inproc = Get-HklmValue $view "$ClsidPath\InprocServer32" ''
+    if (-not $inproc) {
+      Assert-That $false "CLSID InprocServer32 (view $view)" "HKLM\$ClsidPath\InprocServer32 has no path"
+      continue
+    }
+    $resolved = Resolve-InprocPath $view $inproc
+    Assert-That (Test-Path -LiteralPath $resolved -PathType Leaf) "CLSID InprocServer32 (view $view) is an existing file" "$inproc -> $resolved"
+    Write-Info "ThreadingModel (view $view)" "$(Get-HklmValue $view "$ClsidPath\InprocServer32" 'ThreadingModel')"
+  }
+
+  # Machine-wide values
+  $installId = Get-HklmValue '32' $KaokeKey 'InstallId'
+  if (-not $installId) { $installId = Get-HklmValue '64' $KaokeKey 'InstallId' }
+  Assert-That ([bool]$installId) 'InstallId' "$installId"
+  if ($InstallIdBefore) {
+    Assert-That ($installId -eq $InstallIdBefore) 'upgrade keeps InstallId' "before $InstallIdBefore, after $installId"
+  }
+  $root = Get-HklmValue '32' $KaokeKey 'WeaselRoot'
+  Assert-That ($root -and ($root.TrimEnd('\') -ieq $InstallDir)) 'WeaselRoot = install folder' "$root"
+  $quiet = Get-HklmValue '32' $UninstKey 'QuietUninstallString'
+  Assert-That ([bool]$quiet) 'uninstall entry (QuietUninstallString)' "$quiet; DisplayVersion $(Get-HklmValue '32' $UninstKey 'DisplayVersion')"
+  $run = Get-HklmValue '64' $RunKey 'KaokeServer'
+  Assert-That ([bool]$run) 'Run value KaokeServer (view 64)' "$run"
+
+  # Accounts: who KaokeSetup thinks runs the installer, the language list
+  # and the server.
+  $servers = @()
+  $deadline = (Get-Date).AddSeconds(20)
+  do {
+    $servers = Get-KaokeServers
+    if ($servers -or $Who -eq 'system') { break }
+    Start-Sleep -Seconds 2
+  } while ((Get-Date) -lt $deadline)
+  Write-Info 'KaokeServer.exe processes' $(if ($servers) { ($servers | ForEach-Object { "pid $($_.Pid) $($_.User) session $($_.Session)" }) -join '; ' } else { 'none' })
+  $systemServers = @($servers | Where-Object { $_.User -match '\\SYSTEM$' -or $_.Session -eq 0 })
+  Assert-That ($systemServers.Count -eq 0) 'no KaokeServer.exe as SYSTEM or in session 0' "$($systemServers.Count)"
+
+  if ($Who -eq 'admin') {
+    $entry = Find-LanguageListEntry
+    if ($script:Account -eq 0) {
+      # KaokeSetup /s fails the install if InstallLayoutOrTip did not add it.
+      Assert-That ([bool]$entry) "language list of $env:USERNAME (desktop user) has Kaoke" $(if ($entry) { "User Profile\$entry" } else { "no $LanguageListEntry" })
+    } else {
+      Write-Info 'language list' "KaokeSetup /account = $($script:Account): not the desktop user, so the installer leaves the list to KaokeServer; entry: $entry"
+    }
+  } else {
+    Assert-That (-not (Test-Path $SystemProfileData)) 'no SYSTEM user folder (systemprofile\AppData\Roaming\KaokeTyping)' "$SystemProfileData"
+    $entry = Find-LanguageListEntry
+    Assert-That (-not $entry) "SYSTEM install leaves $env:USERNAME's language list alone" $(if ($entry) { "User Profile\$entry" } else { 'no entry' })
+  }
+  return $installId
+}
+
+function Test-Uninstalled([int] $ExitCode) {
+  Assert-That ($ExitCode -eq 0 -or $ExitCode -eq 3010) 'uninstaller exit code 0 or 3010' "$ExitCode"
+  Test-NotInstalled 'after uninstall'
+  foreach ($view in '64', '32') {
+    Assert-That (-not (Test-HklmKey $view $KaokeKey)) "no HKLM\$KaokeKey (view $view)" ''
+    Assert-That (-not (Test-HklmKey $view $UninstKey)) "no uninstall entry (view $view)" ''
+  }
+  Assert-That ($null -eq (Get-HklmValue '64' $RunKey 'KaokeServer')) 'no Run value KaokeServer' ''
+
+  $pending = Get-PendingRenames
+  $left = @(Get-KaokeSystemFiles)
+  if (Test-Path -LiteralPath $InstallDir) {
+    $left += @(Get-ChildItem -LiteralPath $InstallDir -Recurse -Force -File -ErrorAction SilentlyContinue)
+  }
+  $notPending = @()
+  foreach ($f in $left) {
+    $key = $f.FullName.ToLowerInvariant()
+    # A 32-bit process may have scheduled a SysWOW64 file by its System32 name.
+    $alias = $key.Replace("\syswow64\", "\system32\")
+    if ($pending.ContainsKey($key) -or $pending.ContainsKey($alias)) {
+      Write-Info 'left for the restart (PendingFileRenameOperations)' $f.FullName
+    } else {
+      $notPending += $f.FullName
+    }
+  }
+  Assert-That ($notPending.Count -eq 0) 'no kaoke*.dll* in the system folders and no files in Program Files\KaokeTyping (except pending restart deletes)' $(if ($notPending) { $notPending -join ', ' } else { "$($left.Count) pending, 0 other" })
+  if ($left.Count -gt 0) {
+    Assert-That ($ExitCode -eq 3010) 'files left for the restart -> exit 3010' "exit $ExitCode, $($left.Count) files"
+  } else {
+    Assert-That (-not (Test-Path -LiteralPath $InstallDir)) "no $InstallDir" ''
+  }
+
+  $servers = Get-KaokeServers
+  Assert-That (@($servers).Count -eq 0) 'no KaokeServer.exe running' "$(@($servers).Count)"
+
+  $marker = Get-Content -Raw -LiteralPath $script:MarkerFile -ErrorAction SilentlyContinue
+  Assert-That ($marker -eq $script:MarkerText) "user data kept ($script:MarkerFile)" $(if ($marker -eq $script:MarkerText) { 'marker unchanged' } else { 'marker missing or changed' })
+  $count = @(Get-ChildItem -LiteralPath (Split-Path $script:MarkerFile) -Recurse -Force -File -ErrorAction SilentlyContinue).Count
+  Write-Info "files kept in $(Split-Path $script:MarkerFile)" "$count"
+
+  $entry = Find-LanguageListEntry
+  if ($script:Account -eq 0) {
+    Assert-That (-not $entry) "Kaoke removed from $env:USERNAME's language list" $(if ($entry) { "User Profile\$entry" } else { 'no entry' })
+  } else {
+    Write-Info 'language list entry after uninstall' "$entry"
+  }
+}
+
+function Invoke-Round([string] $Who, [string] $Installer) {
+  $script:Phase = "$Who/before"
+  Test-NotInstalled 'before install'
+  Assert-That (-not (Test-Path -LiteralPath $InstallDir)) "no $InstallDir before install" ''
+
+  $script:Phase = "$Who/install"
+  $code = Invoke-As $Who $Installer '/S'
+  Save-RegistryDump "$Who-install" | Out-Null
+  if ($Who -eq 'admin') {
+    # Who KaokeSetup takes the installer's account for (installer/kaoke.nsi):
+    # 0 desktop user, 1 another account, 2 no desktop user.
+    $script:Account = Invoke-Program (Join-Path $InstallDir 'KaokeSetup.exe') '/account' 60
+    Write-Info 'KaokeSetup.exe /account (this account)' "$($script:Account)"
+  }
+  $id = Test-Installed $Who $code $null
+
+  $script:Phase = "$Who/upgrade"
+  $code = Invoke-As $Who $Installer '/S'
+  Save-RegistryDump "$Who-upgrade" | Out-Null
+  Test-Installed $Who $code $id | Out-Null
+
+  $script:Phase = "$Who/uninstall"
+  # uninstall.exe copies itself to %TEMP% and returns at once; run the copy
+  # with _?= ourselves to get the real exit code (it still deletes the
+  # original uninstall.exe and the folder).
+  $un = Join-Path $InstallDir 'uninstall.exe'
+  $tmp = Join-Path $Windir "Temp\kaoke-smoke-un-$([guid]::NewGuid().ToString('N'))"
+  New-Item -ItemType Directory -Force $tmp | Out-Null
+  Copy-Item -LiteralPath $un -Destination $tmp
+  try {
+    $code = Invoke-As $Who (Join-Path $tmp 'uninstall.exe') "/S _?=$InstallDir"
+  } finally {
+    Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue
+  }
+  Save-RegistryDump "$Who-uninstall" | Out-Null
+  Test-Uninstalled $code
+}
+
+#---------------------------------------------------------------------------
+
+$script:Account = $null
+$identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+$admin = (New-Object Security.Principal.WindowsPrincipal $identity).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+Write-Log "machine: $OsBuild, native machine 0x$('{0:X4}' -f $NativeMachine), 64-bit OS $Is64BitOs, 64-bit process $([Environment]::Is64BitProcess)"
+Write-Log "account: $($identity.Name), session $([Diagnostics.Process]::GetCurrentProcess().SessionId), elevated admin $admin"
+Write-Log "explorer.exe: $(@(Get-Process explorer -ErrorAction SilentlyContinue).Count) process(es); install folder $InstallDir"
+if (-not $admin) { throw 'run this elevated (it installs Kaoke Typing)' }
+
+$exitCode = 0
+try {
+  $installer = Get-VerifiedInstaller $ArtifactDir
+
+  # User data that the uninstaller must leave alone.
+  $script:MarkerFile = Join-Path $env:APPDATA 'KaokeTyping\ci-smoke-marker.txt'
+  $script:MarkerText = "kaoke smoke marker $([guid]::NewGuid())"
+  New-Item -ItemType Directory -Force (Split-Path $script:MarkerFile) | Out-Null
+  [IO.File]::WriteAllText($script:MarkerFile, $script:MarkerText)
+
+  if ($As -eq 'admin' -or $As -eq 'all') { Invoke-Round 'admin' $installer }
+  if ($As -eq 'system' -or $As -eq 'all') { Invoke-Round 'system' $installer }
+} catch {
+  Add-Result 'FAIL' 'smoke test aborted' "$_ ($($_.InvocationInfo.PositionMessage -replace '\s+', ' '))"
+}
+
+$summary = @("## Install smoke test: $OsBuild", '', "Native machine 0x$('{0:X4}' -f $NativeMachine), account $($identity.Name)", '',
+             '| Result | Phase | Check | Value |', '| --- | --- | --- | --- |') + $script:Rows
+if ($env:GITHUB_STEP_SUMMARY) { Add-Content -Encoding utf8 $env:GITHUB_STEP_SUMMARY $summary }
+Set-Content -Encoding utf8 (Join-Path $LogDir 'summary.md') $summary
+
+if ($script:Failures.Count -gt 0) {
+  Write-Log ''
+  Write-Log "$($script:Failures.Count) check(s) failed:"
+  $script:Failures | ForEach-Object { Write-Log "  $_" }
+  exit 1
+}
+Write-Log ''
+Write-Log 'All install smoke checks passed.'
+exit 0

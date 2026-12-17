@@ -254,11 +254,58 @@ jobs:
             installer/archives/SHA256SUMS
           if-no-files-found: error
 
+  # B4/T6/I2/T9: install the built installer on a clean runner and check the
+  # result (tools/ci_install_smoke.ps1): silent install, upgrade and
+  # uninstall as the runner's admin account and again as SYSTEM (scheduled
+  # task, like Intune/SCCM); TSF TIP + Lao profile + US substitute layout,
+  # CLSID paths, system-folder DLLs, clean uninstall, user data kept, and
+  # 3010 only when a DLL was in use (I5). Read-only token; the runner is
+  # thrown away afterwards. A real desktop session is still the manual test
+  # (docs/testing/manual-install-test.md).
+  install-smoke:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        # windows-11-arm: GitHub's hosted Windows 11 ARM64 runner (public
+        # repositories): ARM64X redirector, kaokeARM64.dll/kaokex64.dll and
+        # x64 server under emulation (T9). Not real hardware, so the manual
+        # ARM64 test still applies before advertising ARM64.
+        runner: [windows-2022, windows-11-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: kaoke-typing-installer
+          path: dist
+
+      # The script checks SHA256SUMS before it runs the installer.
+      - name: Install smoke test
+        run: ./tools/ci_install_smoke.ps1 -ArtifactDir dist -LogDir "$env:RUNNER_TEMP\smoke-logs"
+
+      - name: Upload the smoke test logs
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: install-smoke-logs-${{ matrix.runner }}
+          path: ${{ runner.temp }}/smoke-logs
+          if-no-files-found: warn
+
   # Signs and publishes what `build` made; builds nothing. Needs the
   # `release` environment (required reviewer) and its secret
   # WINSPARKLE_EDDSA_PRIVATE_KEY (docs/release/update-signing.md).
   release:
-    needs: build
+    needs: [build, install-smoke]
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     runs-on: windows-2022
     timeout-minutes: 30

@@ -71,6 +71,17 @@ jobs:
           python tools/check_winsparkle.py weasel
           if ($LASTEXITCODE -ne 0) { throw "check_winsparkle.py failed" }
 
+      # O1: a v<a.b.c> tag needs the committed manual-test sign-off
+      # docs/release/signoff/v<a.b.c>.md (checked again by `release`; here
+      # so a tag without one fails before the build and the approval).
+      - name: Manual-test sign-off (tags only)
+        if: github.ref_type == 'tag'
+        env:
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          python tools/check_signoff.py --version ($env:REF_NAME -replace '^v', '')
+          if ($LASTEXITCODE -ne 0) { throw "check_signoff.py failed" }
+
       # v<a.b.c> tags build version a.b.c (FILE_VERSION a.b.c.0, which
       # tools/make_appcast.py uses as sparkle:version); anything else builds
       # 0.1.0 with the run number as the fourth part.
@@ -346,6 +357,13 @@ jobs:
           if ($env:REF_NAME -notmatch '^v(\d+\.\d+\.\d+)$') { throw "tag '$env:REF_NAME' is not v<a.b.c>" }
           "KAOKE_VERSION=$($Matches[1])" | Add-Content -Encoding utf8 $env:GITHUB_ENV
 
+      # O1: no release without the committed, filled-in manual-test sign-off
+      # docs/release/signoff/v<a.b.c>.md (docs/release/update-signing.md).
+      - name: Require the manual-test sign-off
+        run: |
+          python tools/check_signoff.py --version $env:KAOKE_VERSION
+          if ($LASTEXITCODE -ne 0) { throw "no complete manual-test sign-off for v$env:KAOKE_VERSION; refusing to publish" }
+
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: kaoke-typing-installer
@@ -411,6 +429,19 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "make_appcast.py failed" }
           Get-Content dist\appcast.xml
 
+      # L3 (GPL-3 corresponding source): the notes name and link this
+      # repository and the Weasel fork (submodule) at the exact commits the
+      # installer was built from, the licences and the sign-off.
+      - name: Release notes
+        env:
+          COMMIT: ${{ github.sha }}
+        run: |
+          $fork = (git -C weasel rev-parse HEAD).Trim()
+          if ($LASTEXITCODE -ne 0) { throw "cannot read the weasel submodule commit" }
+          python tools/make_release_notes.py --version $env:KAOKE_VERSION --commit $env:COMMIT `
+            --fork-commit $fork --librime-tag $env:LIBRIME_TAG --out "$env:RUNNER_TEMP\release-notes.md"
+          if ($LASTEXITCODE -ne 0) { throw "make_release_notes.py failed" }
+
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -420,5 +451,5 @@ jobs:
             "dist\kaoke-typing-$env:KAOKE_VERSION-installer.exe" dist\appcast.xml dist\SHA256SUMS `
             --repo $env:GITHUB_REPOSITORY --verify-tag `
             --title "Kaoke Typing $env:KAOKE_VERSION" `
-            --notes "Kaoke Typing $env:KAOKE_VERSION. The installer is EdDSA-signed for the in-app updater (appcast.xml); SHA256SUMS lists its SHA-256."
+            --notes-file "$env:RUNNER_TEMP\release-notes.md"
           if ($LASTEXITCODE -ne 0) { throw "gh release create failed" }

@@ -145,3 +145,13 @@ def test_no_signoff_is_committed_for_an_unreleased_version_by_accident():
     """Only TEMPLATE.md and v<a.b.c>.md files live in the sign-off folder."""
     for f in (ROOT / cs.SIGNOFF_DIR).iterdir():
         assert f.name == "TEMPLATE.md" or re.fullmatch(r"v\d+\.\d+\.\d+\.md", f.name), f.name
+
+
+def test_release_docs_require_the_signoff():
+    doc = (ROOT / "docs" / "release" / "update-signing.md").read_text(encoding="utf-8")
+    for needle in ("docs/release/signoff/v<a.b.c>.md", "docs/release/signoff/TEMPLATE.md",
+                   "python tools/check_signoff.py --version <a.b.c>", "install-smoke"):
+        assert needle in doc, needle
+    manual = MANUAL.read_text(encoding="utf-8")
+    assert "docs/release/signoff/v<a.b.c>.md" in manual
+    assert "docs/release/signoff/TEMPLATE.md" in manual

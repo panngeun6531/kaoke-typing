@@ -185,15 +185,21 @@ def test_m4_gui_exit_codes_are_read_with_start_process_wait():
 
 def test_m1_instances_can_restore_their_own_security(src):
     create = code(body(src("WeaselIPC/PipeChannel.cpp"), "HANDLE PipeChannelBase::_CreateServerPipe("))
-    assert re.search(r"PIPE_ACCESS_DUPLEX \| WRITE_DAC \| WRITE_OWNER \|", create)
+    # FIELD-4: WRITE_DAC only; WRITE_OWNER made every later instance fail
+    # (test_fork_field4.py).
+    assert re.search(r"PIPE_ACCESS_DUPLEX \| WRITE_DAC \|\s*\(first", create)
     keep = code(body(src(SERVER), "bool PipeServer::_KeepSecurity(HANDLE pipe)"))
     assert keep.index("if (_SecurityUnchanged(pipe))") < keep.index("SetSecurityInfo(")
-    assert "OWNER_SECURITY_INFORMATION | DACL_SECURITY_INFORMATION" in keep
-    assert "owner(owner_at_start), dacl(dacl_at_start)" in keep
+    # The DACL is restored; a changed owner stops the server.
+    assert "SE_KERNEL_OBJECT, DACL_SECURITY_INFORMATION" in keep
+    assert "OWNER_SECURITY_INFORMATION" not in keep
+    assert "dacl(dacl_at_start)" in keep
+    assert re.search(r"owner_now != owner_at_start\) \{[^}]*Stopping[^}]*return false;", keep, re.S)
+    assert keep.index("owner_now != owner_at_start") < keep.index("SetSecurityInfo(")
     # Restored means read back equal; otherwise the server stops.
     assert re.search(r"if \(err != ERROR_SUCCESS \|\| !_SecurityUnchanged\(pipe\)\) \{"
                      r"[^}]*Stopping[^}]*return false;", keep, re.S)
-    assert keep.count("_Log(") == 3  # no saved copy, cannot restore, restored
+    assert keep.count("_Log(") == 4  # no saved copy, owner changed, cannot restore, restored
     assert keep.rstrip().endswith("return true;\n}") or keep.rstrip().endswith("return true;\r\n}")
 
 
@@ -234,8 +240,9 @@ def test_m1_identity_doc_says_what_holds():
     assert "notices the changed DACL at its next accepted connection and exits" not in flat
     for needle in ("Whether a Medium server can read the captured token of an **elevated** client is not proven",
                    "`ERROR_ACCESS_DENIED` is deliberately not read as \"elevated or SYSTEM\"",
-                   "it sets the recorded ones again with `SetSecurityInfo`",
-                   "It exits only if restoring fails.",
+                   # FIELD-4: the DACL only (no instance has WRITE_OWNER).
+                   "it sets the recorded one again with `SetSecurityInfo`",
+                   "It exits only if restoring fails, or if the owner changed",
                    "no longer *end* a running server",
                    "It can still use the moments it does not make"):
         assert needle in flat, needle

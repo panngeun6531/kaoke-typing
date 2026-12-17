@@ -527,7 +527,8 @@ Global Win32 ไม่ต้อง) และจดบรรทัดที่�
    ในทั้งสามแอป
    - [ ] ทั้งสามแอปพิมพ์ได้ ສະບາຍດີ อีกครั้ง (อาจต้องกด 2-3 แป้นก่อนเชื่อมต่อใหม่)
    - [ ] มี `KaokeServer.exe` ตัวเดียว Elevated = No
-   - [ ] (DebugView) ไม่มี `owner or DACL changed` หรือ `Not serving`
+   - [ ] (DebugView หรือ `%TEMP%\rime.kaoke\KaokeServer.log`) ไม่มี `owner changed`, `DACL changed`,
+     `Not serving` หรือ `Stopping`
 5. ทำซ้ำขั้น 2-4 สามรอบ แล้วตรวจ Event Viewer ตามข้อ 12 ขั้น 6
    - [ ] ไม่มีรายการ Application Error ของแอปที่ใช้ `kaoke.dll`
 

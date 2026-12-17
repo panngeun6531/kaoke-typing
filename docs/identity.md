@@ -511,12 +511,16 @@ that code could read and drive other apps' compositions. Code:
 - **Pipe DACL re-checked and restored (M3, Pass B follow-up).** When the server
   takes the name it records the pipe's owner SID and DACL. At every accepted
   connection, and before it creates each new instance, it reads them again. If
-  either changed, it sets the recorded ones again with `SetSecurityInfo`
-  through an instance it holds (every instance is created with `WRITE_DAC |
-  WRITE_OWNER`, rights that a later DACL cannot take away), logs that with
-  `OutputDebugString`, closes the connection that was accepted while the DACL
+  the DACL changed, it sets the recorded one again with `SetSecurityInfo`
+  through an instance it holds (every instance is created with `WRITE_DAC`, a
+  right that a later DACL cannot take away), logs that (`KaokeServer.log` and
+  `OutputDebugString`), closes the connection that was accepted while the DACL
   was changed (this user's apps reconnect), and serves on. It exits only if
-  restoring fails. After a transient failure, when it holds no instance, a new
+  restoring fails, or if the owner changed: since FIELD-4 no instance asks for
+  `WRITE_OWNER`, because `CreateNamedPipe` of every instance after the first
+  fails with `ERROR_ACCESS_DENIED` when it does (whatever the DACL grants), so
+  each server stopped at its first client; only elevated code of the user or
+  an administrator can make another SID the owner. After a transient failure, when it holds no instance, a new
   instance with another owner or DACL may belong to someone else's pipe, so it
   is never "restored": the server stops, as before. Same-user code can rewrite
   the DACL (the owner has `WRITE_DAC`), e.g. to let another account add
@@ -605,6 +609,19 @@ no other start running served for 90 s. Cause, in the upstream code:
 - so each launch shut down the server that was starting or had just
   started, the shut-down server's clients failed and launched again, and
   the cycle kept itself going while anyone typed.
+
+**Second cause, found by the CI test of the fix (KaokeServer.log).** Every
+server logged `RIME initialized; serving.` and, at its first client
+connection, `another process holds the IPC pipe name. Stopping. (error 5)`.
+The listener creates the next pipe instance when a client connects, and
+since the Pass B follow-up (m1) every instance asked for `WRITE_OWNER`;
+`CreateNamedPipe` of any instance after the first fails with
+`ERROR_ACCESS_DENIED` when it asks for `WRITE_OWNER` (reproduced with the
+exact SDDL and flags; `WRITE_DAC` alone works). So each server stopped at its
+first client, its clients launched `start_service.bat`, and with the restart
+above no server ever served. The same failure refused joining a pipe name
+left by a previous server, which FIELD TEST 3 saw. Instances now ask for
+`WRITE_DAC` only (see "Pipe DACL re-checked and restored").
 
 **What the fork does now.**
 
@@ -715,7 +732,7 @@ which they do because both call `GetPipeName()`.
      still show this user as owner, so the owner check passes. Since Pass B
      Medium and elevated clients **reject** them (they cannot open another
      account's process, and for them that is a mismatch: M3). KaokeServer
-     restores its owner and DACL at its next accepted connection or new
+     restores its DACL at its next accepted connection or new
      instance and serves on; it used to exit, which left the name to such
      instances for the rest of the session. Instances the other account
      created before the restore stay until they close, and AppContainer

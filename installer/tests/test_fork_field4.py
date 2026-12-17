@@ -12,6 +12,9 @@ connect.
 3  the server writes why it does not serve or stops to KaokeServer.log
 4  while the server initializes, clients wait (pipe busy) or pass keys
    through and retry later; they never start another server
+5  (found by the CI test) no pipe instance asks for WRITE_OWNER: that made
+   CreateNamedPipe fail for every instance after the first, so each server
+   stopped at its first client
 
 Nothing in the fork compiles locally (CI builds it, and install-smoke runs
 the concurrency test of tools/ci_install_smoke.ps1), so these pin source
@@ -260,3 +263,23 @@ def test_4_clients_wait_within_their_budget_and_keys_pass_through(src):
     # The only start the IME makes is the gated, backed-off one.
     assert ensure.count("LaunchStartServiceAsync(") == 1
     assert "RestartServerAsync(" not in ensure and "ShellExecute" not in ensure
+
+
+# ---------------------------------------------------------------- 5 instances
+
+
+def test_5_no_pipe_instance_asks_for_write_owner(src):
+    create = code(body(src("WeaselIPC/PipeChannel.cpp"), "HANDLE PipeChannelBase::_CreateServerPipe("))
+    # CreateNamedPipe of a later instance fails with ERROR_ACCESS_DENIED when
+    # it asks for WRITE_OWNER, whatever the DACL grants.
+    assert "WRITE_OWNER" not in create
+    assert re.search(r"DWORD open_mode = PIPE_ACCESS_DUPLEX \| WRITE_DAC \|\s*"
+                     r"\(first \? FILE_FLAG_FIRST_PIPE_INSTANCE : 0\);", create)
+    impl = code(src(IMPL))
+    assert "WRITE_OWNER" not in impl
+    # Nothing tries to set the owner (that needs WRITE_OWNER).
+    for m in re.finditer(r"SetSecurityInfo\((.*?)\);", impl, re.S):
+        assert "OWNER_SECURITY_INFORMATION" not in m.group(1)
+    # The pipe server's own reads still check the owner.
+    assert "OWNER_SECURITY_INFORMATION | DACL_SECURITY_INFORMATION" in body(
+        src(IMPL), "bool PipeServer::_ReadSecurity(")

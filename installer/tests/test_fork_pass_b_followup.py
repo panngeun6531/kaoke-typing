@@ -154,3 +154,27 @@ def test_m3_started_by_explorer_fails_safe(src):
     assert "bool explorer = !found;" in fn
     assert '_wcsicmp(entry.szExeFile, L"explorer.exe") == 0' in fn
     assert "CloseHandle(snap)" in fn
+
+
+# ---------------------------------------------------------------- m4
+
+MANUAL = ROOT / "docs" / "testing" / "manual-install-test.md"
+
+
+def manual_part(letter):
+    """Section 13's part `letter` (from **<letter>. to the next part)."""
+    text = MANUAL.read_text(encoding="utf-8")
+    sec = text[text.index("## 13."):]
+    start = sec.index(f"**{letter}. ")
+    nxt = re.search(r"^\*\*[A-Z]\. ", sec[start + 3:], re.M)
+    return sec[start:start + 3 + nxt.start()] if nxt else sec[start:]
+
+
+def test_m4_gui_exit_codes_are_read_with_start_process_wait():
+    """KaokeDeployer is a GUI-subsystem exe: PowerShell's & does not wait
+    for it, and $LASTEXITCODE is not its exit code."""
+    text = MANUAL.read_text(encoding="utf-8")
+    assert not re.search(r"Kaoke(?:Deployer|Server)\.exe'[^`\n]*;\s*\$LASTEXITCODE", text)
+    e = manual_part("E")
+    assert ("(Start-Process 'C:\\Program Files\\KaokeTyping\\KaokeDeployer.exe' "
+            "-ArgumentList '/deploy' -Wait -PassThru).ExitCode") in e

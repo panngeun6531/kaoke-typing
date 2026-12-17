@@ -554,7 +554,8 @@ Global Win32 ไม่ต้อง) และจดบรรทัดที่�
      (ตัว elevated ออกทันที) และหลังจากนั้นพิมพ์ได้ตามปกติ
 4. (ถ้ามีผู้ใช้ทั่วไป U และบัญชี admin X) over-the-shoulder: sign in เป็น U แล้วเปิด PowerShell
    แบบ **Run as administrator** ใส่รหัสของ X ที่ UAC (PowerShell นี้เป็น X แบบ elevated) แล้วรัน
-   `& 'C:\Program Files\KaokeTyping\KaokeDeployer.exe' /deploy; $LASTEXITCODE`
+   `(Start-Process 'C:\Program Files\KaokeTyping\KaokeDeployer.exe' -ArgumentList '/deploy' -Wait -PassThru).ExitCode`
+   (KaokeDeployer เป็นโปรแกรมแบบหน้าต่าง: `&` ไม่รอให้จบ และ `$LASTEXITCODE` ไม่ใช่ exit code ของมัน)
    - [ ] exit code = **1** และ `C:\Users\X\AppData\Roaming\KaokeTyping` ไม่ถูกสร้างหรือแก้
      (deployer ที่ elevated ไม่แตะโฟลเดอร์ผู้ใช้ และส่งต่อไม่ได้เพราะ shell เป็นของ U)
    - [ ] รัน `& 'C:\Program Files\KaokeTyping\KaokeServer.exe'` ใน PowerShell เดียวกัน: ไม่มี

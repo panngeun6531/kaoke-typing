@@ -107,3 +107,50 @@ def test_m2_installer_logs_whether_quit_stopped_the_server(nsi):
 
 def test_m2_window_class_matches_the_server(src):
     assert '#define WEASEL_IPC_WINDOW L"KaokeTypingIPCWindow_1.0"' in src("include/WeaselIPC.h")
+
+
+# ---------------------------------------------------------------- m3
+
+
+def test_m3_hand_off_passes_a_marker_and_never_hands_off_twice(src):
+    elev = code(src("include/KaokeElevation.h"))
+    assert 'constexpr wchar_t kHandOffMarker[] = L"/kaoke-handed-off";' in elev
+    run = body(elev, "inline Where RunUnelevated(const std::wstring& params, bool handed_off)")
+    # A handed-off process that is still elevated refuses, with a log line,
+    # before it looks at the shell or starts anything.
+    guard = run.index("if (handed_off) {")
+    assert run.index("if (level != Level::kElevated)") < guard
+    refuse = run[guard:run.index("}", guard)]
+    assert "OutputDebugStringW(" in refuse and "return Where::kRefused;" in refuse
+    assert guard < run.index("DesktopShell(") < run.index("ShellExecuteThroughShell(")
+    # The start through the shell carries the marker as its last argument.
+    assert re.search(r"params\.empty\(\) \? std::wstring\(kHandOffMarker\)\s*"
+                     r": params \+ L\" \" \+ kHandOffMarker;", run)
+    assert "ShellExecuteThroughShell(exe, marked)" in run
+    # The explorer.exe fallback cannot carry it: not when Explorer started us.
+    assert run.index("if (StartedByExplorer()) {") < run.index("ShellExecuteW(")
+
+
+def test_m3_marker_is_cut_off_before_the_arguments_are_read(src):
+    elev = code(src("include/KaokeElevation.h"))
+    take = body(elev, "inline bool TakeHandOffMarker(wchar_t* cmdline)")
+    assert "cmdline[cut] = L'\\0';" in take and "cmdline[cut - 1] != L' '" in take
+    for rel, arg in (("WeaselServer/WeaselServer.cpp", "lpstrCmdLine"),
+                     ("WeaselDeployer/WeaselDeployer.cpp", "lpCmdLine")):
+        s = code(src(rel))
+        main = s[s.index("{", s.index("_tWinMain(")):]
+        # The first use of the arguments in main is cutting the marker off.
+        first = re.search(r"\b" + arg + r"\b", main)
+        assert main[:first.end() + 1].rstrip().endswith(
+            f"const bool handed_off = kaoke::TakeHandOffMarker({arg})"), rel
+        assert f"kaoke::RunUnelevated({arg}, handed_off)" in main, rel
+
+
+def test_m3_started_by_explorer_fails_safe(src):
+    elev = code(src("include/KaokeElevation.h"))
+    fn = body(elev, "inline bool StartedByExplorer()")
+    assert "#include <tlhelp32.h>" in elev
+    assert re.search(r"if \(snap == INVALID_HANDLE_VALUE\)\s*return true;", fn)
+    assert "bool explorer = !found;" in fn
+    assert '_wcsicmp(entry.szExeFile, L"explorer.exe") == 0' in fn
+    assert "CloseHandle(snap)" in fn

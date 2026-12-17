@@ -207,15 +207,15 @@ def test_l1_elevated_server_and_deployer_hand_off_to_the_shell(src):
     elev = code(src("include/KaokeElevation.h"))
     assert "TokenElevationTypeFull" in elev
     run = body(elev, "inline Where RunUnelevated(")
-    assert "ShellExecuteThroughShell(exe, params)" in run
+    assert "ShellExecuteThroughShell(exe, marked)" in run
     assert "same_user" in run
     server = code(src("WeaselServer/WeaselServer.cpp"))
-    i = server.index("kaoke::RunUnelevated(lpstrCmdLine)")
+    i = server.index("kaoke::RunUnelevated(lpstrCmdLine, handed_off)")
     assert i < server.index('wcscmp(L"/userdir"')
     assert i < server.index("client.ShutdownServer();\n      int retry")
     assert i < server.index("WeaselServerApp app;")
     deployer = code(src("WeaselDeployer/WeaselDeployer.cpp"))
-    assert deployer.index("kaoke::RunUnelevated(lpCmdLine)") < deployer.index(
+    assert deployer.index("kaoke::RunUnelevated(lpCmdLine, handed_off)") < deployer.index(
         "CreateDirectory(WeaselUserDataPath()")
 
 

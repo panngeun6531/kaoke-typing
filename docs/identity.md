@@ -526,7 +526,14 @@ that code could read and drive other apps' compositions. Code:
   another account's shell (over-the-shoulder elevation in another user's
   session) or no shell it does not serve: that account's elevated apps get no
   Kaoke. Before, the elevated server loaded the user's YAML and any Lua
-  (librime-lua is in `rime.dll`) at High integrity.
+  (librime-lua is in `rime.dll`) at High integrity. **Loop guard (m3):** the
+  start through the shell gets `/kaoke-handed-off` as its last argument, which
+  the started process cuts off before it reads its arguments. A process that
+  has it and is still elevated (the exe has "Run this program as an
+  administrator" in its compatibility settings, `RUNASADMIN`) logs why and
+  exits instead of handing off again, so there is at most one hand-off and one
+  UAC prompt. The `explorer.exe` fallback cannot pass the marker, so it is not
+  used when Explorer itself started the elevated process.
 - **Deployer elevation (L1).** `KaokeDeployer.exe` makes the same hand-off first
   thing, before it creates or reads the user folder; if it cannot, it exits 1
   without touching it. This replaces checking the folder for junctions: a check

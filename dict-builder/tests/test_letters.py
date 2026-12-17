@@ -2,7 +2,7 @@ import re
 from pathlib import Path
 
 from kaoke_dict import letters
-from kaoke_dict.letters import LETTERS, VOWEL_FORMS, render_letters_dict
+from kaoke_dict.letters import LETTERS, VOWEL_FORMS, render_html, render_letters_dict
 from kaoke_dict.romanize import INITIALS, _VOWELS, romanize_word
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -51,3 +51,20 @@ def test_letters_dict_lists_every_code_in_table_order():
 
 def test_generated_files_are_committed_and_current():
     assert letters.main(["--check"]) == 0
+
+
+def test_page_is_offline_and_complete():
+    html = render_html()
+    assert '<html lang="lo">' in html and 'charset="utf-8"' in html
+    assert "<script" not in html.lower() and "http:" not in html and "https:" not in html
+    assert '"Phetsarath OT", "Noto Sans Lao", "Leelawadee UI", "Lao UI", sans-serif' in html
+    assert "ຕາຕະລາງສະຫຼະ ແລະ ພະຍັນຊະນະ – Kaoke Typing" in html
+    for l in LETTERS:
+        assert l.char in html and all(c in html for c in l.codes)
+        assert all("`" + c in html for c in l.codes)
+    for v in VOWEL_FORMS:
+        assert v.form in html and v.example in html
+
+
+def test_readme_block_is_generated():
+    assert letters.main(["--check"]) == 0   # also covers KaokeTable.html and README block

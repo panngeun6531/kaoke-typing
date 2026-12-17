@@ -8,18 +8,25 @@ shows each vowel shape around a consonant. ``render_letters_dict`` and
 from __future__ import annotations
 
 import argparse
+import html as _html
 import sys
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from .romanize import _CLOSED, _VOWELS, INITIALS
+from .romanize import _CLOSED, _VOWELS, INITIALS, romanize_word
 
 ROOT = Path(__file__).resolve().parents[3]
 SCHEMA_DIR = ROOT / "schema"
 DICT_VERSION = "0.1.0"  # fixed so that --check is deterministic
 
 DOT = "◌"  # U+25CC, where the consonant goes
+HTML_PATH = ROOT / "installer" / "KaokeTable.html"
+README_PATH = ROOT / "README.md"
+BEGIN_MARK = "<!-- letters:begin -->"
+END_MARK = "<!-- letters:end -->"
+FONT_STACK = '"Phetsarath OT", "Noto Sans Lao", "Leelawadee UI", "Lao UI", sans-serif'
+TITLE = "ຕາຕະລາງສະຫຼະ ແລະ ພະຍັນຊະນະ – Kaoke Typing"
 
 
 @dataclass(frozen=True)
@@ -162,24 +169,161 @@ translator:
 """
 
 
+def _typed(l: Letter) -> list[str]:
+    """The codes as typed in letter mode: a backtick, then the sound."""
+    return ["`" + c for c in l.codes]
+
+
+def _example(v: VowelForm) -> str:
+    return f"{v.example} ({romanize_word(v.example).replace(' ', '')})"
+
+
+# (heading, English subtitle, kind, groups); kind picks the table layout.
+_SECTIONS = (
+    ("ພະຍັນຊະນະ", "Consonants", "named", ("consonant",)),
+    ("ພະຍັນຊະນະປະສົມ", "Combined consonants", "plain", ("combined",)),
+    ("ສະຫຼະ", "Vowels", "vowels", ()),
+    ("ວັນນະຍຸດ ແລະ ເຄື່ອງໝາຍ", "Tone marks and signs", "plain", ("vowel_sign", "tone", "sign")),
+    ("ເລກລາວ", "Lao digits", "plain", ("digit",)),
+)
+_SIGN_TITLES = {  # sub-headings inside "Tone marks and signs"
+    "vowel_sign": ("ເຄື່ອງໝາຍສະຫຼະ", "Vowel signs"),
+    "tone": ("ວັນນະຍຸດ", "Tone marks"),
+    "sign": ("ເຄື່ອງໝາຍອື່ນ", "Other signs"),
+}
+
+
+def _letters_in(group: str) -> list[Letter]:
+    return [l for l in LETTERS if l.group == group]
+
+
+def render_html() -> str:
+    e = _html.escape
+
+    def table(head: list[str], rows: list[list[str]]) -> str:
+        out = ["<table>", "<tr>" + "".join(f"<th>{e(h)}</th>" for h in head) + "</tr>"]
+        out += ["<tr>" + "".join(cells) + "</tr>" for cells in rows]
+        out.append("</table>")
+        return "\n".join(out)
+
+    def codes_cell(l: Letter) -> str:
+        return '<td class="code">' + " ".join(f"<code>{e(c)}</code>" for c in _typed(l)) + "</td>"
+
+    def letters_table(letters: list[Letter], named: bool) -> str:
+        head = ["ຕົວອັກສອນ / Letter"] + (["ຊື່ / Name"] if named else []) + ["ພິມ / Type"]
+        rows = [[f'<td class="ch">{e(l.char)}</td>'] + ([f"<td>{e(l.name)}</td>"] if named else [])
+                + [codes_cell(l)] for l in letters]
+        return table(head, rows)
+
+    parts = []
+    for lao, eng, kind, groups in _SECTIONS:
+        parts.append(f'<section>\n<h2>{e(lao)} <small>{e(eng)}</small></h2>')
+        if kind == "vowels":
+            parts.append(
+                "<p class=\"note\">The code here is how the vowel sounds when you type whole words "
+                "(no backtick).</p>")
+            parts.append(table(
+                ["ຮູບ / Form", "ລະຫັດໃນຄຳ / Code in words", "ຕົວຢ່າງ / Example"],
+                [[f'<td class="ch">{e(v.form)}</td>', f'<td class="code"><code>{e(v.code)}</code></td>',
+                  f"<td>{e(_example(v))}</td>"] for v in VOWEL_FORMS]))
+        elif len(groups) == 1:
+            parts.append(letters_table(_letters_in(groups[0]), kind == "named"))
+        else:
+            for g in groups:
+                lao_t, eng_t = _SIGN_TITLES[g]
+                parts.append(f"<h3>{e(lao_t)} <small>{e(eng_t)}</small></h3>")
+                parts.append(letters_table(_letters_in(g), False))
+        parts.append("</section>")
+    howto = """<section>
+<h2>ວິທີພິມຕົວອັກສອນ <small>How to type single letters</small></h2>
+<ul>
+<li>Press <code>`</code> (the key left of 1), then the code, for example <code>`kh</code>. A list of letters appears. Press <b>Space</b> for the first one, or <b>1</b>-<b>9</b> to choose another.</li>
+<li>Press <code>`</code> alone to see all the letters. Use <b>-</b> and <b>=</b> to turn the pages.</li>
+<li>To type a <code>`</code> itself, press <code>`</code> and then <b>Enter</b>.</li>
+<li><code>`</code> + code types one letter. The codes in the Vowels table above (without a backtick) are how a vowel sounds when you type whole words, for example <code>sabaidi</code>.</li>
+</ul>
+<p>ກົດ <code>`</code> (ປຸ່ມຢູ່ເບື້ອງຊ້າຍຂອງເລກ 1) ແລ້ວພິມລະຫັດ ເຊັ່ນ <code>`kh</code> ເພື່ອພິມຕົວອັກສອນເທື່ອລະໜຶ່ງຕົວ. ກົດ <b>Space</b> ຫຼື <b>1</b>-<b>9</b> ເພື່ອເລືອກ. ກົດ <code>`</code> ຢ່າງດຽວເພື່ອເບິ່ງທັງໝົດ ແລະ ໃຊ້ <b>-</b> <b>=</b> ເພື່ອປ່ຽນໜ້າ. ກົດ <code>`</code> ແລ້ວ <b>Enter</b> ເພື່ອພິມ <code>`</code>. ລະຫັດໃນຕາຕະລາງສະຫຼະ (ບໍ່ມີ <code>`</code>) ແມ່ນໃຊ້ຕອນພິມເປັນຄຳເຕັມ.</p>
+</section>"""
+    css = f"""body {{ font-family: {FONT_STACK}; margin: 0 auto; max-width: 52rem; padding: 1rem 1.5rem 3rem; color: #222; background: #fff; line-height: 1.5; }}
+h1 {{ font-size: 1.6rem; }}
+h2 {{ font-size: 1.3rem; border-bottom: 2px solid #c8102e; padding-bottom: .2rem; margin-top: 2rem; }}
+h3 {{ font-size: 1.1rem; margin-bottom: .3rem; }}
+small {{ font-weight: normal; color: #666; font-size: .8em; }}
+table {{ border-collapse: collapse; margin: .5rem 0 1rem; }}
+th, td {{ border: 1px solid #ccc; padding: .25rem .7rem; text-align: left; }}
+th {{ background: #f3f3f3; font-weight: bold; }}
+td.ch {{ font-size: 1.8rem; text-align: center; min-width: 4rem; }}
+code {{ font-family: Consolas, "Courier New", monospace; background: #f3f3f3; padding: 0 .3rem; border-radius: 3px; }}
+td.code code {{ margin-right: .4rem; }}
+.note {{ color: #555; }}"""
+    return (
+        '<!DOCTYPE html>\n<html lang="lo">\n<head>\n<meta charset="utf-8">\n'
+        '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
+        f"<title>{e(TITLE)}</title>\n<style>\n{css}\n</style>\n</head>\n<body>\n"
+        f"<h1>{e(TITLE)}</h1>\n" + "\n".join(parts) + "\n" + howto + "\n</body>\n</html>\n"
+    )
+
+
+def render_markdown() -> str:
+    """The tables placed between the README markers (no trailing newline)."""
+
+    def letters_md(label: str, letters: list[Letter], named: bool) -> list[str]:
+        head = "| Letter |" + (" Name |" if named else "") + " Type |"
+        sep = "| --- |" + (" --- |" if named else "") + " --- |"
+        out = [f"**{label}**", "", head, sep]
+        for l in letters:
+            codes = ", ".join(f"`` {c} ``" for c in _typed(l))
+            out.append(f"| {l.char} |" + (f" {l.name} |" if named else "") + f" {codes} |")
+        return out + [""]
+
+    out = ["In letter mode, the codes below are typed after the `` ` `` key.", ""]
+    out += letters_md("Consonants", _letters_in("consonant"), True)
+    out += letters_md("Combined consonants", _letters_in("combined"), False)
+    out += ["**Vowels** (the code is how the vowel sounds when you type whole words; no `` ` ``)", "",
+            "| Form | Code | Example |", "| --- | --- | --- |"]
+    out += [f"| {v.form} | `{v.code}` | {_example(v)} |" for v in VOWEL_FORMS] + [""]
+    out += letters_md("Vowel signs", _letters_in("vowel_sign"), False)
+    out += letters_md("Tone marks", _letters_in("tone"), False)
+    out += letters_md("Other signs", _letters_in("sign"), False)
+    out += letters_md("Lao digits", _letters_in("digit"), False)
+    return "\n".join(out).rstrip("\n")
+
+
+def _splice_readme(text: str, block: str) -> str:
+    """Replace what is between the markers; everything else stays as it is."""
+    a = text.index(BEGIN_MARK) + len(BEGIN_MARK)
+    b = text.index(END_MARK)
+    return text[:a] + "\n\n" + block + "\n\n" + text[b:]
+
+
+def _read(path: Path) -> str | None:
+    return path.read_bytes().decode("utf-8") if path.exists() else None
+
+
 def outputs() -> list[tuple[Path, Callable[[], str]]]:
-    """(path, render) for every generated file; later tasks append to this list."""
+    """(path, render) for every generated file; later tasks append to this list.
+
+    README.md is handled separately in ``main`` (only the marked block is ours).
+    """
     return [
         (SCHEMA_DIR / "lao_karaoke_letters.dict.yaml", lambda: render_letters_dict(DICT_VERSION)),
         (SCHEMA_DIR / "lao_karaoke_letters.schema.yaml", render_letters_schema),
+        (HTML_PATH, render_html),
     ]
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description="Generate the letters dictionary and its schema.")
+    ap = argparse.ArgumentParser(description="Generate the letters dictionary, its schema, the table page and the README tables.")
     ap.add_argument("--check", action="store_true", help="fail if a committed file is out of date")
     args = ap.parse_args(argv)
     stale = []
-    for path, render in outputs():
+    jobs = list(outputs())
+    readme = _read(README_PATH) or ""
+    jobs.append((README_PATH, lambda: _splice_readme(readme, render_markdown())))
+    for path, render in jobs:
         text = render()
         if args.check:
-            current = path.read_bytes().decode("utf-8") if path.exists() else None
-            if current != text:
+            if _read(path) != text:
                 stale.append(path)
         else:
             path.write_bytes(text.encode("utf-8"))

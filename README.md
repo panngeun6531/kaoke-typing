@@ -53,6 +53,151 @@ Kaoke Typing in their language list when they sign in.
 often moves up the list. What it learns stays on your computer, in
 `%AppData%\KaokeTyping`.
 
+**Typing single letters.** Type `` ` `` (the key left of 1) and then the sound,
+for example `` `kh `` → ຂ ຄ. The full table is in Start menu → Kaoke Typing.
+
+<!-- letters:begin -->
+
+In letter mode, the codes below are typed after the `` ` `` key.
+
+**Consonants**
+
+| Letter | Name | Type |
+| --- | --- | --- |
+| ກ | ໄກ່ | `` `k `` |
+| ຂ | ໄຂ່ | `` `kh `` |
+| ຄ | ຄວາຍ | `` `kh `` |
+| ງ | ງົວ | `` `ng `` |
+| ຈ | ຈອກ | `` `j `` |
+| ສ | ເສືອ | `` `s `` |
+| ຊ | ຊ້າງ | `` `s `` |
+| ຍ | ຍຸງ | `` `ny `` |
+| ດ | ເດັກ | `` `d `` |
+| ຕ | ຕາ | `` `t `` |
+| ຖ | ຖົງ | `` `th `` |
+| ທ | ທຸງ | `` `th `` |
+| ນ | ນົກ | `` `n `` |
+| ບ | ແບ້ | `` `b `` |
+| ປ | ປາ | `` `p `` |
+| ຜ | ເຜິ້ງ | `` `ph `` |
+| ຝ | ຝົນ | `` `f `` |
+| ພ | ພູ | `` `ph `` |
+| ຟ | ໄຟ | `` `f `` |
+| ມ | ແມວ | `` `m `` |
+| ຢ | ຢາ | `` `y `` |
+| ຣ | ຣົດ | `` `l `` |
+| ລ | ລີງ | `` `l `` |
+| ວ | ວີ | `` `v `` |
+| ຫ | ຫ່ານ | `` `h `` |
+| ອ | ໂອ | `` `o `` |
+| ຮ | ເຮືອນ | `` `h `` |
+
+**Combined consonants**
+
+| Letter | Type |
+| --- | --- |
+| ໜ | `` `n `` |
+| ໝ | `` `m `` |
+| ຫງ | `` `ng `` |
+| ຫຍ | `` `ny `` |
+| ຫຼ | `` `l `` |
+| ຫວ | `` `v `` |
+
+**Vowels** (the code is how the vowel sounds when you type whole words; no `` ` ``)
+
+| Form | Code | Example |
+| --- | --- | --- |
+| ◌ະ | `a` | ຈະ (ja) |
+| ◌ັ◌ | `a` | ກັນ (kan) |
+| ◌າ | `a` | ມາ (ma) |
+| ◌ິ | `i` | ກິນ (kin) |
+| ◌ີ | `i` | ດີ (di) |
+| ◌ຶ | `ue` | ຂຶ້ນ (khuen) |
+| ◌ື | `ue` | ມື (mue) |
+| ◌ຸ | `u` | ຄຸນ (khun) |
+| ◌ູ | `u` | ຮູ້ (hu) |
+| ເ◌ະ | `e` | ເຕະ (te) |
+| ເ◌ັ◌ | `e` | ເປັນ (pen) |
+| ເ◌ | `e` | ເດ (de) |
+| ແ◌ະ | `ae` | ແຕະ (tae) |
+| ແ◌ັ◌ | `ae` | ແຕັນ (taen) |
+| ແ◌ | `ae` | ແມ່ (mae) |
+| ໂ◌ະ | `o` | ໂຕະ (to) |
+| ໂ◌ | `o` | ໂຕ (to) |
+| ◌ົ◌ | `o` | ກົດ (kot) |
+| ◌ອ◌ | `o` | ຂອບ (khop) |
+| ເ◌າະ | `o` | ເກາະ (ko) |
+| ◌ັອ◌ | `o` | ຊັອນ (son) |
+| ເ◌ິ | `oe` | ເງິນ (ngoen) |
+| ເ◌ີ | `oe` | ເກີດ (koet) |
+| ເ◌ຍ | `ia` | ເມຍ (mia) |
+| ◌ຽ◌ | `ia` | ຮຽນ (hian) |
+| ເ◌ືອ | `uea` | ເຮືອນ (huean) |
+| ◌ົວ | `ua` | ຕົວ (tua) |
+| ◌ວ◌ | `ua` | ສ່ວນ (suan) |
+| ໄ◌ | `ai` | ໄປ (pai) |
+| ໃ◌ | `ai` | ໃຈ (jai) |
+| ເ◌ົາ | `ao` | ເຂົາ (khao) |
+| ◌ຳ | `am` | ນຳ (nam) |
+| ◌ໍ | `o` | ບໍ່ (bo) |
+
+**Vowel signs**
+
+| Letter | Type |
+| --- | --- |
+| ະ | `` `a `` |
+| ັ | `` `a `` |
+| າ | `` `a `` |
+| ິ | `` `i `` |
+| ີ | `` `i `` |
+| ຶ | `` `ue `` |
+| ື | `` `ue `` |
+| ຸ | `` `u `` |
+| ູ | `` `u `` |
+| ົ | `` `o `` |
+| ໍ | `` `o `` |
+| ໂ | `` `o `` |
+| ເ | `` `e `` |
+| ແ | `` `ae `` |
+| ໄ | `` `ai `` |
+| ໃ | `` `ai `` |
+| ຳ | `` `am `` |
+| ຽ | `` `ia `` |
+
+**Tone marks**
+
+| Letter | Type |
+| --- | --- |
+| ່ | `` `ek ``, `` `mai `` |
+| ້ | `` `tho ``, `` `mai `` |
+| ໊ | `` `ti ``, `` `mai `` |
+| ໋ | `` `jat ``, `` `mai `` |
+
+**Other signs**
+
+| Letter | Type |
+| --- | --- |
+| ໌ | `` `karan `` |
+| ໆ | `` `yamok `` |
+| ຼ | `` `lo `` |
+
+**Lao digits**
+
+| Letter | Type |
+| --- | --- |
+| ໐ | `` `soun ``, `` `lek `` |
+| ໑ | `` `nueng ``, `` `lek `` |
+| ໒ | `` `song ``, `` `lek `` |
+| ໓ | `` `sam ``, `` `lek `` |
+| ໔ | `` `si ``, `` `lek `` |
+| ໕ | `` `ha ``, `` `lek `` |
+| ໖ | `` `hok ``, `` `lek `` |
+| ໗ | `` `jet ``, `` `lek `` |
+| ໘ | `` `paet ``, `` `lek `` |
+| ໙ | `` `kao ``, `` `lek `` |
+
+<!-- letters:end -->
+
 **Store apps.** In apps from the Microsoft Store (for example Sticky Notes, or
 search in the Start menu), Kaoke Typing types plain English letters until its
 background program is running. That program starts when you sign in to
@@ -124,6 +269,9 @@ licences are in [installer/third_party](installer/third_party).
 3. ຈະມີລາຍການຄຳລາວຂຶ້ນມາ. ກົດ **Space** ເພື່ອເລືອກຄຳທຳອິດ ຫຼື ກົດເລກ **1**–**9**
    ເພື່ອເລືອກຄຳອື່ນ.
 4. ກົດ **Shift** ເພື່ອປ່ຽນໄປພິມຕົວອັກສອນອັງກິດ (**ABC**). ກົດ **Shift** ອີກເທື່ອໜຶ່ງເພື່ອກັບມາພິມລາວ.
+
+**ພິມຕົວອັກສອນດ່ຽວ.** ກົດ `` ` `` (ປຸ່ມຢູ່ເບື້ອງຊ້າຍຂອງເລກ 1) ແລ້ວພິມສຽງ ເຊັ່ນ `` `kh `` → ຂ ຄ.
+ຕາຕະລາງເຕັມຢູ່ທີ່ Start menu → Kaoke Typing ແລະ ຢູ່ໃນຕາຕະລາງຂ້າງເທິງ.
 
 **ການຮຽນຮູ້.** ໂປຣແກຣມຈື່ຄຳທີ່ທ່ານເລືອກ. ຄຳທີ່ທ່ານເລືອກເລື້ອຍໆ ຈະຂຶ້ນມາກ່ອນ.
 ຂໍ້ມູນນີ້ຢູ່ໃນຄອມພິວເຕີຂອງທ່ານເທົ່ານັ້ນ (`%AppData%\KaokeTyping`).

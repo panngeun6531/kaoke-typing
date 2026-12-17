@@ -25,7 +25,8 @@ def test_end_user_facts():
                    "Win + Space", "Space", "1**–**9", "Shift", "ABC",       # how to use
                    "%AppData%\\KaokeTyping",                                 # data / uninstall
                    "never leaves your computer", "off** by default",         # privacy
-                   "GPL-3.0", "kaoke-weasel"):
+                   "GPL-3.0", "kaoke-weasel",
+                   "<!-- letters:begin -->", "`kh", "Start menu → Kaoke Typing"):
         assert needle in t, needle
 
 

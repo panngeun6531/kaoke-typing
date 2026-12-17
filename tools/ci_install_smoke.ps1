@@ -435,18 +435,34 @@ function Get-KaokeSystemFiles([string] $Pattern = 'kaoke*.dll*') {
 }
 
 # Files a restart will delete or rename (lower-case full paths).
+# Windows keeps them in PendingFileRenameOperations and, on newer builds,
+# also PendingFileRenameOperations2 (pairs: source, destination; empty
+# destination = delete).
+$PendingValueNames = @('PendingFileRenameOperations', 'PendingFileRenameOperations2')
 function Get-PendingRenames {
   $set = @{}
-  $v = (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager' -Name PendingFileRenameOperations -ErrorAction SilentlyContinue).PendingFileRenameOperations
-  if ($v) {
+  $sm = Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager' -ErrorAction SilentlyContinue
+  foreach ($name in $PendingValueNames) {
+    $v = @($sm.$name)
     for ($i = 0; $i -lt $v.Count; $i += 2) {
+      if (-not $v[$i]) { continue }
       $src = ($v[$i] -replace '^\\\?\?\\', '').ToLowerInvariant()
       $dst = ''
       if ($i + 1 -lt $v.Count) { $dst = $v[$i + 1] }
-      if ($src) { $set[$src] = $dst }
+      $set[$src] = $dst
     }
   }
   return $set
+}
+
+# The raw values, for the log (what Windows will do at the restart).
+function Write-PendingRenames {
+  $sm = Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager' -ErrorAction SilentlyContinue
+  foreach ($name in $PendingValueNames) {
+    $v = @($sm.$name)
+    $kaoke = @($v | Where-Object { $_ -match 'kaoke' })
+    Write-Info "$name (entries mentioning kaoke, of $($v.Count))" $(if ($kaoke) { ($kaoke | ForEach-Object { "'$_'" }) -join ' ' } else { 'none' })
+  }
 }
 
 function Get-KaokeServers {
@@ -763,6 +779,7 @@ function Test-Uninstalled([int] $ExitCode) {
   if (Test-Path -LiteralPath $InstallDir) {
     $left += @(Get-ChildItem -LiteralPath $InstallDir -Recurse -Force -File -ErrorAction SilentlyContinue)
   }
+  if ($left.Count -gt 0) { Write-PendingRenames }
   $notPending = @()
   foreach ($f in $left) {
     $key = $f.FullName.ToLowerInvariant()
@@ -897,6 +914,7 @@ function Stop-DllHolder($Process) {
 
 # The kaoke*.dll.old.* copies a restart deletes are in PendingFileRenameOperations.
 function Test-OldCopiesPending {
+  Write-PendingRenames
   $pending = Get-PendingRenames
   $old = @(Get-KaokeSystemFiles 'kaoke*.dll.old.*')
   Assert-That ($old.Count -gt 0) 'an old copy of the in-use DLL is left for the restart' (($old | ForEach-Object { $_.FullName }) -join ', ')

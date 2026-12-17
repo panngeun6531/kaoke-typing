@@ -204,9 +204,12 @@ upstream's flow did then: the language list, the RIME deploy and a running
   to the running shell, which starts it un-elevated with the shell's token, i.e. as the
   desktop user at medium integrity, also under over-the-shoulder elevation. For 2 it is
   not started; it starts at the next sign-in (HKLM `Run`) or when an app first uses
-  Kaoke (`start_service.bat`). `KaokeSetup.exe`'s "modify" restart does the same through
-  explorer.exe (a new server asks the user's running one to quit first) and deploys only
-  for 0. `KaokeServer.exe` refuses to run as LocalSystem or a service account (checked by
+  Kaoke (`start_service.bat`). The installer's start and the `Run` value are plain starts:
+  since FIELD-4 a plain start exits if a server already runs (the installer stopped every
+  server first). `KaokeSetup.exe`'s "modify" restart runs `KaokeServer.exe /restart` as the
+  desktop user (elevated, the server hands itself and `/restart` to the desktop shell, L1)
+  and a plain explorer.exe start as another account (the `RimeUserDir` it wrote is that
+  account's), and deploys only for 0. See "One server per session (FIELD-4)". `KaokeServer.exe` refuses to run as LocalSystem or a service account (checked by
   SID). Since Pass B it also exits when started in an AppContainer or below Medium (T7),
   and an elevated start hands itself to the desktop shell (L1).
 - Upgrades run `KaokeSetup.exe /s` without `/u` first (I4): the DLLs in the system
@@ -583,6 +586,70 @@ that code could read and drive other apps' compositions. Code:
   WinSparkle only when the `EdDSAPub` resource is a non-empty key other than
   the placeholder; otherwise update checks (tray menu, `/update`) do nothing.
 
+### One server per session (FIELD-4)
+
+**What happened (field test 4, build 0.1.0.49).** After a reboot no
+`KaokeServer.exe` survived: 96 servers in a few minutes, two or three per
+second, each RIME log 5603 bytes and ending at `loading config file
+...\build\weasel.yaml` (the last line RIME writes at a normal start, so the
+logs could not show why the servers ended). A server started by hand with
+no other start running served for 90 s. Cause, in the upstream code:
+
+- every `KaokeServer.exe` start `Connect()`ed to the running server and
+  sent it `SHUTDOWN_SERVER` ("restart if already running",
+  `WeaselServer.cpp`); the single-instance mutex was taken only later, in
+  `ServerImpl::Start`, after RIME's setup;
+- every app's IME (`WeaselTSF::_EnsureServerConnected`) runs
+  `start_service.bat` (a plain start) after six failed connection checks,
+  with no back-off and whatever the server is doing;
+- so each launch shut down the server that was starting or had just
+  started, the shut-down server's clients failed and launched again, and
+  the cycle kept itself going while anyone typed.
+
+**What the fork does now.**
+
+- `KaokeServer.exe` takes the single-instance mutex (name in
+  `weasel::ServerInstanceMutexName()`, `include/WeaselIPC.h`; unchanged from
+  earlier builds) right after the service-account, T7 and L1 checks, before
+  RIME, the pipe and the UI, and holds it until it exits.
+- **A plain start** (no arguments: the HKLM `Run` value at sign-in,
+  `start_service.bat`, the installer's explorer.exe start) **exits** if the
+  mutex exists. It never asks a running server to quit.
+- **`KaokeServer.exe /restart`** asks the running server to quit (from a
+  thread, every 500 ms, so a server that does not answer cannot hold it),
+  waits until the mutex is free (at most 15 s) and serves in its place. It
+  is used by the language bar's "Rerun service" and by `KaokeSetup.exe`'s
+  restart as the desktop user. `/quit` (`stop_service.bat`, the installer)
+  only asks the running server to quit.
+- **The IME** (`LaunchStartServiceAsync`, `WeaselTSF.cpp`) starts nothing
+  while the mutex exists (a server is starting, initializing or serving): the
+  next key press connects again, and keys pass through to the app until it
+  does. It launches `start_service.bat` at most once per 10 s per process,
+  and never from a sandboxed app (T7).
+- **While RIME initializes** the pipe's first instance already exists
+  (`ServerImpl::Start` runs before `RimeWithWeaselHandler::Initialize`): a
+  client that connects then waits for its reply until the listener runs; a
+  client that finds the pipe busy waits within its 5 s budget; a client that
+  finds no pipe yet fails at once and its key passes through. None of them
+  starts another server.
+
+**Where the logs explain a server's end.** `%TEMP%\rime.kaoke\KaokeServer.log`
+(renamed to `KaokeServer.log.old` past 512 KB), next to RIME's
+`rime.weasel.*.log` files. One line per event: `<local time> pid <pid>
+INFO|WARNING <what>`, e.g. `starting, version ...`, `RIME initialized;
+serving.`, `another KaokeServer of this user is already running ...; this
+plain start exits.`, `/restart: asking the running KaokeServer to quit.`,
+`shutdown requested over the IPC pipe by pid <n> (<exe>); stopping.`, `Quit
+chosen in the tray or language-bar menu.`, the pipe server's errors (e.g.
+`another process holds the IPC pipe name. Not serving.`), `stopped serving`,
+`exiting (code <n>).` Weasel's `LOG()` is compiled out
+(`WEASEL_ENABLE_LOGGING` is not defined) and `rime.dll` does not export
+glog, so these lines cannot go into RIME's glog files. Processes that must
+not write into a folder Medium code controls only send them to
+`OutputDebugString` (DebugView): an elevated start before its L1 hand-off,
+a service account, and a sandboxed start (T7). A server's pid is the last
+number in its RIME log's name, so the two files can be matched.
+
 ### Why the session id is in the name
 
 The pipe namespace is machine-wide, not per session. When one account is
@@ -612,6 +679,12 @@ which they do because both call `GetPipeName()`.
 
 - **An administrator** can do anything (take ownership, set any owner with
   `SeRestorePrivilege`, inject into processes); out of scope.
+- **Denial of service through the single-instance mutex (FIELD-4)**: code
+  running as this user in this session can create the mutex name before the
+  server starts; every plain start then exits (logged as "already running")
+  and `/restart` gives up after 15 s. The IME stops working for this user;
+  nothing reaches that code. Earlier builds had the same check, in
+  `ServerImpl::Start`.
 - **Denial of service by another account**: it can create the name while
   this user's `KaokeServer.exe` is not running (e.g. before it starts at
   sign-in). The server then refuses to serve (the one ordinary-instance try

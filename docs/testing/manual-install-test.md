@@ -30,7 +30,7 @@ runner ไม่ใช่เดสก์ท็อปจริง: ไม่ม�
 | ค่าภาษาลาว | `0454:{BCE10CA4-3B61-4005-93F9-B6C972C7C62E}{3B20938B-F624-47A1-B56B-490C9ADEAEB4}` |
 | Marker ของการติดตั้ง | `HKLM\SOFTWARE\WOW6432Node\KaokeTyping` (Windows 32 บิต: `HKLM\SOFTWARE\KaokeTyping`) ค่า `InstallId` |
 | Marker รายการภาษาของผู้ใช้ | `HKCU\Software\KaokeTyping` ค่า `LanguageListInstallId` (KaokeServer เขียนหลังเพิ่ม Kaoke ลงรายการภาษาให้ผู้ใช้คนนั้นแล้ว ต้องเท่ากับ `InstallId`) |
-| Log | `%TEMP%\rime.kaoke` |
+| Log | `%TEMP%\rime.kaoke` (`KaokeServer.log`: เหตุผลที่ server ไม่เริ่ม/หยุด, FIELD-4) |
 
 คำสั่ง PowerShell ที่ใช้บ่อย เปิด PowerShell **แบบปกติ (ไม่ใช่ Run as administrator)**
 ในบัญชีที่ sign in อยู่ คำสั่ง 1) และ 2) อ่านค่าของ *ผู้ใช้ที่รันคำสั่ง* (HKCU และรายการภาษา)
@@ -379,8 +379,9 @@ KaokeServer ตัวเก่าออก KaokeServer ตัวใหม่ต�
    - [ ] ได้ ສະບາຍດີ (ตัวอักษรแรกหลังรีสตาร์ตอาจหายหรือช้าเล็กน้อย จดไว้ถ้าเกิด)
 4. ทำซ้ำขั้น 1–3 แต่รีสตาร์ตด้วย **KaokeSetup modify**: เปิด
    `C:\Program Files\KaokeTyping\KaokeSetup.exe` (ไม่ใส่ argument) กด Yes ที่ UAC
-   แล้วกดตกลงในหน้าต่างตั้งค่าโดยไม่ต้องเปลี่ยนอะไร (KaokeSetup เริ่ม KaokeServer ตัวใหม่
-   ผ่าน explorer.exe แบบ**ไม่** elevated ตัวใหม่ขอให้ตัวเดิมออกเอง)
+   แล้วกดตกลงในหน้าต่างตั้งค่าโดยไม่ต้องเปลี่ยนอะไร (KaokeSetup เรียก `KaokeServer.exe /restart`
+   ตัวที่ถูกเรียกแบบ elevated ส่งต่อตัวเองพร้อม `/restart` ให้ shell เริ่มแบบ**ไม่** elevated แล้วตัวใหม่
+   ขอให้ตัวเดิมออกเอง; ตั้งแต่ FIELD-4 การเริ่มแบบไม่มี argument ไม่แทนที่ server ที่ทำงานอยู่)
    - [ ] มีกล่องข้อความหัวข้อ **"Modified successfully"** ข้อความ
      **"Modified the user folder location successfully"** กด OK
    - [ ] KaokeServer ยังทำงานหลัง 15 วินาทีและหลัง 1 นาที และ Elevated = **No**
@@ -599,6 +600,55 @@ Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting\Local
 - [ ] (build dev ที่ยังใช้ key placeholder) คลิกขวาไอคอนถาด → Check for updates: **ไม่มีอะไรเกิดขึ้น**
   ไม่มีหน้าต่าง WinSparkle ไม่มีการดาวน์โหลด (DebugView: `no update signing key in this build`)
 
+## 14. KaokeServer ตัวเดียวหลัง sign in (FIELD-4)
+
+ผลภาคสนามครั้งที่ 4 (build 0.1.0.49): หลังรีบูต ไม่มี KaokeServer ตัวไหนอยู่รอด (log ของ server
+96 ไฟล์ภายในไม่กี่นาที) เพราะ KaokeServer ทุกตัวที่เริ่มใหม่สั่งตัวที่ทำงานอยู่ (หรือกำลังเริ่ม) ให้ปิด
+และ IME ของทุกแอปเรียก `start_service.bat` ซ้ำ ๆ เมื่อเชื่อมต่อไม่ได้ ตอนนี้การเริ่มแบบไม่มี argument
+ออกเองถ้ามี server อยู่แล้ว มีแค่ `/restart` ที่แทนที่ได้ และ IME เรียก `start_service.bat` ได้ไม่เกิน
+1 ครั้งต่อ 10 วินาทีต่อแอป และไม่เรียกเลยขณะ server กำลังเริ่ม ข้อนี้ตรวจว่ามี server ตัวเดียวที่อยู่ต่อ
+*(also covered by CI job `install-smoke`: เริ่ม `start_service.bat` 5 ตัวพร้อมกันแล้วต้องเหลือ server ตัวเดียว
+และ `/restart` ได้ server ตัวใหม่ตัวเดียว)*
+
+1. ติดตั้ง build ใหม่ ถ้าอัปเกรดทับ 0.1.0.49 ให้**รีบูตหลังติดตั้ง** (แอปที่เปิดอยู่ยังใช้ `kaoke.dll`
+   ตัวเก่าที่เรียก `start_service.bat` ไม่หยุด) ถ้าติดตั้งใหม่ให้ sign out แล้ว sign in ใหม่
+2. ทันทีหลัง sign in (ภายในราว 30 วินาที) เปิดหลายแอปเร็ว ๆ: Notepad, Word, Sticky Notes,
+   ช่องค้นหาใน Start และ Edge หรือ Chrome สลับเป็น Kaoke Typing แล้วพิมพ์ `sabaidi` ในแต่ละแอปทันที
+   - [ ] ตัวอักษรแรก ๆ อาจออกเป็นตัวอังกฤษ (`sabaidi`) ระหว่างที่ server กำลังเริ่ม ถือว่าปกติ
+     แต่ภายในไม่กี่วินาทีทุกแอปต้องได้ ສະບາຍດີ พร้อมกล่องตัวเลือกคำ
+3. ดู Task Manager → Details หรือรันใน PowerShell ปกติ:
+
+   ```powershell
+   1..6 | % { Get-Process KaokeServer -ErrorAction SilentlyContinue | Select-Object Id, StartTime; Start-Sleep 10 }
+   $since = (Get-Process explorer | Sort-Object StartTime | Select-Object -First 1).StartTime   # เวลา sign in โดยประมาณ
+   (Get-ChildItem "$env:TEMP\rime.kaoke\rime.weasel.*.log" | Where-Object LastWriteTime -gt $since).Count
+   ```
+
+   - [ ] มี `KaokeServer` **ตัวเดียว** และ Id (PID) เดิมตลอด 1 นาที ไม่เกิดตัวใหม่เรื่อย ๆ
+   - [ ] ไฟล์ `rime.weasel.*.log` ที่สร้างหลัง sign in มี 1-2 ไฟล์ (ไม่ใช่หลายสิบไฟล์)
+4. พิมพ์ต่อในทุกแอปอีก 1-2 นาที สลับหน้าต่างไปมา
+   - [ ] ทุกแอปได้ ສະບາຍດີ และตัวเลือกคำ PID ของ KaokeServer ยังเป็นตัวเดิม
+5. ดู log ของ server: `Get-Content "$env:TEMP\rime.kaoke\KaokeServer.log" -Tail 40`
+   - [ ] มี `starting, version ...` และ `RIME initialized; serving.` ของ PID ที่ทำงานอยู่
+   - [ ] ถ้ามี `another KaokeServer of this user is already running ...; this plain start exits.`
+     ถือว่าปกติ (Run key หรือ `start_service.bat` ที่เริ่มซ้ำแล้วออกเอง)
+   - [ ] ไม่มี `shutdown requested over the IPC pipe by ...` ในช่วงนี้ (นอกจากตอนที่สั่งเองในข้อ 6)
+6. **รีสตาร์ตแบบตั้งใจ:** คลิกไอคอน Kaoke ที่แถบภาษา → **Restart** (หรือรัน
+   `& 'C:\Program Files\KaokeTyping\KaokeServer.exe' /restart` ใน PowerShell ปกติ)
+   - [ ] หลังราว 5 วินาทีมี `KaokeServer` ตัวเดียว **PID ใหม่** และ Notepad ตัวเดิมพิมพ์ ສະບາຍດີ ได้
+   - [ ] `KaokeServer.log` มี `/restart: asking the running KaokeServer to quit.`,
+     `shutdown requested over the IPC pipe by pid ... (...\KaokeServer.exe); stopping.` และ
+     `/restart: the previous server has exited; serving in its place.`
+7. ถ้าข้อใดไม่ผ่าน แนบ `%TEMP%\rime.kaoke\KaokeServer.log` (และ `KaokeServer.log.old` ถ้ามี)
+   กับรายชื่อไฟล์ `rime.weasel.*.log` (ชื่อ เวลา และขนาด) ใน PR
+
+**log บอกอะไร:** `KaokeServer.log` เขียนทุกเหตุผลที่ server ไม่เริ่มหรือหยุด เช่น ใครสั่งปิด (PID
+และไฟล์ exe ของผู้สั่ง), เริ่มซ้ำแล้วออกเอง, `/restart`, T7/L1, pipe ใช้ไม่ได้, รหัสตอนออก
+(รายละเอียดใน `docs/identity.md` หัวข้อ "One server per session (FIELD-4)") ส่วน log ของ RIME
+(`rime.weasel.*.log`, ตัวเลขท้ายชื่อไฟล์คือ PID) จบที่ `loading config file ...weasel.yaml` เป็นปกติ
+แม้ server ยังทำงานอยู่ จึงบอกไม่ได้ว่า server หยุดเพราะอะไร โปรเซสที่ elevated (ก่อนส่งต่อให้ shell),
+บัญชี service และโปรเซส sandboxed ไม่เขียนไฟล์นี้ ดูได้ใน DebugView เท่านั้น
+
 ## ผลการทดสอบ (กรอกแล้วแปะใน PR)
 
 | ข้อ | Windows 10 x64 (build ...) | Windows 11 x64 (build ...) | หมายเหตุ |
@@ -637,5 +687,7 @@ Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting\Local
 | 13E เริ่มจากแอป elevated: server Elevated = No; `KaokeDeployer /deploy` จาก admin ทำงานแบบไม่ elevated | | | |
 | 13E5 Deploy จาก Notepad admin ได้, `/quit` จาก PowerShell admin ปิด server เอง, log ตัวติดตั้ง `taskkill ... exit code: 128` (ถ้าไม่ผ่าน: เลข error ใน DebugView) | | | |
 | 13F ไม่มี WER `DumpFolder`; Check for updates ใน dev build ไม่มีผล | | | |
+| 14 FIELD-4: หลัง sign in เปิดหลายแอปพิมพ์ทันที: KaokeServer ตัวเดียว PID เดิม 1 นาที, ทุกแอปได้ตัวเลือกคำ, log RIME 1-2 ไฟล์ | | | |
+| 14 Restart จากแถบภาษา (`/restart`): ตัวเดียว PID ใหม่ พิมพ์ได้; `KaokeServer.log` มีเหตุผลครบ | | | |
 
 แนบ log จาก `%TEMP%\rime.kaoke` ถ้าข้อใดไม่ผ่าน

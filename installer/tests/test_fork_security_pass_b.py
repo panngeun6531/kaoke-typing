@@ -193,8 +193,10 @@ def test_m3_only_sandboxed_clients_accept_an_uninspectable_server(src):
 def test_m3_server_rechecks_owner_and_dacl_at_every_accept(src):
     s = code(src(SERVER))
     listen = body(s, "void PipeServer::Listen(")
-    assert listen.index("_SecurityUnchanged(pipe)") < listen.index("_NextInstance()) {")
-    assert "_SecurityUnchanged(next)" in body(s, "bool PipeServer::_NextInstance()")
+    # Since the Pass B follow-up a change is restored, not fatal
+    # (test_fork_pass_b_followup.py); the checks themselves stay.
+    assert listen.index("_SecurityUnchanged(pipe)") < listen.index("_NextInstance(pipe)) {")
+    assert "_SecurityUnchanged(next)" in body(s, "bool PipeServer::_NextInstance(HANDLE held)")
     assert body(s, "bool PipeServer::CreateFirstInstance()").count("_RememberSecurity(listening)") == 2
     unchanged = body(s, "bool PipeServer::_SecurityUnchanged(")
     assert "owner == owner_at_start" in unchanged and "dacl == dacl_at_start" in unchanged

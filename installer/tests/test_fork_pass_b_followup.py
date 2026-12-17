@@ -178,3 +178,64 @@ def test_m4_gui_exit_codes_are_read_with_start_process_wait():
     e = manual_part("E")
     assert ("(Start-Process 'C:\\Program Files\\KaokeTyping\\KaokeDeployer.exe' "
             "-ArgumentList '/deploy' -Wait -PassThru).ExitCode") in e
+
+
+# ---------------------------------------------------------------- m1 / concern 1
+
+
+def test_m1_instances_can_restore_their_own_security(src):
+    create = code(body(src("WeaselIPC/PipeChannel.cpp"), "HANDLE PipeChannelBase::_CreateServerPipe("))
+    assert re.search(r"PIPE_ACCESS_DUPLEX \| WRITE_DAC \| WRITE_OWNER \|", create)
+    keep = code(body(src(SERVER), "bool PipeServer::_KeepSecurity(HANDLE pipe)"))
+    assert keep.index("if (_SecurityUnchanged(pipe))") < keep.index("SetSecurityInfo(")
+    assert "OWNER_SECURITY_INFORMATION | DACL_SECURITY_INFORMATION" in keep
+    assert "owner(owner_at_start), dacl(dacl_at_start)" in keep
+    # Restored means read back equal; otherwise the server stops.
+    assert re.search(r"if \(err != ERROR_SUCCESS \|\| !_SecurityUnchanged\(pipe\)\) \{"
+                     r"[^}]*Stopping[^}]*return false;", keep, re.S)
+    assert keep.count("_Log(") == 3  # no saved copy, cannot restore, restored
+    assert keep.rstrip().endswith("return true;\n}") or keep.rstrip().endswith("return true;\r\n}")
+
+
+def test_m1_restore_only_through_an_instance_of_our_own_pipe(src):
+    nxt = code(body(src(SERVER), "bool PipeServer::_NextInstance(HANDLE held)"))
+    assert "const bool ours = !_Invalid(held);" in nxt
+    # Restored before the creation (so a DACL without this user's
+    # FILE_CREATE_PIPE_INSTANCE cannot stop the server), once more after an
+    # ERROR_ACCESS_DENIED, and the new instance only while one is held.
+    assert nxt.index("if (ours && !_KeepSecurity(held))") < nxt.index("_CreateServerPipe(false)")
+    assert re.search(r"if \(_Invalid\(next\) && ours && ::GetLastError\(\) == ERROR_ACCESS_DENIED\) \{"
+                     r"\s*if \(!_KeepSecurity\(held\)\)\s*return false;\s*next = _CreateServerPipe\(false\);", nxt)
+    assert re.search(r"const bool kept = ours \? _KeepSecurity\(next\)\s*"
+                     r": _PipeOwnerIsCurrentUser\(next\) &&\s*_SecurityUnchanged\(next\);", nxt)
+    assert "if (!kept || !_PipeOwnerIsCurrentUser(next)) {" in nxt
+
+
+def test_m1_listen_serves_on_but_not_the_connection_made_meanwhile(src):
+    listen = code(body(src(SERVER), "void PipeServer::Listen("))
+    assert "_NextInstance(INVALID_HANDLE_VALUE)" in listen
+    unchanged = listen.index("const bool unchanged = _SecurityUnchanged(pipe);")
+    nxt = listen.index("if (!_NextInstance(pipe)) {")
+    drop = listen.index("if (!unchanged) {")
+    thread = listen.index("boost::thread th(")
+    assert unchanged < nxt < drop < thread
+    dropped = listen[drop:thread]
+    assert "_FinalizePipe(pipe);" in dropped and "continue;" in dropped
+    assert "return;" not in dropped
+    # The old exit on any change is gone.
+    assert "owner or DACL changed. Stopping." not in listen
+
+
+def test_m1_identity_doc_says_what_holds():
+    doc = (ROOT / "docs" / "identity.md").read_text(encoding="utf-8")
+    flat = " ".join(doc.split())
+    assert "This works for every client, including elevated ones" not in flat
+    assert "Since Pass B it can no longer *make* that moment" not in flat
+    assert "notices the changed DACL at its next accepted connection and exits" not in flat
+    for needle in ("Whether a Medium server can read the captured token of an **elevated** client is not proven",
+                   "`ERROR_ACCESS_DENIED` is deliberately not read as \"elevated or SYSTEM\"",
+                   "it sets the recorded ones again with `SetSecurityInfo`",
+                   "It exits only if restoring fails.",
+                   "no longer *end* a running server",
+                   "It can still use the moments it does not make"):
+        assert needle in flat, needle

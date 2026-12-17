@@ -374,7 +374,8 @@ and its restart check, `KaokeDeployer.exe`, the service) goes through
   handing a connected one to its thread, and resets (rather than closes) an
   instance whose client went away, so the server always holds an instance and
   the name never becomes free while it runs. If a later instance fails with
-  `ERROR_ACCESS_DENIED`, or its owner is not this user, the server stops.
+  `ERROR_ACCESS_DENIED` even after the server restored the pipe's DACL (M3
+  below), or its owner is not this user, the server stops.
 - **Restart** (Task 8 fix round 1): every app that used the IME keeps its
   client handle until its next write, and a pipe name lives until every handle
   of it is closed. So after `KaokeServer.exe /q`, an update or a crash, the
@@ -485,21 +486,41 @@ that code could read and drive other apps' compositions. Code:
 - **Control commands (M2).** After the first message of a connection the server
   reads the client's token as the pipe captured it at connect time
   (`ImpersonateNamedPipeClient` → `OpenThreadToken(OpenAsSelf)` →
-  `RevertToSelf`; the process ends if reverting fails). This works for every
-  client, including elevated ones whose process token a Medium server cannot
-  open, and is not fooled by PID reuse. `SHUTDOWN_SERVER`,
+  `RevertToSelf`; the process ends if reverting fails), which is not fooled by
+  PID reuse. Whether a Medium server can read the captured token of an
+  **elevated** client is not proven: that token's security follows the
+  client's own token, and manual test 13E step 5 checks it on Windows 10 and
+  11. If it cannot, the read fails and control commands from elevated apps are
+  refused like those of any unreadable token: the language bar's Deploy,
+  Settings and Quit do nothing in elevated apps, and the installer's `/quit`
+  is followed by `taskkill /F` (the installer log shows which). Typing is not
+  affected. `ERROR_ACCESS_DENIED` is deliberately not read as "elevated or
+  SYSTEM": a sandboxed client can make its captured token unreadable on
+  purpose (it may connect while impersonating a duplicate of its own token
+  that carries a DACL of its choice). The server logs every failed read with
+  `OutputDebugString`. `SHUTDOWN_SERVER`,
   `START/END_MAINTENANCE` and every `TRAY_COMMAND` (quit, deploy, settings,
   dictionary, sync, update check, folders, URLs; ENABLE/DISABLE_ASCII without a
   session) are refused unless that token is Medium or higher and not an
   AppContainer; a token that cannot be read means refused. Any client may still
   switch ascii mode on its **own** session. So the IME's language-bar menu
   items other than the ascii switch do nothing in Store and low-integrity apps.
-- **Pipe DACL re-checked (M3).** When the server takes the name it records the
-  pipe's owner SID and DACL; at every accepted connection and every new
-  instance it reads them again and, if either changed, stops serving and
-  exits. Same-user code can rewrite the DACL (the owner has `WRITE_DAC`), e.g.
-  to let another account add instances; that is now noticed at the next
-  connect.
+- **Pipe DACL re-checked and restored (M3, Pass B follow-up).** When the server
+  takes the name it records the pipe's owner SID and DACL. At every accepted
+  connection, and before it creates each new instance, it reads them again. If
+  either changed, it sets the recorded ones again with `SetSecurityInfo`
+  through an instance it holds (every instance is created with `WRITE_DAC |
+  WRITE_OWNER`, rights that a later DACL cannot take away), logs that with
+  `OutputDebugString`, closes the connection that was accepted while the DACL
+  was changed (this user's apps reconnect), and serves on. It exits only if
+  restoring fails. After a transient failure, when it holds no instance, a new
+  instance with another owner or DACL may belong to someone else's pipe, so it
+  is never "restored": the server stops, as before. Same-user code can rewrite
+  the DACL (the owner has `WRITE_DAC`), e.g. to let another account add
+  instances or to take away this user's `FILE_CREATE_PIPE_INSTANCE`. This is
+  detection with repair, not prevention: until the next connect or new
+  instance the changed DACL applies, and instances another account created in
+  that time stay until they close.
 - **Client reply parser (L4).** The client passes the parser only the reply
   bytes it received (0 without a body; upstream passed the whole buffer, which
   could still hold its own request), `ctx.preedit.cursor` needs three fields
@@ -597,18 +618,26 @@ which they do because both call `GetPipeName()`.
      low-integrity process and reject it through check 2. **AppContainer
      clients (Store apps) usually cannot open it, so they get no information
      and accept it**: keystrokes typed in Store apps could reach that process.
-     Since Pass B it can no longer *make* that moment: `SHUTDOWN_SERVER`, the
-     tray Quit and maintenance are refused from low-integrity and AppContainer
-     clients (M2), and it cannot open the Medium server process to end it.
+     Since Pass B it can no longer *end* a running server to make that
+     moment: `SHUTDOWN_SERVER`, the tray Quit and maintenance are refused from
+     low-integrity and AppContainer clients (M2); it cannot open the Medium
+     server process to end it; and since the Pass B follow-up, taking this
+     user's `FILE_CREATE_PIPE_INSTANCE` out of the DACL no longer stops the
+     server either (it restores the DACL before each new instance). It can
+     still use the moments it does not make: before the server starts at
+     sign-in, or after the user quit it or it crashed.
   2. *rewrite the DACL*: the owner's implicit `WRITE_DAC` (and the user ACE's
      `FA`) lets it open the pipe with `WRITE_DAC` and, for example, grant
      another account `FILE_CREATE_PIPE_INSTANCE`. That account's instances
      still show this user as owner, so the owner check passes. Since Pass B
      Medium and elevated clients **reject** them (they cannot open another
-     account's process, and for them that is a mismatch: M3), and KaokeServer
-     notices the changed DACL at its next accepted connection and exits.
-     AppContainer clients still get no information and accept such instances,
-     so Store-app keystrokes could reach the other account.
+     account's process, and for them that is a mismatch: M3). KaokeServer
+     restores its owner and DACL at its next accepted connection or new
+     instance and serves on; it used to exit, which left the name to such
+     instances for the rest of the session. Instances the other account
+     created before the restore stay until they close, and AppContainer
+     clients still get no information and accept them, so Store-app
+     keystrokes could reach the other account.
 
   What remains accepted after Pass B: **Store-app (AppContainer) keystrokes can
   reach an active low-integrity process of this user, or another account that

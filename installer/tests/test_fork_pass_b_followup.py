@@ -315,3 +315,14 @@ def test_m6_installer_does_not_log_a_hand_off_as_deployed(nsi):
     assert "not deployed" in other
     # The old one-size line is gone.
     assert 'DetailPrint "KaokeDeployer.exe /deploy exit code: $0"' not in nsi
+
+
+# ---------------------------------------------------------------- m5
+
+
+def test_m5_manual_test_covers_mouse_candidate_selection_in_word():
+    a = manual_part("A")
+    step = a[a.index("6. "):]
+    for needle in ("Word", "คลิกเมาส์", "ล้อเมาส์", "คำที่คลิก"):
+        assert needle in step, needle
+    assert "| 13A6 Word:" in MANUAL.read_text(encoding="utf-8")

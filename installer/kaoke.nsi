@@ -313,9 +313,24 @@ Section "Kaoke Typing" SecMain
   ; Build the RIME data (no window) into the user folder of the account that
   ; runs it, so only as the desktop user. Otherwise KaokeServer.exe deploys
   ; the user's folder itself when it first starts as the user.
+  ; m6: this installer runs elevated, and an elevated KaokeDeployer never
+  ; touches the user folder (L1): it starts itself again un-elevated through
+  ; the desktop shell and exits with 2 at once. The deploy then runs on its
+  ; own, after this line, and its result cannot be seen here: say so rather
+  ; than log a 0 that would read as "deployed". 0 or 1 come only from a
+  ; deployer that did the work here (the whole desktop runs elevated).
   ${If} $Account = 0
+    ClearErrors
     ExecWait '"$INSTDIR\KaokeDeployer.exe" /deploy' $0
-    DetailPrint "KaokeDeployer.exe /deploy exit code: $0"
+    ${If} ${Errors}
+      DetailPrint "KaokeDeployer.exe /deploy could not be started; KaokeServer.exe deploys the user folder when it starts."
+    ${ElseIf} $0 = 2
+      DetailPrint "KaokeDeployer.exe /deploy handed to the desktop shell: the deploy runs un-elevated in the background (asynchronous; its result is not known to this installer)."
+    ${ElseIf} $0 = 0
+      DetailPrint "KaokeDeployer.exe /deploy finished here: exit code 0 (deployed)."
+    ${Else}
+      DetailPrint "KaokeDeployer.exe /deploy exit code: $0 (not deployed by this run; KaokeServer.exe deploys the user folder when it starts)."
+    ${EndIf}
   ${Else}
     DetailPrint "KaokeDeployer.exe /deploy skipped: not the desktop user's account"
   ${EndIf}

@@ -277,3 +277,41 @@ def test_m7_try_deserialize_caps_the_reply_and_uses_the_bounded_archive(src):
     cand = code(body(src("WeaselIPC/ContextUpdater.cpp"), "void ContextUpdater::_StoreCand("))
     assert "TryDeserialize(value, loaded, kMaxCandidates)" in cand
     assert "static constexpr size_t kMaxCandidates = 100;" in code(src("WeaselIPC/ContextUpdater.cpp"))
+
+
+# ---------------------------------------------------------------- m6
+
+
+def test_m6_deployer_hand_off_has_its_own_exit_code(src):
+    dep = code(src("WeaselDeployer/WeaselDeployer.cpp"))
+    assert "static constexpr int kExitHandedOff = 2;" in dep
+    sw = dep[dep.index("switch (kaoke::RunUnelevated(lpCmdLine, handed_off)) {"):]
+    handed = sw[sw.index("case kaoke::Where::kHandedOff:"):sw.index("default:")]
+    assert "return kExitHandedOff;" in handed and "return 0;" not in handed
+    # Run() and everything it returns are 0 or 1, so 2 is unambiguous.
+    run = body(dep, "static int Run(LPTSTR lpCmdLine) {")
+    for m in re.finditer(r"return ([^;]+);", run):
+        assert m.group(1) in ("0", "1") or m.group(1).startswith("configurator."), m.group(0)
+    conf = code(src("WeaselDeployer/Configurator.cpp"))
+    for name in ("int Configurator::Run(", "int Configurator::UpdateWorkspace(",
+                 "int Configurator::DictManagement(", "int Configurator::SyncUserData("):
+        fn = body(conf, name)
+        for m in re.finditer(r"return ([^;]+);", fn):
+            assert m.group(1) in ("0", "1", "UpdateWorkspace(reconfigured)"), (name, m.group(0))
+
+
+def test_m6_installer_does_not_log_a_hand_off_as_deployed(nsi):
+    m = re.search(r"\$\{If\} \$Account = 0\s+ClearErrors\s+"
+                  r"ExecWait '\"\$INSTDIR\\KaokeDeployer.exe\" /deploy' \$0\s+"
+                  r"\$\{If\} \$\{Errors\}\s+DetailPrint \"[^\"]*could not be started[^\"]*\"\s+"
+                  r"\$\{ElseIf\} \$0 = 2\s+DetailPrint \"([^\"]*)\"\s+"
+                  r"\$\{ElseIf\} \$0 = 0\s+DetailPrint \"([^\"]*)\"\s+"
+                  r"\$\{Else\}\s+DetailPrint \"([^\"]*\$0[^\"]*)\"\s+\$\{EndIf\}", nsi)
+    assert m, "deploy result is not logged per exit code"
+    handed, done, other = m.groups()
+    assert "asynchronous" in handed and "not known" in handed
+    assert "0" not in handed  # no exit code that reads as "deployed"
+    assert "deployed" in done
+    assert "not deployed" in other
+    # The old one-size line is gone.
+    assert 'DetailPrint "KaokeDeployer.exe /deploy exit code: $0"' not in nsi

@@ -549,9 +549,13 @@ Global Win32 ไม่ต้อง) และจดบรรทัดที่�
 2. เปิด Notepad แบบ **Run as administrator** ปิด server ด้วย `/q` แล้วพิมพ์ใน Notepad admin หลายแป้น
    จน IME เริ่ม server เอง (`start_service.bat` จากแอป elevated)
    - [ ] ภายในไม่กี่วินาทีมี `KaokeServer.exe` ตัวเดียว Elevated = **No** และ Notepad admin พิมพ์ได้ ສະບາຍດີ
-3. ใน PowerShell admin: `& 'C:\Program Files\KaokeTyping\KaokeDeployer.exe' /deploy`
+3. ใน PowerShell admin:
+   `(Start-Process 'C:\Program Files\KaokeTyping\KaokeDeployer.exe' -ArgumentList '/deploy' -Wait -PassThru).ExitCode`
+   - [ ] exit code = **2** (ส่งต่อให้ Explorer แล้ว: deploy ทำต่อเองเบื้องหลัง ตัว elevated ไม่รู้ผล)
    - [ ] Process Explorer / Task Manager: `KaokeDeployer.exe` ที่ทำงานจริงเป็น Elevated = No
      (ตัว elevated ออกทันที) และหลังจากนั้นพิมพ์ได้ตามปกติ
+   - [ ] log ของตัวติดตั้ง (หน้าสุดท้าย Show details) มี `KaokeDeployer.exe /deploy handed to the desktop shell`
+     ... `asynchronous` ไม่มีบรรทัด `exit code: 0` ของ deployer
 4. (ถ้ามีผู้ใช้ทั่วไป U และบัญชี admin X) over-the-shoulder: sign in เป็น U แล้วเปิด PowerShell
    แบบ **Run as administrator** ใส่รหัสของ X ที่ UAC (PowerShell นี้เป็น X แบบ elevated) แล้วรัน
    `(Start-Process 'C:\Program Files\KaokeTyping\KaokeDeployer.exe' -ArgumentList '/deploy' -Wait -PassThru).ExitCode`

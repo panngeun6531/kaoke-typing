@@ -565,7 +565,9 @@ that code could read and drive other apps' compositions. Code:
   used when Explorer itself started the elevated process.
 - **Deployer elevation (L1).** `KaokeDeployer.exe` makes the same hand-off first
   thing, before it creates or reads the user folder; if it cannot, it exits 1
-  without touching it. This replaces checking the folder for junctions: a check
+  without touching it. After a hand-off it exits 2 at once (m6): the deploy
+  runs in the un-elevated process, after the caller has gone on, so the
+  installer logs it as handed off and asynchronous, not as a result. This replaces checking the folder for junctions: a check
   races with the Medium code that controls the folder, and hard links to files
   are not reparse points.
 - **Script paths (L3).** `start_service.bat` and `stop_service.bat` run

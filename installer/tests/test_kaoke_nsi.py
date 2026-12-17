@@ -117,7 +117,7 @@ def test_per_user_steps_only_for_the_desktop_user(code):
     main = section(code, "Kaoke Typing")
     assert re.search(r"ExecWait '\"\$INSTDIR\\KaokeSetup.exe\" /account' \$Account\s+"
                      r"\$\{If\} \$\{Errors\}\s+StrCpy \$Account 2", main)
-    assert re.search(r"\$\{If\} \$Account = 0\s+ExecWait '\"\$INSTDIR\\KaokeDeployer.exe\" "
+    assert re.search(r"\$\{If\} \$Account = 0\s+ClearErrors\s+ExecWait '\"\$INSTDIR\\KaokeDeployer.exe\" "
                      r"/deploy'", main)
     assert re.search(r"\$\{If\} \$Account <> 2\s+" + re.escape(SERVER_AS_DESKTOP_USER), main)
     # No direct (elevated) start of the server anywhere in the installer.

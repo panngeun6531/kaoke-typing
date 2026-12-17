@@ -214,7 +214,8 @@ def test_l1_elevated_server_and_deployer_hand_off_to_the_shell(src):
     server = code(src("WeaselServer/WeaselServer.cpp"))
     i = server.index("kaoke::RunUnelevated(lpstrCmdLine, handed_off)")
     assert i < server.index('wcscmp(L"/userdir"')
-    assert i < server.index("client.ShutdownServer();\n      int retry")
+    # FIELD-4: before the single-instance mutex and /restart.
+    assert i < server.index("TakeServerInstance(restart)")
     assert i < server.index("WeaselServerApp app;")
     deployer = code(src("WeaselDeployer/WeaselDeployer.cpp"))
     assert deployer.index("kaoke::RunUnelevated(lpCmdLine, handed_off)") < deployer.index(
@@ -285,11 +286,16 @@ def test_l5_no_winsparkle_with_the_placeholder_key(src):
 def test_t7_sandboxed_server_exits_before_mutex_and_pipe(src):
     server = code(src("WeaselServer/WeaselServer.cpp"))
     gate = server.index("level == kaoke::Level::kSandboxed")
-    assert gate < server.index("client.ShutdownServer();\n      int retry")
+    # FIELD-4: the mutex (and /restart's quit request) come after the gate.
+    assert gate < server.index("TakeServerInstance(restart)")
     assert gate < server.index("WeaselServerApp app;")
     # /q is handled (client only) before the gate and never falls through.
     quit_block = server[server.index("if (quit) {"):gate]
     assert "return 0;" in quit_block
     tsf = code(src("WeaselTSF/WeaselTSF.cpp"))
-    launch = body(tsf, "void LaunchStartServiceAsync(")
-    assert launch.index("CurrentProcessSandboxState() != 0") < launch.index("CreateThread")
+    # FIELD-4: the automatic start and the language bar's restart each check
+    # first, then hand over to the one launcher.
+    for fn in ("void LaunchStartServiceAsync(", "void RestartServerAsync("):
+        launch = body(tsf, fn)
+        assert launch.index("CurrentProcessSandboxState() != 0") < launch.index(
+            "LaunchServerAsyncImpl(dir, "), fn

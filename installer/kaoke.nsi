@@ -346,7 +346,10 @@ Section "Kaoke Typing" SecMain
   ; file to the running shell, which starts it with the shell's token (also
   ; when the installer is elevated as another admin). Without a desktop user
   ; (SYSTEM) it starts at the next sign-in, or when an app first uses Kaoke
-  ; (start_service.bat).
+  ; (start_service.bat). FIELD-4: this and the Run value are plain starts,
+  ; which exit if a server already runs (only KaokeServer.exe /restart
+  ; replaces one, and explorer.exe passes no arguments); StopServer above
+  ; ended every server before the files were replaced.
   ${If} $Account <> 2
     Exec '"$WINDIR\explorer.exe" "$INSTDIR\KaokeServer.exe"'
   ${Else}

@@ -67,8 +67,12 @@ def test_no_worker_thread_touches_the_tsf_object(src):
     ensure = body(tsf, "bool WeaselTSF::_EnsureServerConnected()")
     assert "std::thread" not in ensure and "this]" not in ensure
     assert "LaunchStartServiceAsync(" in ensure
-    launch = body(tsf, "void LaunchStartServiceAsync(")
+    # FIELD-4: both the automatic start and the language bar's restart go
+    # through one launcher that holds a DLL reference for its thread.
+    launch = body(tsf, "static void LaunchServerAsyncImpl(")
     assert "GetModuleHandleExW" in launch and "CloseHandle(thread)" in launch
+    for fn in ("void LaunchStartServiceAsync(", "void RestartServerAsync("):
+        assert "LaunchServerAsyncImpl(dir, " in body(tsf, fn), fn
     assert "FreeLibraryAndExitThread" in body(tsf, "static DWORD WINAPI StartServiceThread(")
     assert "std::thread" not in src("WeaselTSF/LanguageBar.cpp")
 

@@ -23,6 +23,7 @@ REQUIRED = {
     # binaries (installer/kaoke.nsi)
     "kaoke.dll", "kaokex64.dll", "kaokearm.dll", "kaokearm64.dll", "kaokearm64x.dll",
     "kaokeserver.exe", "kaokedeployer.exe", "kaokesetup.exe", "rime.dll", "winsparkle.dll",
+    "kaoketable.html",
     # RIME data (installer/prepare_data.py)
     "lao_karaoke.schema.yaml", "lao_karaoke.dict.yaml",
     "lao_karaoke_abbrev.schema.yaml", "lao_karaoke_abbrev.dict.yaml",

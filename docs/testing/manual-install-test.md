@@ -650,6 +650,25 @@ Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting\Local
 แม้ server ยังทำงานอยู่ จึงบอกไม่ได้ว่า server หยุดเพราะอะไร โปรเซสที่ elevated (ก่อนส่งต่อให้ shell),
 บัญชี service และโปรเซส sandboxed ไม่เขียนไฟล์นี้ ดูได้ใน DebugView เท่านั้น
 
+## 15. ตารางສະຫຼະ/ພະຍັນຊະນະ และโหมดตัวอักษร
+
+ติดตั้ง build ใหม่ แล้วตรวจหน้าตารางตัวอักษรลาวและโหมดตัวอักษร (พิมพ์ `` ` `` แล้วตามด้วยเสียง)
+*(also covered by CI job `install-smoke`: มี `KaokeTable.html` ใน Program Files, มีทางลัดใน Start menu
+ของ all users หนึ่งอัน และหายหมดหลังถอนการติดตั้ง)*
+
+1. เปิด Start menu แล้วเลือกรายการ **Kaoke Typing – ຕາຕະລາງສະຫຼະ ແລະ ພະຍັນຊະນະ**
+   - [ ] หน้าตารางเปิดในเบราว์เซอร์ และตัวอักษรลาวแสดงถูกต้อง (ไม่เป็นกล่องสี่เหลี่ยม)
+2. ใน Notepad สลับเป็น Kaoke Typing แล้วพิมพ์ `` `kh ``
+   - [ ] กล่องตัวเลือกมี ຂ ຄ และกด `2` ได้ ຄ
+3. พิมพ์ `` ` `` ตัวเดียว
+   - [ ] กล่องตัวเลือกแสดงตัวอักษรทั้งหมดแบ่งหน้า กด `-` / `=` เปลี่ยนหน้าได้
+4. พิมพ์ `` ` `` แล้วกด Enter
+   - [ ] ได้เครื่องหมาย `` ` `` ตัวจริงในเอกสาร
+5. พิมพ์ `sabaidi`
+   - [ ] ยังได้ ສະບາຍດີ เหมือนเดิม (โหมดตัวอักษรไม่กระทบการพิมพ์ปกติ)
+6. ถอนการติดตั้ง
+   - [ ] รายการ Kaoke Typing ใน Start menu หายไป และไม่มี `KaokeTable.html` เหลือใน `C:\Program Files\KaokeTyping`
+
 ## ผลการทดสอบ (กรอกแล้วแปะใน PR)
 
 | ข้อ | Windows 10 x64 (build ...) | Windows 11 x64 (build ...) | หมายเหตุ |
@@ -690,5 +709,6 @@ Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting\Local
 | 13F ไม่มี WER `DumpFolder`; Check for updates ใน dev build ไม่มีผล | | | |
 | 14 FIELD-4: หลัง sign in เปิดหลายแอปพิมพ์ทันที: KaokeServer ตัวเดียว PID เดิม 1 นาที, ทุกแอปได้ตัวเลือกคำ, log RIME 1-2 ไฟล์ | | | |
 | 14 Restart จากแถบภาษา (`/restart`): ตัวเดียว PID ใหม่ พิมพ์ได้; `KaokeServer.log` มีเหตุผลครบ | | | |
+| 15 ตารางตัวอักษร: Start menu เปิดหน้าได้ ฟอนต์ลาวถูก, `` `kh `` ได้ ຂ ຄ และ `2` ได้ ຄ, `` ` `` เดี่ยวแบ่งหน้า -/=, `` ` `` + Enter ได้ `` ` ``, `sabaidi` ไม่เปลี่ยน, ถอนแล้วรายการหาย | | | |
 
 แนบ log จาก `%TEMP%\rime.kaoke` ถ้าข้อใดไม่ผ่าน

@@ -256,6 +256,14 @@ Section "Kaoke Typing" SecMain
     File "${BIN}\Win32\WinSparkle.dll"
   ${EndIf}
 
+  ; Letter table page and its all-users Start menu shortcut. The script runs
+  ; in the current context; only the shortcut lines use the all-users one.
+  File "KaokeTable.html"
+  SetShellVarContext all
+  CreateDirectory "$SMPROGRAMS\Kaoke Typing"
+  CreateShortcut "$SMPROGRAMS\Kaoke Typing\Kaoke Typing – ຕາຕະລາງສະຫຼະ ແລະ ພະຍັນຊະນະ.lnk" "$INSTDIR\KaokeTable.html"
+  SetShellVarContext current
+
   ; Shared RIME data (schemas, prelude, weasel.yaml, licences). Replaced as a
   ; whole; the user's data lives elsewhere.
   RMDir /r "$INSTDIR\data"
@@ -442,6 +450,11 @@ Section "Uninstall"
   Delete /REBOOTOK "$INSTDIR\kaokeARM64X.dll"
   Delete /REBOOTOK "$INSTDIR\start_service.bat"
   Delete /REBOOTOK "$INSTDIR\stop_service.bat"
+  Delete /REBOOTOK "$INSTDIR\KaokeTable.html"
+  SetShellVarContext all
+  Delete "$SMPROGRAMS\Kaoke Typing\Kaoke Typing – ຕາຕະລາງສະຫຼະ ແລະ ພະຍັນຊະນະ.lnk"
+  RMDir "$SMPROGRAMS\Kaoke Typing"
+  SetShellVarContext current
   Delete /REBOOTOK "$INSTDIR\uninstall.exe"
   RMDir /REBOOTOK "$INSTDIR"
   ${If} ${Silent}

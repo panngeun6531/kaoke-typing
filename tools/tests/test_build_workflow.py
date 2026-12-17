@@ -105,6 +105,8 @@ def test_smoke_script_checks_what_the_risks_ask_for():
         "kaoke*.dll.old.*", "SHA256SUMS", "InstallId",
         "New-ScheduledTaskPrincipal -UserId 'NT AUTHORITY\\SYSTEM'",
         "ci-smoke-marker.txt", "_?=",
+        "Start-DllHolder", "0x04090454", "upgrade with kaoke.dll in use exits 3010 (I5)",
+        "uninstall with kaoke.dll in use exits 3010 (I5)",
     ):
         assert needle in s, needle
     # Both accounts, and install + upgrade + uninstall in each round.

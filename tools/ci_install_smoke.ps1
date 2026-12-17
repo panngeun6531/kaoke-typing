@@ -11,14 +11,19 @@
   1. Checks the build artifact: exactly the installer and SHA256SUMS, and the
      installer's SHA-256 matches its SHA256SUMS line.
   2. As this (admin) account: silent install, checks, silent upgrade
-     (install again), checks, silent uninstall, checks.
-  3. As SYSTEM (a scheduled task, as Intune/SCCM run a Win32 app): the same.
+     (install again), checks; then, while another process has
+     System32\kaoke.dll loaded, a silent upgrade and the silent uninstall
+     (both must exit 3010 and leave the old DLL for the restart, I5), checks.
+  3. As SYSTEM (a scheduled task, as Intune/SCCM run a Win32 app): install,
+     upgrade and uninstall with nothing in use (exit 0), checks.
 
   After each install: exit code 0 or 3010; files in Program Files\KaokeTyping
   and kaoke*.dll in the system folders; the TSF TIP and its Lao (0x0454)
   language profile; the profile's substitute keyboard layout is US
   (0x04090409), read through TSF (ITfInputProcessorProfileSubstituteLayout and
-  ITfInputProcessorProfileMgr::GetProfile) and from the registry; each CLSID
+  ITfInputProcessorProfileMgr::GetProfile) and from the registry, and, for
+  the admin, the keyboard layout a thread gets when the profile is activated
+  (0x04090454: Lao language on the US layout, FIELD-1); each CLSID
   InprocServer32 points to an existing file; InstallId; uninstall entry. An
   upgrade keeps InstallId and returns 3010 exactly when a system-folder DLL
   was in use (a kaoke*.dll.old.* copy is left for the restart, I5).
@@ -56,7 +61,7 @@ param(
   [Parameter(ParameterSetName = 'Exec', Mandatory = $true)]
   [string] $ResultFile,
 
-  # Internal (information only): activate the Kaoke profile in this process
+  # Internal (FIELD-1 probe): activate the Kaoke profile in this process
   # (a child powershell.exe -STA) and write what TSF then reports to
   # -ProbeResultFile (JSON).
   [Parameter(ParameterSetName = 'Probe', Mandatory = $true)]
@@ -571,8 +576,8 @@ function Test-Substitute([string] $Who) {
       }
       # Seen on the Server 2022 and Windows 11 ARM64 runners: GetProfile
       # reports no substitute (0) while GetSubstituteKeyboardLayout and the
-      # registry give 0x04090409. Information only; the activation probe and
-      # manual test section 3 (FIELD-1) show what typing uses.
+      # registry give 0x04090409, and the activated profile does type on the
+      # US layout (activation probe). Information only.
       Write-Info 'GetProfile hklSubstitute (information only)' ('0x{0:X8}' -f $sub)
     }
   } catch {
@@ -607,8 +612,11 @@ function Test-Substitute([string] $Who) {
   Assert-That ($null -ne $regValue) 'registry SubstituteLayout present (view 64)' "HKLM\$ProfilePath"
 }
 
-# Information only (never fails the job): activate the profile in a child
-# process and report the thread's keyboard layout and TSF's active profile.
+# FIELD-1: activate the Kaoke profile in a child process and read the
+# thread's keyboard layout. With the US substitute applied it is 0x04090454
+# (low word: language Lao 0x0454; high word: layout US 0x0409); without it,
+# 0x04540454 (the Lao layout). Asserted when the activation itself worked;
+# if the probe cannot run (no desktop, TSF refuses), only reported.
 function Invoke-ActivationProbe {
   $file = Join-Path $LogDir "probe-$([guid]::NewGuid().ToString('N')).json"
   $ps = Join-Path $Windir 'System32\WindowsPowerShell\v1.0\powershell.exe'
@@ -617,13 +625,21 @@ function Invoke-ActivationProbe {
     if (Test-Path $file) {
       $r = Get-Content -Raw $file | ConvertFrom-Json
       Remove-Item -Force $file
-      if ($r.error) { Write-Info 'activation probe (information only)' "error: $($r.error)" }
-      else { Write-Info 'activation probe (information only)' "$($r.report)" }
+      if ($r.error) { Write-Info 'activation probe' "error: $($r.error)" }
+      else {
+        Write-Info 'activation probe' "$($r.report)"
+        if ("$($r.report)" -match 'ActivateProfile hr=0x00000000;' -and "$($r.report)" -match 'thread HKL after 0x([0-9A-Fa-f]{8})') {
+          $after = [Convert]::ToInt64($Matches[1], 16)
+          Assert-That ($after -eq 0x04090454) 'active Kaoke profile uses the US layout (thread HKL, FIELD-1)' ('0x{0:X8}, expected 0x04090454 (Lao language, US layout); 0x04540454 would be the Lao layout' -f $after)
+        } else {
+          Write-Info 'activation probe' 'activation did not succeed: substitute in use not checked'
+        }
+      }
     } else {
-      Write-Info 'activation probe (information only)' "no result (exit $code)"
+      Write-Info 'activation probe' "no result (exit $code)"
     }
   } catch {
-    Write-Info 'activation probe (information only)' "$_"
+    Write-Info 'activation probe' "$_"
   }
 }
 
@@ -802,7 +818,25 @@ function Invoke-Round([string] $Who, [string] $Installer) {
   Save-RegistryDump "$Who-upgrade" | Out-Null
   Test-Installed $Who $code $id | Out-Null
 
+  # I5, the other way: as admin, upgrade and uninstall while a process has
+  # System32\kaoke.dll loaded (as an app using Kaoke would). Both must ask
+  # for the restart (3010) and leave the old DLL for it. As SYSTEM, the
+  # uninstall below runs with nothing in use (exit 0 expected by I5 check).
+  $holder = $null
+  if ($Who -eq 'admin') {
+    $script:Phase = "$Who/upgrade-in-use"
+    $holder = Start-DllHolder
+    if ($holder) {
+      $code = Invoke-As $Who $Installer '/S'
+      Save-RegistryDump "$Who-upgrade-in-use" | Out-Null
+      Assert-That ($code -eq 3010) 'upgrade with kaoke.dll in use exits 3010 (I5)' "$code"
+      Test-Installed $Who $code $id | Out-Null
+      Test-OldCopiesPending
+    }
+  }
+
   $script:Phase = "$Who/uninstall"
+  if ($holder) { $script:Phase = "$Who/uninstall-in-use" }
   # uninstall.exe copies itself to %TEMP% and returns at once; run the copy
   # with _?= ourselves to get the real exit code (it still deletes the
   # original uninstall.exe and the folder).
@@ -816,7 +850,61 @@ function Invoke-Round([string] $Who, [string] $Installer) {
     Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue
   }
   Save-RegistryDump "$Who-uninstall" | Out-Null
+  if ($holder) {
+    Assert-That ($code -eq 3010) 'uninstall with kaoke.dll in use exits 3010 (I5)' "$code"
+  }
   Test-Uninstalled $code
+  if ($holder) {
+    Stop-DllHolder $holder
+    Write-Info 'kaoke*.dll* left after the holder ended (a restart deletes them; the next install removes them)' (((Get-KaokeSystemFiles) | ForEach-Object { $_.FullName }) -join ', ')
+  }
+}
+
+# A process that keeps the native System32\kaoke.dll loaded, like an app
+# that uses Kaoke Typing. $null (reported) if it cannot load it.
+function Start-DllHolder {
+  $dll = Join-Path $Windir 'System32\kaoke.dll'
+  $ps = Join-Path $Windir 'System32\WindowsPowerShell\v1.0\powershell.exe'
+  $script = @'
+Add-Type -Name K -Namespace KaokeSmokeHold -MemberDefinition '[DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] public static extern IntPtr LoadLibraryW(string p);'
+if ([KaokeSmokeHold.K]::LoadLibraryW('DLLPATH') -eq [IntPtr]::Zero) { exit 3 }
+Start-Sleep -Seconds 1800
+'@
+  $script = $script.Replace('DLLPATH', $dll)
+  $enc = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($script))
+  $psi = New-Object System.Diagnostics.ProcessStartInfo
+  $psi.FileName = $ps
+  $psi.Arguments = "-NoProfile -NonInteractive -EncodedCommand $enc"
+  $psi.UseShellExecute = $false
+  $psi.CreateNoWindow = $true
+  $p = [System.Diagnostics.Process]::Start($psi)
+  $deadline = (Get-Date).AddSeconds(60)
+  while ((Get-Date) -lt $deadline) {
+    if ($p.HasExited) { Write-Info 'kaoke.dll holder' "could not load $dll (exit $($p.ExitCode)); in-use phases skipped"; return $null }
+    $mods = @()
+    try { $p.Refresh(); $mods = @($p.Modules | Where-Object { $_.FileName -ieq $dll }) } catch { }
+    if ($mods.Count -gt 0) { Write-Info 'kaoke.dll holder' "pid $($p.Id) has $dll loaded"; return $p }
+    Start-Sleep -Milliseconds 500
+  }
+  Write-Info 'kaoke.dll holder' "$dll not seen loaded in pid $($p.Id) within 60 s; in-use phases skipped"
+  try { $p.Kill() } catch { }
+  return $null
+}
+
+function Stop-DllHolder($Process) {
+  try { if (-not $Process.HasExited) { $Process.Kill(); [void]$Process.WaitForExit(10000) } } catch { }
+}
+
+# The kaoke*.dll.old.* copies a restart deletes are in PendingFileRenameOperations.
+function Test-OldCopiesPending {
+  $pending = Get-PendingRenames
+  $old = @(Get-KaokeSystemFiles 'kaoke*.dll.old.*')
+  Assert-That ($old.Count -gt 0) 'an old copy of the in-use DLL is left for the restart' (($old | ForEach-Object { $_.FullName }) -join ', ')
+  foreach ($f in $old) {
+    $key = $f.FullName.ToLowerInvariant()
+    $alias = $key.Replace("\syswow64\", "\system32\")
+    Assert-That ($pending.ContainsKey($key) -or $pending.ContainsKey($alias)) 'old copy is deleted at the restart (PendingFileRenameOperations)' $f.FullName
+  }
 }
 
 #---------------------------------------------------------------------------

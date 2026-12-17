@@ -54,7 +54,13 @@ param(
   [Parameter(ParameterSetName = 'Exec')]
   [string] $ExecArgsBase64 = '',
   [Parameter(ParameterSetName = 'Exec', Mandatory = $true)]
-  [string] $ResultFile
+  [string] $ResultFile,
+
+  # Internal (information only): activate the Kaoke profile in this process
+  # (a child powershell.exe -STA) and write what TSF then reports to
+  # -ProbeResultFile (JSON).
+  [Parameter(ParameterSetName = 'Probe', Mandatory = $true)]
+  [string] $ProbeResultFile
 )
 
 $ErrorActionPreference = 'Stop'
@@ -91,6 +97,80 @@ if ($PSCmdlet.ParameterSetName -eq 'Exec') {
   $tmp = "$ResultFile.tmp"
   [IO.File]::WriteAllText($tmp, (ConvertTo-Json $result -Compress))
   Move-Item -Force $tmp $ResultFile
+  exit 0
+}
+
+if ($PSCmdlet.ParameterSetName -eq 'Probe') {
+  $result = @{ report = $null; error = $null }
+  try {
+    Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+using System.Text;
+
+public static class KaokeSmokeProbe {
+  [DllImport("user32.dll")]
+  static extern IntPtr GetKeyboardLayout(uint thread);
+
+  [StructLayout(LayoutKind.Sequential)]
+  public struct PROFILE {
+    public uint dwProfileType; public ushort langid; public Guid clsid; public Guid guidProfile;
+    public Guid catid; public IntPtr hklSubstitute; public uint dwCaps; public IntPtr hkl; public uint dwFlags;
+  }
+
+  [ComImport, Guid("aa80e801-2021-11d2-93e0-0060b067b86e"),
+   InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+  interface ITfThreadMgr {
+    [PreserveSig] int Activate(out uint ptid);
+    [PreserveSig] int Deactivate();
+  }
+
+  [ComImport, Guid("71c6e74c-0f28-11d8-a82a-00065b84435c"),
+   InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+  interface ITfInputProcessorProfileMgr {
+    [PreserveSig] int ActivateProfile(uint dwProfileType, ushort langid, ref Guid clsid,
+                                      ref Guid guidProfile, IntPtr hkl, uint dwFlags);
+    [PreserveSig] int DeactivateProfile_NotUsed();
+    [PreserveSig] int GetProfile_NotUsed();
+    [PreserveSig] int EnumProfiles_NotUsed();
+    [PreserveSig] int ReleaseInputProcessor_NotUsed();
+    [PreserveSig] int RegisterProfile_NotUsed();
+    [PreserveSig] int UnregisterProfile_NotUsed();
+    [PreserveSig] int GetActiveProfile(ref Guid catid, out PROFILE profile);
+  }
+
+  public static string Run(Guid clsid, ushort langid, Guid profile) {
+    StringBuilder sb = new StringBuilder();
+    sb.AppendFormat("thread HKL before 0x{0:X8}; ", GetKeyboardLayout(0).ToInt64());
+    ITfThreadMgr tm = (ITfThreadMgr)Activator.CreateInstance(
+        Type.GetTypeFromCLSID(new Guid("529a9e6b-6587-4f23-ab9e-9c7d683e3c50")));
+    uint tid;
+    sb.AppendFormat("ITfThreadMgr::Activate hr=0x{0:X8}; ", tm.Activate(out tid));
+    ITfInputProcessorProfileMgr mgr = (ITfInputProcessorProfileMgr)Activator.CreateInstance(
+        Type.GetTypeFromCLSID(new Guid("33C53A50-F456-4884-B049-85FD643ECFED")));
+    // TF_PROFILETYPE_INPUTPROCESSOR, TF_IPPMF_FORPROCESS
+    int hr = mgr.ActivateProfile(1, langid, ref clsid, ref profile, IntPtr.Zero, 0x10000000);
+    sb.AppendFormat("ActivateProfile hr=0x{0:X8}; ", hr);
+    Guid keyboard = new Guid("34745C63-B2F0-4784-8B67-5E12C8701A31");  // GUID_TFCAT_TIP_KEYBOARD
+    PROFILE p;
+    hr = mgr.GetActiveProfile(ref keyboard, out p);
+    sb.AppendFormat("GetActiveProfile hr=0x{0:X8} type={1} langid=0x{2:X4} clsid={3:B} hkl=0x{4:X8} " +
+                    "hklSubstitute=0x{5:X8} flags=0x{6:X}; ",
+                    hr, p.dwProfileType, p.langid, p.clsid, p.hkl.ToInt64(), p.hklSubstitute.ToInt64(), p.dwFlags);
+    sb.AppendFormat("thread HKL after 0x{0:X8}", GetKeyboardLayout(0).ToInt64());
+    tm.Deactivate();
+    return sb.ToString();
+  }
+}
+'@
+    $result.report = [KaokeSmokeProbe]::Run([guid]'{BCE10CA4-3B61-4005-93F9-B6C972C7C62E}', [uint16]0x0454,
+                                            [guid]'{3B20938B-F624-47A1-B56B-490C9ADEAEB4}')
+  } catch {
+    $result.error = "$_"
+  }
+  $tmp = "$ProbeResultFile.tmp"
+  [IO.File]::WriteAllText($tmp, (ConvertTo-Json $result -Compress))
+  Move-Item -Force $tmp $ProbeResultFile
   exit 0
 }
 
@@ -462,7 +542,7 @@ function Test-NotInstalled([string] $What) {
   }
 }
 
-function Test-Substitute {
+function Test-Substitute([string] $Who) {
   # 1) TSF itself.
   $hkl = [int64]0
   $hr = 0
@@ -481,16 +561,24 @@ function Test-Substitute {
     Write-Info 'ITfInputProcessorProfileMgr::GetProfile' ('hr=0x{0:X8} langid=0x{1:X4} hklSubstitute=0x{2:X8} dwFlags=0x{3:X} (1 active, 2 enabled) dwCaps=0x{4:X}' -f $hr2, $p.langid, $sub, $p.dwFlags, $p.dwCaps)
     Assert-That ($hr2 -eq 0) 'TSF knows the Lao profile (GetProfile)' ('hr=0x{0:X8}' -f $hr2)
     if ($hr2 -eq 0) {
-      Assert-That (($p.dwFlags -band 2) -ne 0) 'profile enabled (TF_IPP_FLAG_ENABLED)' ('dwFlags=0x{0:X}' -f $p.dwFlags)
-      if ($null -eq $apiValue) { $apiValue = $sub }
-      Assert-That ($sub -eq $UsHkl) 'substitute layout (GetProfile hklSubstitute)' ('0x{0:X8}, expected 0x{1:X8}' -f $sub, $UsHkl)
+      # Enabled is per user (the language list, HKCU). The installer adds it
+      # only for the desktop user; after a SYSTEM install the user's
+      # KaokeServer.exe adds it at sign-in (docs/identity.md).
+      if ($Who -eq 'admin' -and $script:Account -eq 0) {
+        Assert-That (($p.dwFlags -band 2) -ne 0) 'profile enabled for the desktop user (TF_IPP_FLAG_ENABLED)' ('dwFlags=0x{0:X}' -f $p.dwFlags)
+      } else {
+        Write-Info "profile enabled for $env:USERNAME" ('dwFlags=0x{0:X} (not expected yet: no desktop-user install)' -f $p.dwFlags)
+      }
+      # Seen on the Server 2022 and Windows 11 ARM64 runners: GetProfile
+      # reports no substitute (0) while GetSubstituteKeyboardLayout and the
+      # registry give 0x04090409. Information only; the activation probe and
+      # manual test section 3 (FIELD-1) show what typing uses.
+      Write-Info 'GetProfile hklSubstitute (information only)' ('0x{0:X8}' -f $sub)
     }
   } catch {
     Write-Info 'GetProfile' "could not call: $_"
   }
-  if ($null -ne $apiValue) {
-    Assert-That ($apiValue -eq $UsHkl) 'substitute layout (TSF API)' ('0x{0:X8}, expected 0x{1:X8} (US)' -f $apiValue, $UsHkl)
-  }
+  Assert-That ($hr -eq 0 -and $apiValue -eq $UsHkl) 'substitute layout (GetSubstituteKeyboardLayout)' $(if ($null -ne $apiValue) { 'hr=0x{0:X8} 0x{1:X8}, expected 0x{2:X8} (US)' -f $hr, $apiValue, $UsHkl } else { 'could not call' })
 
   # 2) Where TSF keeps it: a value under the profile key.
   $regValue = $null
@@ -515,9 +603,27 @@ function Test-Substitute {
       } finally { $k.Close() }
     } finally { $base.Close() }
   }
-  if ($null -eq $regValue) { Write-Info 'registry substitute value' "no value named *Substitut* under HKLM\$ProfilePath (64-bit view); see the registry dump" }
-  if ($null -eq $apiValue -and $null -eq $regValue) {
-    Assert-That $false 'substitute layout' 'neither TSF nor the registry gives a substitute layout'
+  # TSF keeps it as SubstituteLayout (REG_SZ "0x04090409") under the profile.
+  Assert-That ($null -ne $regValue) 'registry SubstituteLayout present (view 64)' "HKLM\$ProfilePath"
+}
+
+# Information only (never fails the job): activate the profile in a child
+# process and report the thread's keyboard layout and TSF's active profile.
+function Invoke-ActivationProbe {
+  $file = Join-Path $LogDir "probe-$([guid]::NewGuid().ToString('N')).json"
+  $ps = Join-Path $Windir 'System32\WindowsPowerShell\v1.0\powershell.exe'
+  try {
+    $code = Invoke-Program $ps "-NoProfile -NonInteractive -STA -ExecutionPolicy Bypass -File `"$PSCommandPath`" -ProbeResultFile `"$file`"" 120
+    if (Test-Path $file) {
+      $r = Get-Content -Raw $file | ConvertFrom-Json
+      Remove-Item -Force $file
+      if ($r.error) { Write-Info 'activation probe (information only)' "error: $($r.error)" }
+      else { Write-Info 'activation probe (information only)' "$($r.report)" }
+    } else {
+      Write-Info 'activation probe (information only)' "no result (exit $code)"
+    }
+  } catch {
+    Write-Info 'activation probe (information only)' "$_"
   }
 }
 
@@ -568,7 +674,8 @@ function Test-Installed([string] $Who, [int] $ExitCode, [string] $InstallIdBefor
   Write-Info 'TIP key (view 32)' "$(Test-HklmKey '32' $TipPath)"
   $enable = Get-HklmValue '64' $ProfilePath 'Enable'
   if ($null -ne $enable) { Write-Info 'profile Enable value' "$enable" }
-  Test-Substitute
+  Test-Substitute $Who
+  if ($Who -eq 'admin') { Invoke-ActivationProbe }
 
   $views = @('64')
   if ($Is64BitOs) { $views += '32' }

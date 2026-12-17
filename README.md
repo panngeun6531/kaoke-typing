@@ -103,7 +103,7 @@ In letter mode, the codes below are typed after the `` ` `` key.
 | ຫຼ | `` `l `` |
 | ຫວ | `` `v `` |
 
-**Vowels** (the code is how the vowel sounds when you type whole words; no `` ` ``)
+**Vowels** (the code is how the vowel sounds when you type whole words; no `` ` ``. To type a single vowel sign in letter mode, use `` ` `` + code: see Vowel signs below.)
 
 | Form | Code | Example |
 | --- | --- | --- |
@@ -145,41 +145,41 @@ In letter mode, the codes below are typed after the `` ` `` key.
 
 | Letter | Type |
 | --- | --- |
-| ະ | `` `a `` |
-| ັ | `` `a `` |
-| າ | `` `a `` |
-| ິ | `` `i `` |
-| ີ | `` `i `` |
-| ຶ | `` `ue `` |
-| ື | `` `ue `` |
-| ຸ | `` `u `` |
-| ູ | `` `u `` |
-| ົ | `` `o `` |
-| ໍ | `` `o `` |
-| ໂ | `` `o `` |
-| ເ | `` `e `` |
-| ແ | `` `ae `` |
-| ໄ | `` `ai `` |
-| ໃ | `` `ai `` |
-| ຳ | `` `am `` |
-| ຽ | `` `ia `` |
+| ◌ະ | `` `a `` |
+| ◌ັ | `` `a `` |
+| ◌າ | `` `a `` |
+| ◌ິ | `` `i `` |
+| ◌ີ | `` `i `` |
+| ◌ຶ | `` `ue `` |
+| ◌ື | `` `ue `` |
+| ◌ຸ | `` `u `` |
+| ◌ູ | `` `u `` |
+| ◌ົ | `` `o `` |
+| ◌ໍ | `` `o `` |
+| ໂ◌ | `` `o `` |
+| ເ◌ | `` `e `` |
+| ແ◌ | `` `ae `` |
+| ໄ◌ | `` `ai `` |
+| ໃ◌ | `` `ai `` |
+| ◌ຳ | `` `am `` |
+| ◌ຽ | `` `ia `` |
 
 **Tone marks**
 
 | Letter | Type |
 | --- | --- |
-| ່ | `` `ek ``, `` `mai `` |
-| ້ | `` `tho ``, `` `mai `` |
-| ໊ | `` `ti ``, `` `mai `` |
-| ໋ | `` `jat ``, `` `mai `` |
+| ◌່ | `` `ek ``, `` `mai `` |
+| ◌້ | `` `tho ``, `` `mai `` |
+| ◌໊ | `` `ti ``, `` `mai `` |
+| ◌໋ | `` `jat ``, `` `mai `` |
 
 **Other signs**
 
 | Letter | Type |
 | --- | --- |
-| ໌ | `` `karan `` |
-| ໆ | `` `yamok `` |
-| ຼ | `` `lo `` |
+| ◌໌ | `` `karan `` |
+| ◌ໆ | `` `yamok `` |
+| ◌ຼ | `` `lo `` |
 
 **Lao digits**
 
@@ -271,7 +271,7 @@ licences are in [installer/third_party](installer/third_party).
 4. ກົດ **Shift** ເພື່ອປ່ຽນໄປພິມຕົວອັກສອນອັງກິດ (**ABC**). ກົດ **Shift** ອີກເທື່ອໜຶ່ງເພື່ອກັບມາພິມລາວ.
 
 **ພິມຕົວອັກສອນດ່ຽວ.** ກົດ `` ` `` (ປຸ່ມຢູ່ເບື້ອງຊ້າຍຂອງເລກ 1) ແລ້ວພິມສຽງ ເຊັ່ນ `` `kh `` → ຂ ຄ.
-ຕາຕະລາງເຕັມຢູ່ທີ່ Start menu → Kaoke Typing ແລະ ຢູ່ໃນຕາຕະລາງຂ້າງເທິງ.
+ຕາຕະລາງເຕັມຢູ່ທີ່ Start menu → Kaoke Typing ແລະ ຢູ່ໃນຕາຕະລາງໃນພາກພາສາອັງກິດ "How to use it".
 
 **ການຮຽນຮູ້.** ໂປຣແກຣມຈື່ຄຳທີ່ທ່ານເລືອກ. ຄຳທີ່ທ່ານເລືອກເລື້ອຍໆ ຈະຂຶ້ນມາກ່ອນ.
 ຂໍ້ມູນນີ້ຢູ່ໃນຄອມພິວເຕີຂອງທ່ານເທົ່ານັ້ນ (`%AppData%\KaokeTyping`).

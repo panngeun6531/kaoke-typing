@@ -174,6 +174,16 @@ def _typed(l: Letter) -> list[str]:
     return ["`" + c for c in l.codes]
 
 
+_LEADING = "ເແໂໄໃ"  # written before the consonant
+
+
+def _shown(l: Letter) -> str:
+    """The character as displayed: marks and vowel signs sit on a dotted circle."""
+    if l.group not in ("vowel_sign", "tone", "sign"):
+        return l.char
+    return l.char + DOT if l.char in _LEADING else DOT + l.char
+
+
 def _example(v: VowelForm) -> str:
     return f"{v.example} ({romanize_word(v.example).replace(' ', '')})"
 
@@ -183,11 +193,11 @@ _SECTIONS = (
     ("ພະຍັນຊະນະ", "Consonants", "named", ("consonant",)),
     ("ພະຍັນຊະນະປະສົມ", "Combined consonants", "plain", ("combined",)),
     ("ສະຫຼະ", "Vowels", "vowels", ()),
-    ("ວັນນະຍຸດ ແລະ ເຄື່ອງໝາຍ", "Tone marks and signs", "plain", ("vowel_sign", "tone", "sign")),
+    ("ວັນນະຍຸດ ແລະ ເຄື່ອງໝາຍ", "Tone marks and signs", "plain", ("tone", "sign")),
     ("ເລກລາວ", "Lao digits", "plain", ("digit",)),
 )
 _SIGN_TITLES = {  # sub-headings inside "Tone marks and signs"
-    "vowel_sign": ("ເຄື່ອງໝາຍສະຫຼະ", "Vowel signs"),
+    "vowel_sign": ("ເຄື່ອງໝາຍສະຫຼະ", "Vowel signs"),  # shown inside Vowels
     "tone": ("ວັນນະຍຸດ", "Tone marks"),
     "sign": ("ເຄື່ອງໝາຍອື່ນ", "Other signs"),
 }
@@ -211,7 +221,7 @@ def render_html() -> str:
 
     def letters_table(letters: list[Letter], named: bool) -> str:
         head = ["ຕົວອັກສອນ / Letter"] + (["ຊື່ / Name"] if named else []) + ["ພິມ / Type"]
-        rows = [[f'<td class="ch">{e(l.char)}</td>'] + ([f"<td>{e(l.name)}</td>"] if named else [])
+        rows = [[f'<td class="ch">{e(_shown(l))}</td>'] + ([f"<td>{e(l.name)}</td>"] if named else [])
                 + [codes_cell(l)] for l in letters]
         return table(head, rows)
 
@@ -221,11 +231,15 @@ def render_html() -> str:
         if kind == "vowels":
             parts.append(
                 "<p class=\"note\">The code here is how the vowel sounds when you type whole words "
-                "(no backtick).</p>")
+                "(no backtick). To type a single vowel sign in letter mode, use <code>`</code> + code "
+                "(see the Vowel signs table below).</p>")
             parts.append(table(
                 ["ຮູບ / Form", "ລະຫັດໃນຄຳ / Code in words", "ຕົວຢ່າງ / Example"],
                 [[f'<td class="ch">{e(v.form)}</td>', f'<td class="code"><code>{e(v.code)}</code></td>',
                   f"<td>{e(_example(v))}</td>"] for v in VOWEL_FORMS]))
+            lao_t, eng_t = _SIGN_TITLES["vowel_sign"]
+            parts.append(f"<h3>{e(lao_t)} <small>{e(eng_t)}</small></h3>")
+            parts.append(letters_table(_letters_in("vowel_sign"), False))
         elif len(groups) == 1:
             parts.append(letters_table(_letters_in(groups[0]), kind == "named"))
         else:
@@ -273,13 +287,14 @@ def render_markdown() -> str:
         out = [f"**{label}**", "", head, sep]
         for l in letters:
             codes = ", ".join(f"`` {c} ``" for c in _typed(l))
-            out.append(f"| {l.char} |" + (f" {l.name} |" if named else "") + f" {codes} |")
+            out.append(f"| {_shown(l)} |" + (f" {l.name} |" if named else "") + f" {codes} |")
         return out + [""]
 
     out = ["In letter mode, the codes below are typed after the `` ` `` key.", ""]
     out += letters_md("Consonants", _letters_in("consonant"), True)
     out += letters_md("Combined consonants", _letters_in("combined"), False)
-    out += ["**Vowels** (the code is how the vowel sounds when you type whole words; no `` ` ``)", "",
+    out += ["**Vowels** (the code is how the vowel sounds when you type whole words; no `` ` ``."
+            " To type a single vowel sign in letter mode, use `` ` `` + code: see Vowel signs below.)", "",
             "| Form | Code | Example |", "| --- | --- | --- |"]
     out += [f"| {v.form} | `{v.code}` | {_example(v)} |" for v in VOWEL_FORMS] + [""]
     out += letters_md("Vowel signs", _letters_in("vowel_sign"), False)

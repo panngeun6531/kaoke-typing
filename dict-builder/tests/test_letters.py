@@ -68,3 +68,11 @@ def test_page_is_offline_and_complete():
 
 def test_readme_block_is_generated():
     assert letters.main(["--check"]) == 0   # also covers KaokeTable.html and README block
+
+
+def test_marks_are_shown_on_a_dotted_circle():
+    html = render_html()
+    for shown in ("◌ັ", "◌່", "◌໌", "◌ຼ", "◌ະ", "◌າ", "ເ◌", "ແ◌", "ໂ◌", "ໄ◌", "ໃ◌", "◌ຳ", "◌ຽ"):
+        assert shown in html, shown
+    assert letters.DICT_VERSION and "◌ກ" not in html and "◌໐" not in html
+    assert html.index("Vowel signs") < html.index("Tone marks")

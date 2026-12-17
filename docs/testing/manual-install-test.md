@@ -3,7 +3,14 @@
 รายการนี้ใช้ตรวจตัวติดตั้งที่ CI สร้าง (`.github/workflows/build-installer.yml`)
 บนเครื่องจริงหรือ VM ก่อนปล่อยเวอร์ชัน ทำครบทุกข้อบน **Windows 10** และ **Windows 11**
 (x64 ทั้งคู่; ถ้ามีเครื่อง Windows 11 ARM64 หรือ Windows 10 32 บิต ให้ทำข้อ 1–3 เพิ่ม)
-แล้วกรอกตารางผลท้ายไฟล์ลงใน PR
+แล้วกรอกตารางผลท้ายไฟล์ลงใน PR และกรอกไฟล์ sign-off `docs/release/signoff/v<a.b.c>.md`
+(คัดลอกจาก `docs/release/signoff/TEMPLATE.md`) job `release` จะไม่ปล่อยเวอร์ชันถ้าไม่มีไฟล์นี้ (O1)
+
+**CI ตรวจบางข้อให้ด้วย:** job `install-smoke` ใน `.github/workflows/build-installer.yml`
+(`tools/ci_install_smoke.ps1`) ติดตั้ง/อัปเกรด/ถอนแบบเงียบบน runner Windows Server 2022 x64 และ
+Windows 11 ARM64 ทุก build ทั้งในฐานะ admin ของ runner และในฐานะ SYSTEM (scheduled task) ข้อที่มีป้าย
+*(also covered by CI job `install-smoke`)* คือข้อที่ CI ตรวจเหมือนกัน **แต่ยังต้องทำด้วยมือ** เพราะ
+runner ไม่ใช่เดสก์ท็อปจริง: ไม่มีคนพิมพ์ ไม่มีแอป Store ไม่มี Weasel และไม่ใช่ Windows 10/11 รุ่นผู้ใช้บนเครื่องจริง
 
 ควรใช้ VM ที่ทำ snapshot ไว้ก่อนเริ่ม เพราะต้องติดตั้งและถอนหลายรอบ หัวข้อ 4
 ต้องมี Weasel ตัวจริงติดตั้งอยู่ หัวข้อ 9 ต้องมีบัญชีผู้ใช้ local บัญชีที่สอง
@@ -48,7 +55,7 @@ Test-Path 'HKLM:\SOFTWARE\Microsoft\CTF\TIP\{BCE10CA4-3B61-4005-93F9-B6C972C7C62
 - [ ] ดาวน์โหลด artifact `kaoke-typing-installer` จากรอบ CI ที่เขียว (หรือจาก Release)
   แตก zip จะได้ `kaoke-typing-<version>-installer.exe` และ `SHA256SUMS`
 - [ ] ตรวจ SHA-256: `(Get-FileHash kaoke-typing-*-installer.exe).Hash.ToLower()`
-  ต้องตรงกับบรรทัดใน `SHA256SUMS`
+  ต้องตรงกับบรรทัดใน `SHA256SUMS` *(also covered by CI job `install-smoke`)*
 - [ ] คลิกขวาที่ไฟล์ → Properties → Details: Product name = Kaoke Typing, version ตรงกับชื่อไฟล์
 
 ## 1. คำเตือน SmartScreen
@@ -84,15 +91,19 @@ Test-Path 'HKLM:\SOFTWARE\Microsoft\CTF\TIP\{BCE10CA4-3B61-4005-93F9-B6C972C7C62
 - [ ] `Get-WinUserLanguageList` มี `LanguageTag : lo` และ `InputMethodTips` มี
   `0454:{BCE10CA4-3B61-4005-93F9-B6C972C7C62E}{3B20938B-F624-47A1-B56B-490C9ADEAEB4}`
 - [ ] `HKCU\Control Panel\International\User Profile\lo` มีค่าชื่อ
-  `0454:{BCE10CA4-3B61-4005-93F9-B6C972C7C62E}{3B20938B-F624-47A1-B56B-490C9ADEAEB4}`
+  `0454:{BCE10CA4-3B61-4005-93F9-B6C972C7C62E}{3B20938B-F624-47A1-B56B-490C9ADEAEB4}` *(also covered by CI job `install-smoke`)*
 - [ ] Settings → Time & language → Language & region: ลาว มีแป้น Kaoke Typing
 - [ ] ไฟล์ใน `C:\Program Files\KaokeTyping`: `KaokeServer.exe`, `KaokeDeployer.exe`,
   `KaokeSetup.exe`, `rime.dll`, `WinSparkle.dll`, `kaoke*.dll`, `uninstall.exe`, `data\`
-  และ **ไม่มี** `*.ime`, `curl.exe`, `7z.exe`, `rime-install.bat`, `data\opencc`, `data\preview`
+  และ **ไม่มี** `*.ime`, `curl.exe`, `7z.exe`, `rime-install.bat`, `data\opencc`, `data\preview` *(also covered by CI job `install-smoke`)*
 - [ ] DLL ในโฟลเดอร์ระบบ: Windows x64 มี `System32\kaoke.dll` (ตัว x64) และ
   `SysWOW64\kaoke.dll` (ตัว x86); Windows ARM64 มี `System32\kaoke.dll` (ตัว redirect ARM64X),
   `System32\kaokex64.dll`, `System32\kaokeARM64.dll` และ `SysArm32\kaoke.dll` (ถ้า Windows
-  ยังรองรับ ARM32); Windows 32 บิตมีแค่ `System32\kaoke.dll`
+  ยังรองรับ ARM32); Windows 32 บิตมีแค่ `System32\kaoke.dll` *(also covered by CI job `install-smoke`)*
+- [ ] TSF: `HKLM\SOFTWARE\Microsoft\CTF\TIP\{BCE10CA4-…}\LanguageProfile\0x00000454\{3B20938B-…}`
+  มีค่า `SubstituteLayout` = `0x04090409` (แป้น US, FIELD-1) และ
+  `HKLM\SOFTWARE\Classes\CLSID\{BCE10CA4-…}\InprocServer32` (และ `WOW6432Node`) ชี้ไปที่ไฟล์ที่มีอยู่จริง *(also covered by CI job `install-smoke`)*
+  (CI ตรวจแค่ว่าลงทะเบียน substitute ไว้ การพิมพ์จริงตามข้อ 3 ยังต้องทำด้วยมือ)
 - [ ] `%AppData%\KaokeTyping` ถูกสร้าง มี `build\lao_karaoke.prism.bin` (deploy สำเร็จ)
 - [ ] Update check อัตโนมัติปิดอยู่: `HKCU\Software\KaokeTyping\Updates` ไม่มี
   `CheckForUpdates` = 1 และไม่มีหน้าต่าง "check for updates automatically?"
@@ -154,12 +165,13 @@ Test-Path 'HKLM:\SOFTWARE\Microsoft\CTF\TIP\{BCE10CA4-3B61-4005-93F9-B6C972C7C62
 - [ ] จดรายการไฟล์และเวลาแก้ไขใน `%AppData%\KaokeTyping` (โดยเฉพาะ `lao_karaoke.userdb`)
 - [ ] จดผล `Get-WinUserLanguageList` (ลำดับภาษา) และค่า `InstallId` ก่อนอัปเกรด
 - [ ] ติดตั้งรุ่นใหม่ทับ (ขณะ KaokeServer กำลังทำงาน) ติดตั้งเสร็จโดยไม่มี error
-  (อาจขอ restart เพราะ DLL เก่ายังถูกโหลด ตอบตามที่ต้องการ)
+  ขอ restart **เฉพาะเมื่อ** มีโปรแกรมโหลด `kaoke.dll` อยู่ (มี `kaoke*.dll.old.*` ใน `System32`/`SysWOW64`)
+  ถ้าไม่มีโปรแกรมใดใช้ Kaoke อยู่ต้องไม่ขอ restart (I5) ตอบตามที่ต้องการ
 - [ ] ระหว่างอัปเกรด **ไม่มี** หน้าต่างเลือกโฟลเดอร์ของ KaokeSetup และไม่มีกล่อง
   "Installation completed" (อัปเกรดใช้ `KaokeSetup.exe /s` ไม่ถอน `/u` ก่อน)
 - [ ] `%AppData%\KaokeTyping` ยังอยู่ครบ และ **คำที่เรียนรู้ยังขึ้นเป็นตัวแรก**
 - [ ] Kaoke ยังอยู่ใน Win+Space และ `Get-WinUserLanguageList` **ลำดับภาษาไม่เปลี่ยน**
-  (ไม่ถูกถอนออกแล้วใส่ใหม่) และ `InstallId` เท่าเดิม
+  (ไม่ถูกถอนออกแล้วใส่ใหม่) และ `InstallId` เท่าเดิม (`InstallId` เท่าเดิม: *(also covered by CI job `install-smoke`)*)
 - [ ] หลัง restart (ถ้าขอ): `C:\Windows\System32\kaoke.dll` เป็นรุ่นใหม่ (Properties → Details)
   และไม่มีไฟล์ `kaoke.dll.old.*` ค้าง
 - [ ] พิมพ์ตามข้อ 3 (FIELD-1) ได้หลังอัปเกรด
@@ -176,15 +188,16 @@ $p = Start-Process .\kaoke-typing-<version>-installer.exe -ArgumentList '/S' -Ve
 $p.ExitCode   # ต้องเป็น 0
 ```
 
-- [ ] exit code = 0 (ติดตั้งแบบเงียบทับของเดิม = อัปเกรด ต้องได้ **3010** แปลว่าติดตั้งสำเร็จแต่
-  ต้อง restart เพื่อแทน DLL ที่ถูกโหลดอยู่)
+- [ ] exit code = 0 (ติดตั้งแบบเงียบทับของเดิม = อัปเกรด ได้ **0** ถ้าไม่มีโปรแกรมใดโหลด `kaoke.dll`
+  อยู่ และได้ **3010** (ติดตั้งสำเร็จแต่ต้อง restart เพื่อแทน DLL ที่ถูกโหลดอยู่) เฉพาะเมื่อมี เช่น
+  เปิด Notepad ที่เลือก Kaoke ค้างไว้ระหว่างอัปเกรด, I5) *(also covered by CI job `install-smoke`)*
 - [ ] **ไม่มีหน้าต่างใดค้างหรือเด้งขึ้น** ระหว่างและหลังติดตั้ง (ไม่มีกล่องของ KaokeSetup,
   ไม่มี message box, ไม่มีหน้าต่าง WinSparkle จาก placeholder key)
 - [ ] `Get-Process KaokeServer` เจอ, Win+Space เห็น ລາວ / Kaoke Typing, พิมพ์ `sabaidi` ได้
 - [ ] ค่าใน `Get-WinUserLanguageList` และ `User Profile\lo` เหมือนข้อ 2
 - [ ] ถอนแบบเงียบ: `Start-Process 'C:\Program Files\KaokeTyping\uninstall.exe' -ArgumentList '/S' -Wait`
   (uninstaller ของ NSIS คัดลอกตัวเองไป %TEMP% แล้วคืนค่าทันที รอสัก 10 วินาทีก่อนตรวจ)
-  แล้วตรวจตามข้อ 7
+  แล้วตรวจตามข้อ 7 *(also covered by CI job `install-smoke`)*
 
 ## 7. ถอนการติดตั้งขณะใช้งาน (Review Focus 5)
 
@@ -194,11 +207,11 @@ $p.ExitCode   # ต้องเป็น 0
 - [ ] `Get-Process KaokeServer` ไม่เจอ และไม่ถูกเปิดขึ้นใหม่หลังสลับแอปไปมา
 - [ ] `Get-Service KaokeTypingInputService` ไม่เจอ
 - [ ] Win+Space ไม่มี Kaoke Typing อีก (ถ้าต้องปิด Notepad หรือ sign out ก่อน ให้จดไว้)
-- [ ] `HKCU\Control Panel\International\User Profile\lo` ไม่มีค่า `0454:{BCE10CA4-…}{3B20938B-…}`
+- [ ] `HKCU\Control Panel\International\User Profile\lo` ไม่มีค่า `0454:{BCE10CA4-…}{3B20938B-…}` *(also covered by CI job `install-smoke`)*
 - [ ] **จดผล:** `Get-WinUserLanguageList` หลังถอนยังมี `lo` (ລາວ) ค้างอยู่หรือไม่
   ถ้ามี `InputMethodTips` ว่างหรือเหลือแป้นอื่น
 - [ ] `Test-Path 'HKLM:\SOFTWARE\Microsoft\CTF\TIP\{BCE10CA4-3B61-4005-93F9-B6C972C7C62E}'` = False
-- [ ] **FIELD-3: ไม่มี registration ค้าง** (รันใน PowerShell ธรรมดา อ่านอย่างเดียว) ทุกบรรทัดต้องเป็น `False`:
+- [ ] **FIELD-3: ไม่มี registration ค้าง** (รันใน PowerShell ธรรมดา อ่านอย่างเดียว) ทุกบรรทัดต้องเป็น `False` *(also covered by CI job `install-smoke`)*:
 
   ```powershell
   $g = '{BCE10CA4-3B61-4005-93F9-B6C972C7C62E}'
@@ -209,6 +222,7 @@ $p.ExitCode   # ต้องเป็น 0
   ```
 
 - [ ] **FIELD-3: ไม่มีไฟล์ค้าง** หลัง restart (ถ้าถอนขอ restart) คำสั่งนี้ต้องไม่แสดงอะไรเลย
+  (CI ตรวจก่อน restart: ไฟล์ที่เหลือต้องอยู่ใน `PendingFileRenameOperations` และ exit code ต้องเป็น 3010) *(also covered by CI job `install-smoke`)*
   (รวม `kaoke.dll.old.0`, `.old.1`, … จากการติดตั้งหรืออัปเกรดครั้งก่อน):
   `Get-ChildItem C:\Windows\System32\kaoke*.dll*, C:\Windows\SysWOW64\kaoke*.dll* -Force -ErrorAction SilentlyContinue`
   ถ้ายังไม่ได้ restart แล้วเห็น `.old.N` ให้จดไว้ แล้วตรวจซ้ำหลัง restart (ไฟล์ที่ยังถูกโหลดอยู่จะถูกลบตอน restart)
@@ -216,10 +230,10 @@ $p.ExitCode   # ต้องเป็น 0
   ถ้าเป็น `WARNING: KaokeSetup.exe /u exit code: …` ให้จดตัวเลข แล้วยังต้องตรวจ 2 ข้อบนว่าผ่าน
   (KaokeSetup ลบ key ของเราเองแล้วถึงแม้ regsvr32 /u จะล้มเหลว)
 - [ ] `HKLM\SOFTWARE\KaokeTyping`, `HKCU\Software\KaokeTyping`, Uninstall key `KaokeTyping`
-  และค่า `KaokeServer` ใน `HKLM\...\CurrentVersion\Run` ถูกลบ
-- [ ] `C:\Program Files\KaokeTyping` ถูกลบ (หรือหายไปหลัง restart)
-- [ ] `C:\Windows\System32\kaoke*.dll` ถูกลบ (หรือหายไปหลัง restart)
-- [ ] `%AppData%\KaokeTyping` **ยังอยู่** (ข้อมูลผู้ใช้ไม่ถูกลบ)
+  และค่า `KaokeServer` ใน `HKLM\...\CurrentVersion\Run` ถูกลบ *(also covered by CI job `install-smoke`)*
+- [ ] `C:\Program Files\KaokeTyping` ถูกลบ (หรือหายไปหลัง restart) *(also covered by CI job `install-smoke`)*
+- [ ] `C:\Windows\System32\kaoke*.dll` ถูกลบ (หรือหายไปหลัง restart) *(also covered by CI job `install-smoke`)*
+- [ ] `%AppData%\KaokeTyping` **ยังอยู่** (ข้อมูลผู้ใช้ไม่ถูกลบ) *(also covered by CI job `install-smoke`)*
 - [ ] หลัง restart: ไม่มี KaokeServer เริ่มเอง และไม่มีหน้าต่าง error ใด ๆ
 
 ## 8. แอป UWP/Store และแอปสิทธิ์ต่ำยังพิมพ์ได้ (Task 8)
@@ -407,17 +421,19 @@ psexec -accepteula -s C:\path\kaoke-typing-<version>-installer.exe /S
 $LASTEXITCODE   # ต้องเป็น 0
 ```
 
-- [ ] exit code = 0 ไม่มีหน้าต่างใดเด้ง
+- [ ] exit code = 0 ไม่มีหน้าต่างใดเด้ง *(also covered by CI job `install-smoke`)*
 - [ ] **ไม่มี** `KaokeServer.exe` ที่ User name = SYSTEM (ตัวติดตั้งไม่เริ่ม server เมื่อไม่มีผู้ใช้หน้าจอ
   และ KaokeServer ปฏิเสธการทำงานเป็น SYSTEM)
 - [ ] ใน session ของ U: เลือก Kaoke Typing (ถ้ายังไม่มีใน Win+Space ให้ sign out / sign in ก่อน)
   แล้วพิมพ์ใน Notepad: KaokeServer ของ U เริ่มเอง (Run key หรือ `start_service.bat`),
   User name = U, Elevated = No และพิมพ์ตามข้อ 3 ได้
 - [ ] หลัง sign in ใหม่ `Get-WinUserLanguageList` ของ U มี Kaoke และมี `LanguageListInstallId`
-- [ ] `C:\Windows\System32\config\systemprofile\AppData\Roaming\KaokeTyping` ไม่มี
+- [ ] `C:\Windows\System32\config\systemprofile\AppData\Roaming\KaokeTyping` ไม่มี *(also covered by CI job `install-smoke`)*
 - [ ] ทำซ้ำด้วย `psexec -s -i <session ของ U> ...installer.exe /S` (SYSTEM แต่อยู่ใน session ของ U):
   ผลต้องเหมือนกัน (ไม่มี KaokeServer ของ SYSTEM)
-- [ ] อัปเกรดแบบเงียบเป็น SYSTEM ทับของเดิม: exit code = **3010**
+- [ ] อัปเกรดแบบเงียบเป็น SYSTEM ทับของเดิม: exit code = **0** (หรือ **3010** เฉพาะเมื่อมีโปรแกรมโหลด
+  `kaoke.dll` อยู่ เช่น U เปิด Notepad ที่เลือก Kaoke ไว้, I5) *(also covered by CI job `install-smoke`)*
+- [ ] ถอนแบบเงียบเป็น SYSTEM (`psexec -s ... uninstall.exe /S`): ตรวจตามข้อ 7 *(also covered by CI job `install-smoke`)*
 
 **C. ผู้ใช้ลบ Kaoke ออกจากรายการภาษาเอง:** หลังข้อ A ใน session ของ U ลบ Kaoke ออก
 (Settings → Language → ລາວ → Keyboards → Remove) แล้ว sign out / sign in
@@ -569,7 +585,7 @@ Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting\Local
 | 3 ฟอนต์ Phetsarath OT | | | |
 | 4 อยู่ร่วมกับ Weasel, ถอนแล้ว Weasel และ `%AppData%\Rime` อยู่ครบ | | | |
 | 5 อัปเกรด: คำที่เรียนรู้อยู่, ไม่มีหน้าต่าง KaokeSetup, ลำดับภาษาไม่เปลี่ยน | | | |
-| 6 `/S` exit 0 (ทับของเดิม 3010) ไม่มีหน้าต่างค้าง | | | |
+| 6 `/S` exit 0 (ทับของเดิม 0, หรือ 3010 เมื่อ DLL ถูกใช้อยู่) ไม่มีหน้าต่างค้าง | | | |
 | 7 ถอนขณะใช้งาน: ไม่มี service/โปรเซส/รายการลาว | | | |
 | 7 lo-LA ค้างใน `Get-WinUserLanguageList` หรือไม่ | | | |
 | 7 FIELD-3: ไม่มี TIP/CLSID key (ทั้ง 2 view), ไม่มี `kaoke*.dll*` หลัง restart, `/u exit code: 0` | | | |

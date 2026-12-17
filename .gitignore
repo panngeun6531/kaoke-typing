@@ -11,3 +11,5 @@ librime/
 *.part
 .coverage
 .ruff_cache/
+installer/build/
+installer/archives/

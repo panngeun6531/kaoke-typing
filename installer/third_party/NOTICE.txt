@@ -1,0 +1,72 @@
+Third-party software in Kaoke Typing
+
+Kaoke Typing (GPL-3.0, see ..\LICENSE) is built on the following components.
+Their licence texts are in this folder. Versions are given as the upstream
+release or, for git submodules, the commit the pinned build used.
+
+- Weasel 0.17.4 (https://github.com/rime/weasel), GPL-3.0: the input method
+  front end Kaoke Typing is a fork of. Licence: ..\LICENSE (the same GPL-3.0 text).
+
+- librime 1.13.1 (https://github.com/rime/librime, tag 1.13.1 = commit
+  1c23358), BSD-3-Clause: rime.dll. Licence: librime-LICENSE.txt
+
+  rime.dll (the librime 1.13.1 release build Kaoke Typing ships) also
+  contains, statically linked:
+  - yaml-cpp (https://github.com/jbeder/yaml-cpp, commit f732014), MIT.
+    Licence: yaml-cpp-LICENSE.txt
+  - LevelDB (https://github.com/google/leveldb, commit 99b3c03),
+    BSD-3-Clause. Licence: leveldb-LICENSE.txt
+  - glog (https://github.com/google/glog, commit 7b134a5), BSD-3-Clause.
+    Licence: glog-COPYING.txt
+  - marisa-trie (https://github.com/rime/marisa-trie, commit 0d4e8ab),
+    dual-licensed BSD-2-Clause or LGPL-2.1-or-later; Kaoke Typing uses it
+    under BSD-2-Clause. Licence: marisa-trie-COPYING.txt
+  - OpenCC (https://github.com/BYVoid/OpenCC, commit e5d6c5f), Apache-2.0.
+    Licence: OpenCC-LICENSE.txt. OpenCC is built with RapidJSON 1.1.0 (MIT,
+    RapidJSON-license.txt; the components that file lists under other
+    licences are not part of the build as far as we can tell).
+  - darts-clone (Susumu Yata), BSD-style; used by librime (include/darts.h)
+    and by OpenCC. Licence: darts-clone-COPYING.txt (the copy in librime
+    1.13.1)
+  - Boost (see below)
+  - librime-lua (https://github.com/hchunhui/librime-lua, commit e3912a4),
+    BSD-3-Clause. Licence: librime-lua-LICENSE.txt
+  - Lua 5.4.7 (https://www.lua.org), MIT, built in by librime-lua.
+    Licence: Lua-LICENSE.txt (the text at the end of lua.h in Lua 5.4.7;
+    librime-lua builds the Lua sources from its "thirdparty" branch, which
+    we did not inspect line by line)
+  - librime-predict (https://github.com/rime/librime-predict, commit
+    920bd41), BSD-3-Clause. Licence: librime-predict-LICENSE.txt
+  - librime-octagram (https://github.com/lotem/librime-octagram, commit
+    dfcc151), GPL-3.0. Licence: ..\LICENSE (the same GPL-3.0 text)
+  Uncertainty: this list comes from librime 1.13.1's deps/ submodules, the
+  release archive's version-info.txt (the three plugins) and the strings in
+  rime.dll (Lua 5.4.7). The release build may link small further pieces
+  (for example header-only utf8-cpp, Boost Software License) that are not
+  listed here.
+
+- rime-prelude (https://github.com/rime/rime-prelude), LGPL-3.0:
+  default.yaml, key_bindings.yaml, punctuation.yaml. Licence:
+  rime-prelude-LICENSE.txt (LGPL-3.0, which supplements the GPL-3.0 text in
+  ..\LICENSE)
+
+- Boost 1.84.0 (https://www.boost.org), Boost Software License 1.0:
+  statically linked into the Kaoke Typing programs (and into rime.dll).
+  Licence: Boost-LICENSE_1_0.txt
+
+- WinSparkle 0.9.4 (https://github.com/vslavik/winsparkle), MIT:
+  WinSparkle.dll (update checks). Licence: WinSparkle-COPYING.txt. The
+  WinSparkle 0.9.4 release DLL contains, statically linked:
+  - wxWidgets (https://www.wxwidgets.org, 3.2.10 at commit aa1a25e),
+    wxWindows Library Licence 3.1. Licence: wxWidgets-licence.txt
+  - Expat (https://libexpat.github.io), MIT. Licence:
+    WinSparkle-expat-COPYING.txt
+  - OpenSSL 1.0.2u's libcrypto (https://www.openssl.org), OpenSSL License
+    and original SSLeay License: "This product includes software developed
+    by the OpenSSL Project for use in the OpenSSL Toolkit
+    (http://www.openssl.org/)" and cryptographic software written by Eric
+    Young (eay@cryptsoft.com). Licence: OpenSSL-LICENSE.txt
+  - ed25519 (https://github.com/orlp/ed25519, commit 7fa6712), zlib
+    licence. Licence: ed25519-license.txt
+  (From WinSparkle v0.9.4's 3rdparty/ submodules and the strings in
+  WinSparkle.dll.)

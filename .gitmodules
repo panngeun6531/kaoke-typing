@@ -1,0 +1,4 @@
+[submodule "weasel"]
+	path = weasel
+	url = https://github.com/panngeun6531/kaoke-weasel.git
+	branch = kaoke

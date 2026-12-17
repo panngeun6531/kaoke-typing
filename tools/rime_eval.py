@@ -23,10 +23,8 @@ the prelude itself).
 from __future__ import annotations
 
 import argparse
-import hashlib
 import shutil
 import sys
-import urllib.request
 from collections import defaultdict
 from pathlib import Path
 
@@ -35,50 +33,26 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(REPO / "dict-builder" / "src"))
 
 from kaoke_dict.tsv_files import GoldenRow, load_golden  # noqa: E402
+from prelude import (  # noqa: E402,F401  (re-exported for callers and tests)
+    PRELUDE_BASE_URL,
+    PRELUDE_CACHE,
+    PRELUDE_FILES,
+    PRELUDE_SHA,
+    PRELUDE_SHA256,
+    check_prelude,
+    fetch_prelude,
+    make_default_yaml,
+)
 
-PRELUDE_SHA = "cdda3e9a58eb8e980004c69daecd7692df48c02b"  # rime/rime-prelude, pinned
-PRELUDE_BASE_URL = f"https://raw.githubusercontent.com/rime/rime-prelude/{PRELUDE_SHA}/"
-PRELUDE_FILES = ("default.yaml", "key_bindings.yaml", "punctuation.yaml")
-PRELUDE_SHA256 = {  # SHA-256 of each file at PRELUDE_SHA
-    "default.yaml": "dc8df4f766185579d1d8b0a68447fc823d422f5d6d6cce605305e1a5515678b9",
-    "key_bindings.yaml": "ee2476598b4cae89068b823868196eb07b5f72007a600814fe5804b39008b3ed",
-    "punctuation.yaml": "d6f89592149098f0a2d0ed3e5c83f49adb6226cdf1d967b0bc0d293f4e5c496a",
-}
-PRELUDE_CACHE = REPO / "rime-work" / "_cache" / PRELUDE_SHA[:12]
 HELPER_MIN_ROWS = 200
 WORK_MARKER = ".rime-eval-work"
 
 
-def _check_prelude(name: str, data: bytes) -> None:
-    expected = PRELUDE_SHA256[name]
-    actual = hashlib.sha256(data).hexdigest()
-    if actual != expected:
-        raise RuntimeError(f"rime-prelude {name}: SHA-256 mismatch, expected {expected}, got {actual}")
-
-
-def _fetch_prelude(name: str, cache_dir: Path) -> bytes:
-    """Return the pinned prelude file, verified against ``PRELUDE_SHA256``."""
-    cached = cache_dir / name
-    if cached.is_file():
-        data = cached.read_bytes()
-        try:
-            _check_prelude(name, data)
-        except RuntimeError:
-            cached.unlink()
-            raise
-        return data
-    with urllib.request.urlopen(PRELUDE_BASE_URL + name, timeout=60) as resp:
-        data = resp.read()
-    _check_prelude(name, data)  # never cache an unverified download
-    cache_dir.mkdir(parents=True, exist_ok=True)
-    cached.write_bytes(data)
-    return data
-
-
 def prepare_workdir(schema_dir: Path, work: Path, *, prelude_cache: Path = PRELUDE_CACHE) -> None:
-    """Copy schema/* and rime-prelude's default.yaml (LGPL-3.0) into ``work``.
+    """Copy schema/* and the rime-prelude files (LGPL-3.0) into ``work``.
 
-    ``default.yaml``'s own dependencies from rime-prelude are copied too.
+    ``default.yaml`` is the generated one (``make_default_yaml``), the same the
+    installer ships; the other prelude files are copied as they are.
     """
     work = Path(work)
     work.mkdir(parents=True, exist_ok=True)
@@ -88,7 +62,10 @@ def prepare_workdir(schema_dir: Path, work: Path, *, prelude_cache: Path = PRELU
         if src.is_file():
             shutil.copy2(src, work / src.name)
     for name in PRELUDE_FILES:
-        (work / name).write_bytes(_fetch_prelude(name, Path(prelude_cache)))
+        data = fetch_prelude(name, Path(prelude_cache))
+        if name == "default.yaml":
+            data = make_default_yaml(data.decode("utf-8")).encode("utf-8")
+        (work / name).write_bytes(data)
 
 
 def work_dir_problem(work: Path, schema_dir: Path) -> str | None:

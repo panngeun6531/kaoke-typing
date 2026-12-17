@@ -1,17 +1,189 @@
 # Kaoke Typing
 
-A romanized ("karaoke") Lao input method built on RIME: type Lao the way people
-write it in chat (`sabaidi`) and get Lao script (ສະບາຍດີ).
+[![CI](https://github.com/panngeun6531/kaoke-typing/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/panngeun6531/kaoke-typing/actions/workflows/ci.yml)
+[![Build installer](https://github.com/panngeun6531/kaoke-typing/actions/workflows/build-installer.yml/badge.svg?branch=main)](https://github.com/panngeun6531/kaoke-typing/actions/workflows/build-installer.yml)
 
-This repository holds the Lao dictionary builder, the RIME schema and their tests.
+Kaoke Typing is a Lao keyboard for Windows. Type Lao the way people write it in
+chat, with Latin letters (`sabaidi`), and get Lao script (ສະບາຍດີ).
 
-- Design spec: [docs/superpowers/specs/2026-12-14-lao-karaoke-ime-design.md](docs/superpowers/specs/2026-12-14-lao-karaoke-ime-design.md)
-- Plan 1 (dictionary and schema): [docs/superpowers/plans/2026-12-14-plan1-lao-dictionary-and-schema.md](docs/superpowers/plans/2026-12-14-plan1-lao-dictionary-and-schema.md)
-- Guide for the Lao helper filling the golden set: [docs/helpers/golden-guide.md](docs/helpers/golden-guide.md)
+[ພາສາລາວຢູ່ລຸ່ມນີ້ (Lao below)](#ພາສາລາວ) · [For developers](#for-developers)
 
-Try typing (needs `librime/`, see `tools/get_librime.ps1`):
+## Download
+
+- **Releases:** <https://github.com/panngeun6531/kaoke-typing/releases>. Download
+  `kaoke-typing-<version>-installer.exe`. There is no release yet.
+- **Test builds (for now):** open
+  [Actions → Build installer](https://github.com/panngeun6531/kaoke-typing/actions/workflows/build-installer.yml),
+  pick the newest green run on `main`, and download the artifact
+  `kaoke-typing-installer` (a zip; you must be signed in to GitHub). Test builds
+  are for testing only.
+
+Optional check: the zip and each release also contain `SHA256SUMS`. In
+PowerShell, `(Get-FileHash .\kaoke-typing-<version>-installer.exe).Hash.ToLower()`
+must print the same value.
+
+Kaoke Typing runs on Windows 10 and Windows 11 (64-bit). Windows 11 on ARM64
+installs, and CI checks that, but it has not been tested on real ARM64 hardware
+yet.
+
+## Install
+
+1. Run `kaoke-typing-<version>-installer.exe`.
+2. Windows may show a blue window, **"Windows protected your PC"**, because the
+   installer is not code-signed yet. Click **More info**, then **Run anyway**.
+   (Your browser may also ask first: choose **Keep**.)
+3. Windows asks for administrator permission: click **Yes**.
+4. Click **Install**, then **Finish**. You do not need to restart.
+
+For IT administrators: `kaoke-typing-<version>-installer.exe /S` installs
+silently (also as SYSTEM, e.g. Intune or SCCM). The exit code is 0, or 3010
+when Kaoke Typing was in use and a restart finishes the update. Each user gets
+Kaoke Typing in their language list when they sign in.
+
+## How to use it
+
+1. Press **Win + Space** and choose **ລາວ – Kaoke Typing**.
+2. Type Lao with Latin letters, for example `sabaidi`.
+3. A list of Lao words appears. Press **Space** for the first word, or
+   **1**–**9** for another one. **-** and **=** show the previous and next page.
+4. Press **Shift** to switch to English letters (**ABC**). Press **Shift**
+   again to go back to Lao.
+
+**Learning.** Kaoke Typing remembers the words you choose. A word you pick
+often moves up the list. What it learns stays on your computer, in
+`%AppData%\KaokeTyping`.
+
+**Store apps.** In apps from the Microsoft Store (for example Sticky Notes, or
+search in the Start menu), Kaoke Typing types plain English letters until its
+background program is running. That program starts when you sign in to
+Windows, or after you type with Kaoke Typing once in any desktop app, such as
+Notepad. From then on, Store apps type Lao too.
+
+## Privacy
+
+- What you type never leaves your computer. Kaoke Typing does not send your
+  text, your words or your learned data anywhere.
+- The only network use is checking for a new version. Automatic checking is
+  **off** by default: Kaoke Typing checks only when you choose **Check for
+  updates** in the menu of its taskbar icon.
+
+## Uninstall
+
+Open **Settings → Apps → Installed apps → Kaoke Typing → Uninstall**.
+
+- Your learned words stay in `%AppData%\KaokeTyping`, so a later install
+  starts where you left off. Delete that folder yourself if you want them gone.
+- Windows may keep **ລາວ** (Lao) in your language list. Remove it in
+  **Settings → Time & language → Language & region** if you do not need it.
+- Sometimes Windows asks for a restart, to delete a file that a program still
+  uses.
+
+## Using it with Weasel
+
+Kaoke Typing is built on [RIME](https://rime.im/) and the Weasel input method,
+but it is a separate program. It uses its own folders, settings and Windows
+registration, so you can install it next to Weasel. Installing or uninstalling
+one does not change the other, and your Weasel data (`%AppData%\Rime`) is not
+touched.
+
+## License
+
+Kaoke Typing is free software under the GNU General Public License, version 3
+(GPL-3.0, see [LICENSE](LICENSE)). The notes of each release link the exact
+source code it was built from: this repository and the Weasel fork
+[kaoke-weasel](https://github.com/panngeun6531/kaoke-weasel). Third-party
+licences are in [installer/third_party](installer/third_party).
+
+## ພາສາລາວ
+
+> **ໝາຍເຫດ:** ພາກພາສາລາວນີ້ຍັງບໍ່ໄດ້ໃຫ້ຄົນລາວກວດ. ຄວນໃຫ້ຜູ້ທີ່ເວົ້າພາສາລາວເປັນພາສາແມ່ກວດກ່ອນ.
+> (Note: this Lao text has not been reviewed yet. A native Lao speaker should
+> review it.)
+
+**Kaoke Typing ແມ່ນຫຍັງ?** Kaoke Typing ແມ່ນໂປຣແກຣມພິມພາສາລາວສຳລັບ Windows.
+ທ່ານພິມພາສາລາວດ້ວຍຕົວອັກສອນອັງກິດ ຄືກັບທີ່ພິມໃນແຊັດ (ເຊັ່ນ `sabaidi`)
+ແລ້ວໂປຣແກຣມຈະປ່ຽນເປັນຕົວໜັງສືລາວ (ສະບາຍດີ).
+
+**ດາວໂຫຼດ.** ດາວໂຫຼດໄຟລ໌ `kaoke-typing-<ເວີຊັນ>-installer.exe` ຈາກໜ້າ
+[Releases](https://github.com/panngeun6531/kaoke-typing/releases). ຕອນນີ້ຍັງບໍ່ມີລຸ້ນທາງການ.
+ລຸ້ນທົດລອງຢູ່ໃນ [GitHub Actions](https://github.com/panngeun6531/kaoke-typing/actions/workflows/build-installer.yml)
+(ຕ້ອງເຂົ້າສູ່ລະບົບ GitHub).
+
+**ຕິດຕັ້ງ.**
+
+1. ເປີດໄຟລ໌ `kaoke-typing-<ເວີຊັນ>-installer.exe`.
+2. ຖ້າ Windows ສະແດງໜ້າຕ່າງສີຟ້າ **"Windows protected your PC"**: ກົດ **More info**
+   ແລ້ວກົດ **Run anyway**. (ໂປຣແກຣມນີ້ຍັງບໍ່ມີລາຍເຊັນດິຈິຕອນ.)
+3. ເມື່ອ Windows ຖາມສິດຜູ້ດູແລລະບົບ ໃຫ້ກົດ **Yes**.
+4. ກົດ **Install** ແລ້ວກົດ **Finish**. ບໍ່ຈຳເປັນຕ້ອງເປີດເຄື່ອງໃໝ່.
+
+**ວິທີໃຊ້.**
+
+1. ກົດ **Win + Space** ແລ້ວເລືອກ **ລາວ – Kaoke Typing**.
+2. ພິມພາສາລາວດ້ວຍຕົວອັກສອນອັງກິດ ເຊັ່ນ `sabaidi`.
+3. ຈະມີລາຍການຄຳລາວຂຶ້ນມາ. ກົດ **Space** ເພື່ອເລືອກຄຳທຳອິດ ຫຼື ກົດເລກ **1**–**9**
+   ເພື່ອເລືອກຄຳອື່ນ.
+4. ກົດ **Shift** ເພື່ອປ່ຽນໄປພິມຕົວອັກສອນອັງກິດ (**ABC**). ກົດ **Shift** ອີກເທື່ອໜຶ່ງເພື່ອກັບມາພິມລາວ.
+
+**ການຮຽນຮູ້.** ໂປຣແກຣມຈື່ຄຳທີ່ທ່ານເລືອກ. ຄຳທີ່ທ່ານເລືອກເລື້ອຍໆ ຈະຂຶ້ນມາກ່ອນ.
+ຂໍ້ມູນນີ້ຢູ່ໃນຄອມພິວເຕີຂອງທ່ານເທົ່ານັ້ນ (`%AppData%\KaokeTyping`).
+
+**ແອັບຈາກ Microsoft Store.** ໃນແອັບຈາກ Microsoft Store (ເຊັ່ນ Sticky Notes ຫຼື ການຄົ້ນຫາໃນ
+Start) Kaoke Typing ຈະພິມເປັນຕົວອັກສອນອັງກິດທຳມະດາ ຈົນກວ່າໂປຣແກຣມເບື້ອງຫຼັງຂອງມັນຈະເລີ່ມເຮັດວຽກ.
+ໂປຣແກຣມນີ້ເລີ່ມເອງເມື່ອທ່ານເຂົ້າສູ່ລະບົບ Windows ຫຼື ຫຼັງຈາກທ່ານພິມດ້ວຍ Kaoke Typing
+ໃນແອັບທົ່ວໄປ (ເຊັ່ນ Notepad) ເທື່ອໜຶ່ງ. ຫຼັງຈາກນັ້ນ ແອັບຈາກ Store ກໍພິມລາວໄດ້.
+
+**ຄວາມເປັນສ່ວນຕົວ.** ສິ່ງທີ່ທ່ານພິມບໍ່ອອກໄປນອກຄອມພິວເຕີຂອງທ່ານ. ໂປຣແກຣມໃຊ້ອິນເຕີເນັດ
+ສະເພາະເພື່ອກວດຫາລຸ້ນໃໝ່ເທົ່ານັ້ນ. ການກວດອັດຕະໂນມັດປິດໄວ້ເປັນຄ່າເລີ່ມຕົ້ນ: ໂປຣແກຣມຈະກວດ
+ກໍຕໍ່ເມື່ອທ່ານເລືອກ **Check for updates** ຈາກໄອຄອນຂອງ Kaoke Typing ໃນ taskbar.
+
+**ຖອນການຕິດຕັ້ງ.** ໄປທີ່ **Settings → Apps → Installed apps → Kaoke Typing → Uninstall**.
+ຄຳທີ່ໂປຣແກຣມຈື່ໄວ້ຍັງຢູ່ໃນ `%AppData%\KaokeTyping`. ຖ້າບໍ່ຕ້ອງການແລ້ວ ທ່ານລຶບໂຟນເດີນີ້ເອງໄດ້.
+
+**ໃຊ້ຮ່ວມກັບ Weasel.** ຖ້າທ່ານມີ Weasel ຢູ່ແລ້ວ ກໍໃຊ້ທັງສອງໄດ້. Kaoke Typing
+ມີໂຟນເດີ ແລະ ການຕັ້ງຄ່າຂອງຕົນເອງ ແລະ ບໍ່ປ່ຽນແປງຫຍັງໃນ Weasel.
+
+**ໃບອະນຸຍາດ.** Kaoke Typing ເປັນຊອບແວເສລີ ພາຍໃຕ້ໃບອະນຸຍາດ GPL-3.0.
+
+## For developers
+
+- Repository: <https://github.com/panngeun6531/kaoke-typing>
+- Weasel fork (frontend): <https://github.com/panngeun6531/kaoke-weasel> (branch `kaoke`).
+  `weasel/` is a git submodule; fetch it with `git submodule update --init weasel`.
+
+What is here: the Lao dictionary builder (`dict-builder/`), the RIME schema
+(`schema/`), the installer (`installer/kaoke.nsi`, `installer/prepare_data.py`)
+and tools and tests (`tools/`).
+
+**Build.** The installer is built by CI only:
+[.github/workflows/build-installer.yml](.github/workflows/build-installer.yml)
+builds the Weasel fork (x86, x64, ARM and ARM64) and the NSIS installer on
+every push and pull request, then the `install-smoke` job installs, upgrades
+and uninstalls it on Windows x64 and ARM64 runners, as an admin and as SYSTEM
+([tools/ci_install_smoke.ps1](tools/ci_install_smoke.ps1)). A `v<a.b.c>` tag
+publishes a release, but only with a committed manual-test sign-off
+([docs/release/signoff/TEMPLATE.md](docs/release/signoff/TEMPLATE.md)).
+
+**Tests.**
+
+    .venv\Scripts\python.exe -m pytest dict-builder/tests tools/tests installer/tests
+    .venv\Scripts\python.exe tools/check_identity.py weasel installer --allow-file tools/identity_allow.txt
+    .venv\Scripts\python.exe tools/check_winsparkle.py weasel
+
+The RIME tests need `librime/` (see `tools/get_librime.ps1`); without it they
+are skipped. Try typing:
 
     .venv\Scripts\python.exe tools/try_typing.py sabaidi khrit   # candidates per word
     .venv\Scripts\python.exe tools/try_typing.py                 # interactive; empty line quits
 
-Licensed under GPL-3.0 (see `LICENSE`).
+**Docs.**
+
+- Design spec: [docs/superpowers/specs/2026-12-14-lao-karaoke-ime-design.md](docs/superpowers/specs/2026-12-14-lao-karaoke-ime-design.md)
+- Plan 1 (dictionary and schema): [docs/superpowers/plans/2026-12-14-plan1-lao-dictionary-and-schema.md](docs/superpowers/plans/2026-12-14-plan1-lao-dictionary-and-schema.md)
+- Plan 2 (Weasel fork and installer): [docs/superpowers/plans/2026-12-14-plan2-weasel-fork-and-installer.md](docs/superpowers/plans/2026-12-14-plan2-weasel-fork-and-installer.md)
+- Identity, registration and IPC security: [docs/identity.md](docs/identity.md)
+- Manual install test (before every release): [docs/testing/manual-install-test.md](docs/testing/manual-install-test.md)
+- Releases: [docs/release/update-signing.md](docs/release/update-signing.md),
+  [docs/release/signpath.md](docs/release/signpath.md),
+  [docs/release/signoff/TEMPLATE.md](docs/release/signoff/TEMPLATE.md)
+- Guide for the Lao helper filling the golden set: [docs/helpers/golden-guide.md](docs/helpers/golden-guide.md)

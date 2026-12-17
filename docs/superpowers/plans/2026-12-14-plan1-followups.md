@@ -8,6 +8,7 @@ Recorded at the end of Plan 1 execution (branch feat/plan1-dictionary). Lao help
 - Ship the licence notices from `dict-builder/sources/LICENSES.md` and `dict-builder/sources/licenses/` with `lao_karaoke.dict.yaml`.
 - Never ship `rime-work/` or the rime-prelude files fetched for tests.
 - Agree ownership of `default.custom.yaml` with Plan 3 (Kaoke Settings): merge, never overwrite.
+  - Decided: `default.custom.yaml` is not shipped; the generated `default.yaml` (`tools/prelude.py: make_default_yaml`) is used in both tests and the installer.
 
 ## Deferred minor findings (triaged "can wait" by the final review)
 

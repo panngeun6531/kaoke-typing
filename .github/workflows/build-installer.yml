@@ -1,0 +1,455 @@
+name: Build installer
+
+# Builds the Kaoke Typing installer (weasel fork for x86, x64, ARM and ARM64
+# + installer/kaoke.nsi) on every push and pull request, and publishes an
+# EdDSA-signed GitHub Release with appcast.xml for v<a.b.c> tags.
+#
+# D2: `build` only reads the repository; `release` (tags only, environment
+# `release` with a required reviewer) is the only job that can write, and it
+# never builds. Every action is pinned to a commit and every downloaded file
+# is checked against the SHA-256 pinned below (tools/fetch_pinned.ps1).
+
+on:
+  push:
+    branches: [main, feat/plan2]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-installer-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+env:
+  # https://archives.boost.io/release/1.84.0/source/boost_1_84_0.7z
+  # (SHA-256 as published in boost_1_84_0.7z.json next to it)
+  BOOST_VERSION: 1.84.0
+  BOOST_SHA256: 81a4d10075731966477276c47324ecd9cac02da49899d36c48eba66e40014f25
+  # https://github.com/rime/librime/releases/tag/1.13.1 (x64: same pin as tools/get_librime.ps1)
+  LIBRIME_TAG: 1.13.1
+  LIBRIME_X86: rime-1c23358-Windows-msvc-x86.7z
+  LIBRIME_X86_SHA256: 22cb6288a5b30fd47e63ea56a5e0620c7198dbb178570da148cc33e4b589147f
+  LIBRIME_X64: rime-1c23358-Windows-msvc-x64.7z
+  LIBRIME_X64_SHA256: 05fcf8cc2d058a0186dd9f04d6e021ad41687db50dc81e85cf655dfabfdf0009
+  # https://sourceforge.net/projects/nsis/files/NSIS%203/3.11/nsis-3.11.zip (portable, not installed)
+  NSIS_VERSION: "3.11"
+  NSIS_SHA256: c7d27f780ddb6cffb4730138cd1591e841f4b7edb155856901cdf5f214394fa1
+  # https://github.com/vslavik/winsparkle/releases/download/v0.9.4/WinSparkle-0.9.4.zip
+  # (same zip as tools/check_winsparkle.py); bin/winsparkle-tool.exe inside it.
+  WINSPARKLE_ZIP_SHA256: 6037df37fc263bd1650a1c4949681a9d40ffe991d01f35892a406cb5d103c976
+  WINSPARKLE_TOOL_SHA256: 0c5412c481be6146313a2af46cce4a928913c94754763a75bb11ef15c9097cc3
+
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 240
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      BOOST_ROOT: ${{ github.workspace }}\deps\boost_1_84_0
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          submodules: true # the weasel fork only; its librime/plum submodules are not used
+          persist-credentials: false
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.13"
+
+      # Before the build, so no build output is scanned.
+      - name: Identity and WinSparkle checks
+        run: |
+          python tools/check_identity.py weasel installer --allow-file tools/identity_allow.txt
+          if ($LASTEXITCODE -ne 0) { throw "check_identity.py failed" }
+          python tools/check_winsparkle.py weasel
+          if ($LASTEXITCODE -ne 0) { throw "check_winsparkle.py failed" }
+
+      # O1: a v<a.b.c> tag needs the committed manual-test sign-off
+      # docs/release/signoff/v<a.b.c>.md (checked again by `release`; here
+      # so a tag without one fails before the build and the approval).
+      - name: Manual-test sign-off (tags only)
+        if: github.ref_type == 'tag'
+        env:
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          python tools/check_signoff.py --version ($env:REF_NAME -replace '^v', '')
+          if ($LASTEXITCODE -ne 0) { throw "check_signoff.py failed" }
+
+      # v<a.b.c> tags build version a.b.c (FILE_VERSION a.b.c.0, which
+      # tools/make_appcast.py uses as sparkle:version); anything else builds
+      # 0.1.0 with the run number as the fourth part.
+      - name: Version
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          if ($env:REF_TYPE -eq "tag") {
+            if ($env:REF_NAME -notmatch '^v(\d+)\.(\d+)\.(\d+)$') {
+              throw "tag '$env:REF_NAME' is not v<major>.<minor>.<patch> (e.g. v1.0.0)"
+            }
+            $major, $minor, $patch, $build = $Matches[1], $Matches[2], $Matches[3], 0
+          } else {
+            $major, $minor, $patch, $build = 0, 1, 0, [int]$env:RUN_NUMBER
+          }
+          if ([int]$build -gt 65535) { throw "build number $build does not fit a file version" }
+          $version = "$major.$minor.$patch"
+          @(
+            "VERSION_MAJOR=$major", "VERSION_MINOR=$minor", "VERSION_PATCH=$patch",
+            "WEASEL_BUILD=$build", "RELEASE_BUILD=1",
+            "KAOKE_VERSION=$version", "KAOKE_FILE_VERSION=$version.$build"
+          ) | Add-Content -Encoding utf8 $env:GITHUB_ENV
+          Write-Host "Kaoke Typing $version (file version $version.$build)"
+
+      - name: Configure the weasel build
+        run: Copy-Item weasel\env.vs2022.bat weasel\env.bat
+
+      # Same as weasel/.github/workflows/release-ci.yml, but the archive is
+      # SHA-256-checked first (install_boost.bat does not check it). Restore
+      # and save are separate so a later failing step does not throw the
+      # (long) Boost build away.
+      - name: Restore Boost
+        id: cache-boost
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ${{ env.BOOST_ROOT }}
+          key: boost-${{ env.BOOST_VERSION }}-${{ env.BOOST_SHA256 }}-msvc143-x86-x64-arm-arm64-v1
+
+      - name: Build Boost
+        if: steps.cache-boost.outputs.cache-hit != 'true'
+        run: |
+          $archive = "$env:RUNNER_TEMP\boost_1_84_0.7z"
+          ./tools/fetch_pinned.ps1 -Url "https://archives.boost.io/release/$env:BOOST_VERSION/source/boost_1_84_0.7z" `
+            -Sha256 $env:BOOST_SHA256 -OutFile $archive
+          New-Item -ItemType Directory -Force deps | Out-Null
+          7z x $archive -odeps -y -bso0 -bsp0
+          if ($LASTEXITCODE -ne 0) { throw "7z could not extract $archive" }
+          Push-Location weasel
+          cmd /c "build.bat boost arm64"
+          $code = $LASTEXITCODE
+          Pop-Location
+          if ($code -ne 0) { throw "build.bat boost arm64 failed ($code)" }
+
+      - name: Save Boost
+        if: steps.cache-boost.outputs.cache-hit != 'true'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ${{ env.BOOST_ROOT }}
+          key: ${{ steps.cache-boost.outputs.cache-primary-key }}
+
+      - uses: microsoft/setup-msbuild@6fb02220983dee41ce7ae257b6f4d8f9bf5ed4ce # v2
+
+      # What `get-rime.ps1 -use dev` lays out, from pinned and checked
+      # archives (get-rime.ps1 takes whatever release is latest, unchecked).
+      - name: Get librime
+        run: |
+          $tmp = "$env:RUNNER_TEMP\librime"
+          foreach ($a in @(@{ Arch = "x86"; Name = $env:LIBRIME_X86; Sha = $env:LIBRIME_X86_SHA256 },
+                           @{ Arch = "x64"; Name = $env:LIBRIME_X64; Sha = $env:LIBRIME_X64_SHA256 })) {
+            $archive = "$tmp\$($a.Name)"
+            ./tools/fetch_pinned.ps1 -Url "https://github.com/rime/librime/releases/download/$env:LIBRIME_TAG/$($a.Name)" `
+              -Sha256 $a.Sha -OutFile $archive
+            7z x $archive "-o$tmp\$($a.Arch)" -y -bso0 -bsp0
+            if ($LASTEXITCODE -ne 0) { throw "7z could not extract $archive" }
+          }
+          New-Item -ItemType Directory -Force weasel\output\Win32 | Out-Null
+          Copy-Item "$tmp\x86\dist\include\rime_*.h" weasel\include\
+          Copy-Item "$tmp\x86\dist\lib\rime.lib" weasel\lib\
+          Copy-Item "$tmp\x86\dist\lib\rime.dll" weasel\output\Win32\
+          Copy-Item "$tmp\x64\dist\lib\rime.lib" weasel\lib64\
+          Copy-Item "$tmp\x64\dist\lib\rime.dll" weasel\output\
+          Set-Content -Encoding ascii weasel\output\librime-version.txt "librime $env:LIBRIME_TAG"
+          # I3: which plugins the shipped rime.dll files contain (installer/
+          # third_party/NOTICE.txt lists Lua and librime-lua). Information only.
+          foreach ($arch in "x86", "x64") {
+            $info = Get-ChildItem "$tmp\$arch" -Recurse -Filter version-info.txt | Select-Object -First 1
+            if ($info) { Write-Host "librime $arch version-info.txt:"; Get-Content $info.FullName }
+            python -I -c "import re,sys; d=open(sys.argv[1],'rb').read(); print(sys.argv[2], 'Lua:', sorted({m.decode() for m in re.findall(rb'Lua 5\.\d\.\d+', d)}), 'lua_translator' if b'lua_translator' in d else 'no lua_translator')" "$tmp\$arch\dist\lib\rime.dll" $arch
+          }
+
+      # build.bat fetches Weasel's own data (plum: essay, luna_pinyin, ...) and
+      # builds OpenCC when these two files are missing. Kaoke Typing ships only
+      # installer/prepare_data.py's data, so mark both as present; the
+      # installer check below makes sure neither ends up in the installer.
+      - name: Skip Weasel's bundled data
+        run: |
+          New-Item -ItemType Directory -Force weasel\output\data\opencc | Out-Null
+          Set-Content weasel\output\data\essay.txt "not shipped (Kaoke CI placeholder)"
+          Set-Content weasel\output\data\opencc\TSCharacters.ocd2 "not shipped (Kaoke CI placeholder)"
+
+      - name: Build x86, x64, ARM and ARM64
+        working-directory: weasel
+        run: |
+          cmd /c "build.bat arm64"
+          if ($LASTEXITCODE -ne 0) { throw "build.bat arm64 failed ($LASTEXITCODE)" }
+
+      - name: Check the built binaries
+        run: |
+          $expected = "kaoke.dll", "kaokex64.dll", "kaokeARM.dll", "kaokeARM64.dll", "kaokeARM64X.dll",
+                      "KaokeServer.exe", "KaokeDeployer.exe", "KaokeSetup.exe", "rime.dll", "WinSparkle.dll",
+                      "Win32\KaokeServer.exe", "Win32\KaokeDeployer.exe", "Win32\rime.dll", "Win32\WinSparkle.dll"
+          $missing = $expected | Where-Object { -not (Test-Path "weasel\output\$_") }
+          Get-ChildItem weasel\output -Recurse -Include *.dll, *.exe, *.ime |
+            ForEach-Object { "{0,10}  {1}  {2}" -f $_.Length, $_.VersionInfo.FileVersion, $_.FullName.Substring($PWD.Path.Length + 1) }
+          if ($missing) { throw "missing build output: $($missing -join ', ')" }
+          # WinSparkle compares the appcast's sparkle:version with this string.
+          foreach ($exe in "KaokeServer.exe", "Win32\KaokeServer.exe") {
+            $fv = (Get-Item "weasel\output\$exe").VersionInfo.FileVersion
+            if ($fv -ne $env:KAOKE_FILE_VERSION) { throw "$exe FileVersion is '$fv', expected '$env:KAOKE_FILE_VERSION'" }
+          }
+
+      - name: Prepare installer data
+        run: |
+          python installer/prepare_data.py --out installer/build/data
+          if ($LASTEXITCODE -ne 0) { throw "prepare_data.py failed" }
+
+      # M7: the Python test suite runs before anything is packaged, on every
+      # build, so a v* tag is never released from a tree whose tests fail.
+      # pip installs only the hash-pinned wheels of tools/requirements-ci.txt;
+      # dict-builder is used from its source folder (no build backend to
+      # download). The RIME tests use the x64 librime checked above (the same
+      # pin as tools/get_librime.ps1) and the prelude prepare_data fetched.
+      - name: Python tests
+        run: |
+          python -m pip install --require-hashes --only-binary :all: -r tools/requirements-ci.txt
+          if ($LASTEXITCODE -ne 0) { throw "pip install failed" }
+          New-Item -ItemType Directory -Force librime | Out-Null
+          Copy-Item -Recurse "$env:RUNNER_TEMP\librime\x64\dist" librime\
+          $env:PYTHONPATH = "dict-builder\src"
+          python -m pytest dict-builder/tests tools/tests installer/tests -q
+          if ($LASTEXITCODE -ne 0) { throw "pytest failed" }
+
+      - name: Get NSIS
+        run: |
+          $zip = "$env:RUNNER_TEMP\nsis-$env:NSIS_VERSION.zip"
+          ./tools/fetch_pinned.ps1 -Url "https://downloads.sourceforge.net/project/nsis/NSIS%203/$env:NSIS_VERSION/nsis-$env:NSIS_VERSION.zip" `
+            -Sha256 $env:NSIS_SHA256 -OutFile $zip
+          Expand-Archive $zip -DestinationPath "$env:RUNNER_TEMP\nsis"
+          "MAKENSIS=$env:RUNNER_TEMP\nsis\nsis-$env:NSIS_VERSION\makensis.exe" | Add-Content -Encoding utf8 $env:GITHUB_ENV
+
+      - name: Build the installer
+        run: |
+          & $env:MAKENSIS /V3 "/DPRODUCT_VERSION=$env:KAOKE_VERSION" "/DFILE_VERSION=$env:KAOKE_FILE_VERSION" installer\kaoke.nsi
+          if ($LASTEXITCODE -ne 0) { throw "makensis failed ($LASTEXITCODE)" }
+
+      - name: Check the installer contents
+        run: |
+          $exe = "installer\archives\kaoke-typing-$env:KAOKE_VERSION-installer.exe"
+          7z l -slt $exe > "$env:RUNNER_TEMP\listing.txt"
+          if ($LASTEXITCODE -ne 0) { throw "7z could not list $exe" }
+          7z l $exe
+          python tools/check_installer.py "$env:RUNNER_TEMP\listing.txt"
+          if ($LASTEXITCODE -ne 0) { throw "check_installer.py failed" }
+
+      - name: SHA256SUMS
+        working-directory: installer/archives
+        run: |
+          $name = "kaoke-typing-$env:KAOKE_VERSION-installer.exe"
+          $hash = (Get-FileHash -Algorithm SHA256 $name).Hash.ToLowerInvariant()
+          [IO.File]::WriteAllText("$PWD\SHA256SUMS", "$hash  $name`n")
+          Get-Content SHA256SUMS
+          Get-Item $name | Format-Table Name, Length
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: kaoke-typing-installer
+          path: |
+            installer/archives/kaoke-typing-*-installer.exe
+            installer/archives/SHA256SUMS
+          if-no-files-found: error
+
+  # B4/T6/I2/T9: install the built installer on a clean runner and check the
+  # result (tools/ci_install_smoke.ps1): silent install, upgrade and
+  # uninstall as the runner's admin account and again as SYSTEM (scheduled
+  # task, like Intune/SCCM); TSF TIP + Lao profile + US substitute layout,
+  # CLSID paths, system-folder DLLs, clean uninstall, user data kept, and
+  # 3010 only when a DLL was in use (I5). Read-only token; the runner is
+  # thrown away afterwards. A real desktop session is still the manual test
+  # (docs/testing/manual-install-test.md).
+  install-smoke:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        # windows-11-arm: GitHub's hosted Windows 11 ARM64 runner (public
+        # repositories): ARM64X redirector, kaokeARM64.dll/kaokex64.dll and
+        # x64 server under emulation (T9). Not real hardware, so the manual
+        # ARM64 test still applies before advertising ARM64.
+        runner: [windows-2022, windows-11-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: kaoke-typing-installer
+          path: dist
+
+      # The script checks SHA256SUMS before it runs the installer.
+      - name: Install smoke test
+        run: ./tools/ci_install_smoke.ps1 -ArtifactDir dist -LogDir "$env:RUNNER_TEMP\smoke-logs"
+
+      - name: Upload the smoke test logs
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: install-smoke-logs-${{ matrix.runner }}
+          path: ${{ runner.temp }}/smoke-logs
+          if-no-files-found: warn
+
+  # Signs and publishes what `build` made; builds nothing. Needs the
+  # `release` environment (required reviewer) and its secret
+  # WINSPARKLE_EDDSA_PRIVATE_KEY (docs/release/update-signing.md).
+  release:
+    needs: [build, install-smoke]
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: windows-2022
+    timeout-minutes: 30
+    environment: release
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Require the update signing key
+        env:
+          WINSPARKLE_EDDSA_PRIVATE_KEY: ${{ secrets.WINSPARKLE_EDDSA_PRIVATE_KEY }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:WINSPARKLE_EDDSA_PRIVATE_KEY)) {
+            throw "secret WINSPARKLE_EDDSA_PRIVATE_KEY is not set in environment 'release'; refusing to publish an unsigned release (docs/release/update-signing.md)"
+          }
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          submodules: true
+          persist-credentials: false
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.13"
+
+      # Fails while WeaselServer.rc still has the placeholder EdDSAPub key.
+      - name: Release WinSparkle check
+        run: |
+          python tools/check_winsparkle.py weasel --release
+          if ($LASTEXITCODE -ne 0) { throw "check_winsparkle.py --release failed" }
+
+      - name: Version
+        env:
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          if ($env:REF_NAME -notmatch '^v(\d+\.\d+\.\d+)$') { throw "tag '$env:REF_NAME' is not v<a.b.c>" }
+          "KAOKE_VERSION=$($Matches[1])" | Add-Content -Encoding utf8 $env:GITHUB_ENV
+
+      # O1: no release without the committed, filled-in manual-test sign-off
+      # docs/release/signoff/v<a.b.c>.md (docs/release/update-signing.md).
+      - name: Require the manual-test sign-off
+        run: |
+          python tools/check_signoff.py --version $env:KAOKE_VERSION
+          if ($LASTEXITCODE -ne 0) { throw "no complete manual-test sign-off for v$env:KAOKE_VERSION; refusing to publish" }
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: kaoke-typing-installer
+          path: dist
+
+      - name: Verify the artifact
+        working-directory: dist
+        run: |
+          $name = "kaoke-typing-$env:KAOKE_VERSION-installer.exe"
+          $files = ((Get-ChildItem -File).Name | Sort-Object) -join ","
+          $want = (@($name, "SHA256SUMS") | Sort-Object) -join ","
+          if ($files -ne $want) {
+            throw "unexpected artifact contents: $files"
+          }
+          $lines = @(Get-Content SHA256SUMS | Where-Object { $_ })
+          if ($lines.Count -ne 1 -or $lines[0] -notmatch "^([0-9a-f]{64})  $([regex]::Escape($name))$") {
+            throw "SHA256SUMS does not list exactly $name"
+          }
+          $actual = (Get-FileHash -Algorithm SHA256 $name).Hash.ToLowerInvariant()
+          if ($actual -ne $Matches[1]) { throw "SHA-256 mismatch for ${name}: $actual" }
+          Write-Host "verified $actual  $name"
+
+      - name: Get winsparkle-tool
+        run: |
+          $zip = "$env:RUNNER_TEMP\WinSparkle-0.9.4.zip"
+          ./tools/fetch_pinned.ps1 -Url "https://github.com/vslavik/winsparkle/releases/download/v0.9.4/WinSparkle-0.9.4.zip" `
+            -Sha256 $env:WINSPARKLE_ZIP_SHA256 -OutFile $zip
+          Expand-Archive $zip -DestinationPath "$env:RUNNER_TEMP\winsparkle"
+          $tool = "$env:RUNNER_TEMP\winsparkle\WinSparkle-0.9.4\bin\winsparkle-tool.exe"
+          $sha = (Get-FileHash -Algorithm SHA256 $tool).Hash.ToLowerInvariant()
+          if ($sha -ne $env:WINSPARKLE_TOOL_SHA256) { throw "winsparkle-tool.exe SHA-256 mismatch: $sha" }
+          "WINSPARKLE_TOOL=$tool" | Add-Content -Encoding utf8 $env:GITHUB_ENV
+
+      # The key is written to the runner's temp folder only for `sign` and
+      # deleted right after. The signature is then verified against the
+      # public key built into KaokeServer.exe (WeaselServer.rc), so a key that
+      # does not match the release build fails here.
+      - name: Sign the installer (EdDSA)
+        env:
+          WINSPARKLE_EDDSA_PRIVATE_KEY: ${{ secrets.WINSPARKLE_EDDSA_PRIVATE_KEY }}
+        run: |
+          $installer = "dist\kaoke-typing-$env:KAOKE_VERSION-installer.exe"
+          $key = Join-Path $env:RUNNER_TEMP "eddsa_priv.key"
+          try {
+            [IO.File]::WriteAllText($key, $env:WINSPARKLE_EDDSA_PRIVATE_KEY, (New-Object Text.UTF8Encoding $false))
+            $out = (& $env:WINSPARKLE_TOOL sign --private-key-file $key $installer) -join "`n"
+            if ($LASTEXITCODE -ne 0) { throw "winsparkle-tool sign failed ($LASTEXITCODE)" }
+          } finally {
+            Remove-Item -Force -ErrorAction SilentlyContinue $key
+          }
+          $sig = if ($out -match 'sparkle:edSignature="([^"]+)"') { $Matches[1] } else { $out.Trim() }
+          $rc = Get-Content -Raw -Encoding Unicode weasel\WeaselServer\WeaselServer.rc
+          if ($rc -notmatch '(?m)^[ \t]*EdDSAPub[ \t]+EDDSA[ \t]*\{[ \t]*"([^"]+)"[ \t]*\}') { throw "no EdDSAPub in WeaselServer.rc" }
+          & $env:WINSPARKLE_TOOL verify --public-key $Matches[1] --signature $sig $installer
+          if ($LASTEXITCODE -ne 0) { throw "the signature does not verify with the EdDSAPub key in WeaselServer.rc" }
+          "KAOKE_ED_SIGNATURE=$sig" | Add-Content -Encoding utf8 $env:GITHUB_ENV
+
+      - name: appcast.xml
+        run: |
+          python tools/make_appcast.py --version $env:KAOKE_VERSION `
+            --installer "dist\kaoke-typing-$env:KAOKE_VERSION-installer.exe" `
+            --signature $env:KAOKE_ED_SIGNATURE --out dist\appcast.xml
+          if ($LASTEXITCODE -ne 0) { throw "make_appcast.py failed" }
+          Get-Content dist\appcast.xml
+
+      # L3 (GPL-3 corresponding source): the notes name and link this
+      # repository and the Weasel fork (submodule) at the exact commits the
+      # installer was built from, the licences and the sign-off.
+      - name: Release notes
+        env:
+          COMMIT: ${{ github.sha }}
+        run: |
+          $fork = (git -C weasel rev-parse HEAD).Trim()
+          if ($LASTEXITCODE -ne 0) { throw "cannot read the weasel submodule commit" }
+          python tools/make_release_notes.py --version $env:KAOKE_VERSION --commit $env:COMMIT `
+            --fork-commit $fork --librime-tag $env:LIBRIME_TAG --out "$env:RUNNER_TEMP\release-notes.md"
+          if ($LASTEXITCODE -ne 0) { throw "make_release_notes.py failed" }
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          gh release create $env:REF_NAME `
+            "dist\kaoke-typing-$env:KAOKE_VERSION-installer.exe" dist\appcast.xml dist\SHA256SUMS `
+            --repo $env:GITHUB_REPOSITORY --verify-tag `
+            --title "Kaoke Typing $env:KAOKE_VERSION" `
+            --notes-file "$env:RUNNER_TEMP\release-notes.md"
+          if ($LASTEXITCODE -ne 0) { throw "gh release create failed" }

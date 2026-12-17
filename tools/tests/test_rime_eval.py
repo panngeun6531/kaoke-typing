@@ -44,6 +44,19 @@ def _is_lao(text: str) -> bool:
     return bool(text) and all("຀" <= ch <= "໿" for ch in text)
 
 
+FAKE_DEFAULT = ("# default.yaml\nschema_list:\n  - schema: luna_pinyin\n"
+                "switcher:\n  hotkeys:\n    - F4\n")
+
+
+def _fake_prelude(monkeypatch, cache):
+    """Fill ``cache`` with tiny pinned stand-ins for the prelude files."""
+    cache.mkdir(exist_ok=True)
+    for name in PRELUDE_FILES:
+        data = (FAKE_DEFAULT if name == "default.yaml" else f"# {name}\n").encode()
+        (cache / name).write_bytes(data)
+        _pin(monkeypatch, name, data)
+
+
 def _pin(monkeypatch, name: str, data: bytes) -> None:
     import hashlib
 
@@ -69,14 +82,13 @@ def test_prepare_workdir_copies_schema_and_prelude(tmp_path, monkeypatch):
     schema.mkdir()
     (schema / "x.schema.yaml").write_text("schema: {}\n", encoding="utf-8")
     cache = tmp_path / "cache"
-    cache.mkdir()
-    for name in PRELUDE_FILES:
-        (cache / name).write_bytes(f"# {name}\n".encode())
-        _pin(monkeypatch, name, f"# {name}\n".encode())
+    _fake_prelude(monkeypatch, cache)
     work = tmp_path / "work"
     prepare_workdir(schema, work, prelude_cache=cache)
     assert (work / "x.schema.yaml").read_text(encoding="utf-8") == "schema: {}\n"
-    assert (work / "default.yaml").read_text(encoding="utf-8") == "# default.yaml\n"
+    assert (work / "default.yaml").read_text(encoding="utf-8") == (
+        "# default.yaml\nschema_list:\n  - schema: lao_karaoke\n"
+        "switcher:\n  hotkeys: []\n")
     assert {p.name for p in work.iterdir()} == {"x.schema.yaml", ".rime-eval-work", *PRELUDE_FILES}
 
 
@@ -250,10 +262,7 @@ def test_prepare_workdir_writes_marker(tmp_path, monkeypatch):
     schema = tmp_path / "schema"
     schema.mkdir()
     cache = tmp_path / "cache"
-    cache.mkdir()
-    for name in PRELUDE_FILES:
-        (cache / name).write_bytes(b"#\n")
-        _pin(monkeypatch, name, b"#\n")
+    _fake_prelude(monkeypatch, cache)
     work = tmp_path / "work"
     prepare_workdir(schema, work, prelude_cache=cache)
     assert (work / ".rime-eval-work").is_file()
@@ -312,12 +321,12 @@ def test_prelude_sha256_covers_every_file():
 
 
 def test_fetch_prelude_rejects_tampered_cache_and_deletes_it(tmp_path, monkeypatch):
-    from rime_eval import PRELUDE_SHA256, _fetch_prelude
+    from rime_eval import PRELUDE_SHA256, fetch_prelude
 
     _no_network(monkeypatch)
     (tmp_path / "default.yaml").write_text("evil\n", encoding="utf-8")
     with pytest.raises(RuntimeError, match="default.yaml") as exc:
-        _fetch_prelude("default.yaml", tmp_path)
+        fetch_prelude("default.yaml", tmp_path)
     assert PRELUDE_SHA256["default.yaml"] in str(exc.value)
     assert not (tmp_path / "default.yaml").exists()
 
@@ -331,7 +340,7 @@ def test_fetch_prelude_accepts_valid_cache_without_network(tmp_path, monkeypatch
     data = b"good\n"
     monkeypatch.setitem(rime_eval.PRELUDE_SHA256, "default.yaml", hashlib.sha256(data).hexdigest())
     (tmp_path / "default.yaml").write_bytes(data)
-    assert rime_eval._fetch_prelude("default.yaml", tmp_path) == data
+    assert rime_eval.fetch_prelude("default.yaml", tmp_path) == data
 
 
 def test_fetch_prelude_rejects_bad_download(tmp_path, monkeypatch):
@@ -342,7 +351,7 @@ def test_fetch_prelude_rejects_bad_download(tmp_path, monkeypatch):
 
     monkeypatch.setattr(urllib.request, "urlopen", lambda *a, **k: io.BytesIO(b"tampered"))
     with pytest.raises(RuntimeError, match="default.yaml"):
-        rime_eval._fetch_prelude("default.yaml", tmp_path)
+        rime_eval.fetch_prelude("default.yaml", tmp_path)
     assert not (tmp_path / "default.yaml").exists()
 
 

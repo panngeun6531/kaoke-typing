@@ -18,13 +18,14 @@
 - รองรับ Windows 8.1–11 บน x86, x64 และ ARM64
 - **ต้องอยู่ร่วมกับ Weasel ตัวจริงได้:** ห้ามใช้ CLSID/GUID, named pipe, IPC window class, mutex, รีจิสทรีคีย์ (`Software\Rime`, `Software\Rime\Weasel`), uninstall key, โฟลเดอร์ติดตั้ง หรือโฟลเดอร์ข้อมูลผู้ใช้ (`%AppData%\Rime`) ชุดเดียวกับ Weasel และตัวติดตั้ง/ตัวถอนการติดตั้งของเรา**ห้ามแตะ**คีย์หรือโฟลเดอร์ของ Weasel
 - ค่าตัวตนใหม่ (ใช้ค่านี้เท่านั้น): รีจิสทรี `Software\KaokeTyping`, โฟลเดอร์ข้อมูลผู้ใช้ `%AppData%\KaokeTyping`, โฟลเดอร์ติดตั้ง `$PROGRAMFILES64\KaokeTyping` (x86: `$PROGRAMFILES\KaokeTyping`), uninstall key `Software\Microsoft\Windows\CurrentVersion\Uninstall\KaokeTyping`, pipe `KaokeTypingNamedPipe`, IPC window `KaokeTypingIPCWindow_1.0`, code name `KaokeTyping`
+- **ชื่อไฟล์ไบนารีต้องไม่ซ้ำ Weasel (เพิ่มจาก review Task 2):** Weasel ติดตั้ง `weasel.dll`/`weaselx64.dll`/`weaselARM64X.dll` ลง system directory และใช้ชื่อ exe ใน registry (เช่น WER `LocalDumps\WeaselServer.exe`) ชื่อเดิมจึงทำให้ติดตั้ง/ถอน Kaoke แล้วทับหรือลบของ Weasel ตัวจริง ชื่อใหม่ (ใช้ค่านี้เท่านั้น): `kaoke.dll`, `kaokex64.dll`, `kaokeARM64X.dll`, `KaokeServer.exe`, `KaokeDeployer.exe`, `KaokeSetup.exe` (เปลี่ยนใน Task 3 ผ่าน `TargetName` ของโปรเจกต์และทุกที่ที่อ้างถึง และ Task 6 ใช้ชื่อเหล่านี้ใน `kaoke.nsi`) (แก้ใน fix wave M2: ชื่อในโฟลเดอร์ระบบจริง ๆ คือ x64: System32 `kaoke.dll` (ตัว x64) และ SysWOW64 `kaoke.dll` (ตัว x86); ARM64: System32 `kaoke.dll` (ตัว redirect ARM64X), `kaokex64.dll`, `kaokeARM64.dll` และ SysArm32 `kaoke.dll` (ตัว ARM32) ดู `docs/identity.md`)
 - ข้อความที่ผู้ใช้พิมพ์ต้องไม่ออกจากเครื่อง ข้อยกเว้นเดียวคือการเช็กอัปเดตของ WinSparkle ซึ่งต้องชี้ไปที่ GitHub Releases ของ `kaoke-typing` และปิดได้จากเมนู
 - **ความปลอดภัยของการอัปเดต (จาก security review, D1):** IME โหลดเข้าทุกโปรแกรมและตัวติดตั้งรันเป็น admin ดังนั้นการอัปเดตที่ไม่ได้ตรวจลายเซ็นจะเปิดทางให้ส่ง keylogger ได้ ข้อบังคับมีดังนี้:
   - WinSparkle ต้องตรวจลายเซ็น **EdDSA (Ed25519)** ของไฟล์อัปเดตทุกครั้ง โดยฝัง public key ไว้ใน resource ชื่อ `EdDSAPub` ชนิด `EDDSA` ของ WeaselServer (`EdDSAPub EDDSA {"<base64 public key>"}`)
   - **Weasel 0.17.4 bundle WinSparkle 0.6.0 ซึ่งรองรับแค่ DSA** (EdDSA ต้องใช้ 0.9.0 ขึ้นไป) ถ้าใส่ `EdDSAPub` ใน build ที่ยังเป็น 0.6.0 จะถูกเมินเงียบๆ และไม่ตรวจอะไรเลย ดังนั้นต้องอัปเกรด WinSparkle เป็น 0.9.x ก่อน (Task 6 Step 2a) และต้องมีการตรวจใน CI ว่าเวอร์ชัน ≥ 0.9 และ `.rc` มีบรรทัด `EdDSAPub EDDSA`
   - private key อยู่ใน GitHub secret `WINSPARKLE_EDDSA_PRIVATE_KEY` ของ environment `release` ซึ่งตั้งให้ต้องมีผู้อนุมัติ ห้ามเก็บไว้ใน repo หรือ log
   - **การเช็กอัปเดตอัตโนมัติปิดเป็นค่าเริ่มต้น** จนกว่าตัวติดตั้งจะเซ็นด้วย code signing (SignPath) ผู้ใช้กด "Check for updates" เองได้
-- **โฟลเดอร์ติดตั้งตายตัว (D3):** `weasel*.dll` ถูกโหลดเข้าทุกโปรเซส จึงต้องติดตั้งใต้ Program Files เท่านั้น ตัวติดตั้งไม่มีหน้าเลือกโฟลเดอร์ และไม่สนใจ `/D=`
+- **โฟลเดอร์ติดตั้งตายตัว (D3):** `kaoke*.dll` ถูกโหลดเข้าทุกโปรเซส จึงต้องติดตั้งใต้ Program Files เท่านั้น ตัวติดตั้งไม่มีหน้าเลือกโฟลเดอร์ และไม่สนใจ `/D=`
 - **CI ที่ปล่อย release (D2):** แยก job ที่ build (สิทธิ์ `contents: read`) ออกจาก job ที่ publish (`contents: write` และ environment `release`) pin action ทุกตัวเป็น commit SHA และตรวจ SHA-256 ของทุกไฟล์ที่ดาวน์โหลด (boost, NSIS, librime ผ่าน `get-rime.ps1`, prelude)
 - UI ของ Weasel เป็นภาษาอังกฤษโดยค่าเริ่มต้น
 - ตัวติดตั้งต้องมีไฟล์ต่อไปนี้: `lao_karaoke.schema.yaml`, `lao_karaoke.dict.yaml`, `lao_karaoke_abbrev.schema.yaml`, `lao_karaoke_abbrev.dict.yaml`, ไฟล์ prelude (`default.yaml` ที่สร้างให้ schema_list มีแค่ `lao_karaoke`, `key_bindings.yaml`, `punctuation.yaml` ใช้ SHA เดียวกับที่ pin ใน `tools/rime_eval.py`), `LICENSE` (GPL-3.0), `dict-builder/sources/LICENSES.md` และ `dict-builder/sources/licenses/*`
@@ -144,7 +145,7 @@ def test_cli_exit_code(tmp_path): ...            # มี finding → 1, ไม�
 - Modify: `WeaselTSF/Globals.h`, `WeaselTSF/Register.cpp`, `WeaselSetup/imesetup.cpp`, `WeaselSetup/WeaselSetup.cpp`, `WeaselSetup/InstallOptionsDlg.*`
 
 **Interfaces:**
-- Produces: `WeaselSetup.exe /i` ลงทะเบียน TSF profile ใต้ LANGID `0x0454` และเรียก `InstallLayoutOrTip(L"0454:{<CLSID>}{<PROFILE>}", 0)` ซึ่งจะเพิ่มภาษาลาวเข้ารายการภาษาของผู้ใช้ด้วย ส่วน `/u` ยกเลิกการลงทะเบียนทั้งหมด
+- Produces: `KaokeSetup.exe /i` ลงทะเบียน TSF profile ใต้ LANGID `0x0454` และเรียก `InstallLayoutOrTip(L"0454:{<CLSID>}{<PROFILE>}", 0)` ซึ่งจะเพิ่มภาษาลาวเข้ารายการภาษาของผู้ใช้ด้วย ส่วน `/u` ยกเลิกการลงทะเบียนทั้งหมด
 
 - [ ] **Step 1:** ใน `Globals.h` ให้กำหนด `TEXTSERVICE_LANGID` เป็น `MAKELANGID(LANG_LAO, SUBLANG_LAO_LAO)` และลบ variant ภาษาจีน (HANT, HONGKONG, MACAU, SINGAPORE) ที่ใช้ตอนลงทะเบียนออก
 - [ ] **Step 2:** ใน `imesetup.cpp` ให้ทำดังนี้:
@@ -198,11 +199,11 @@ def test_rime_eval_uses_generated_default_yaml(tmp_path):  # prepare_workdir ไ
 
 **สิ่งที่ `kaoke.nsi` ต้องมี (ดัดแปลงจาก `weasel/output/install.nsi`):**
 - `Name "Kaoke Typing ${PRODUCT_VERSION}"`, `InstallDir` และ uninstall key ตาม Global Constraints, `RequestExecutionLevel admin`, ใช้ไอคอน `installer/icons/kaoke.ico`
-- ไฟล์ที่ติดตั้ง: ไบนารีของ Weasel fork (`weasel*.dll` ทุกสถาปัตยกรรม, `WeaselServer.exe`, `WeaselDeployer.exe`, `WeaselSetup.exe`, `rime.dll`, `WinSparkle.dll`, `start_service.bat`, `stop_service.bat`) และ `installer/build/data/*` ไปที่ `$INSTDIR\data`
+- ไฟล์ที่ติดตั้ง: ไบนารีของ Weasel fork (`kaoke.dll`, `kaokex64.dll`, `kaokeARM64X.dll`, `KaokeServer.exe`, `KaokeDeployer.exe`, `KaokeSetup.exe`, `rime.dll`, `WinSparkle.dll`, `start_service.bat`, `stop_service.bat`) และ `installer/build/data/*` ไปที่ `$INSTDIR\data`
 - **ห้ามมี** `DeleteRegKey HKLM SOFTWARE\Rime` และห้ามแตะ path ของ Weasel ใดๆ ห้ามติดตั้ง plum, rime-install, curl หรือ 7z
-- ลำดับการติดตั้ง: หยุด service เดิม (ถ้ามี, เพื่อรองรับการอัปเกรด) → คัดลอกไฟล์ → `WeaselSetup.exe /i` → `WeaselDeployer.exe /deploy` → เริ่ม service
+- ลำดับการติดตั้ง: หยุด service เดิม (ถ้ามี, เพื่อรองรับการอัปเกรด) → คัดลอกไฟล์ → `KaokeSetup.exe /i` → `KaokeDeployer.exe /deploy` → เริ่ม service
 - ตอนอัปเกรด ห้ามลบ `%AppData%\KaokeTyping`
-- ตัวถอนการติดตั้ง: หยุด service → `WeaselSetup.exe /u` → ลบ `$INSTDIR` และรีจิสทรี `Software\KaokeTyping` และ uninstall key **แต่เก็บ `%AppData%\KaokeTyping` ไว้** (ข้อมูลที่ระบบเรียนรู้เป็นของผู้ใช้)
+- ตัวถอนการติดตั้ง: หยุด service → `KaokeSetup.exe /u` → ลบ `$INSTDIR` และรีจิสทรี `Software\KaokeTyping` และ uninstall key **แต่เก็บ `%AppData%\KaokeTyping` ไว้** (ข้อมูลที่ระบบเรียนรู้เป็นของผู้ใช้)
 - `/S` ต้องทำงานครบโดยไม่มีหน้าต่าง
 - **ไม่มีหน้าเลือกโฟลเดอร์ และ `.onInit` ตั้ง `$INSTDIR` เป็นค่าตาม Global Constraints เสมอ** แม้จะส่ง `/D=` มา (D3)
 - WinSparkle: ฝัง public key EdDSA ใน `.rc` ของ WeaselServer (resource `EdDSAPub`) และตั้งค่าเริ่มต้นให้ automatic check ปิด (D1) ส่วน public key ให้รับจากผู้ใช้ ดู Task 7 Step 5
@@ -263,3 +264,26 @@ def test_rime_eval_uses_generated_default_yaml(tmp_path):  # prepare_workdir ไ
   - จนกว่าผู้ใช้จะทำขั้นตอนนี้เสร็จ job `release` ต้อง fail ทันทีถ้าไม่มี secret และห้ามปล่อย release ที่ไม่มีลายเซ็น
 - [ ] **Step 6:** commit ข้อความ `ci: build Kaoke Typing installer` และ push
 - [ ] **Step 7 (ผู้ใช้หรือ controller ที่ได้รับอนุญาต):** ทำตาม `manual-install-test.md` บนเครื่องจริง แล้วบันทึกผลกลับใน PR การติดตั้ง IME บนเครื่องนี้ต้องขออนุญาตผู้ใช้ก่อน
+
+---
+
+### Task 8: ปิดช่องโหว่ของ named pipe (ต้องเสร็จก่อนปล่อยเวอร์ชันใดๆ ให้ผู้ใช้)
+
+**ที่มา:** review ของ Task 3 (2026-12-15) ยืนยันว่า pipe ของ Weasel ต้นฉบับใช้ DACL `D:(A;;FA;;;SY)(A;;FA;;;WD)(A;;FA;;;AC)` (Everyone เข้าได้เต็ม), handle สืบทอดได้, ไม่มี `FILE_FLAG_FIRST_PIPE_INSTANCE` และไม่มี `PIPE_REJECT_REMOTE_CLIENTS` และชื่อ pipe มีแค่ชื่อผู้ใช้ บนเครื่องที่มีหลาย session (สลับผู้ใช้, RDP, terminal server) บัญชีอื่นจึงสร้าง instance ของ pipe เดียวกันแล้วรับข้อความที่ผู้ใช้พิมพ์ได้ ซึ่งขัดกับ anti-goal "ข้อความที่พิมพ์ต้องไม่ออกจากเครื่อง/ไม่ไปถึงคนอื่น" รายละเอียดอยู่ใน `docs/identity.md` หัวข้อ "IPC security"
+
+**Files (ใน `weasel/`):** `WeaselIPCServer/SecurityAttribute.cpp`, `WeaselIPC/PipeChannel.cpp` (และ header ที่เกี่ยวข้อง)
+
+**ข้อบังคับ:**
+- DACL สร้างตอนรันเป็น `S:(ML;;NW;;;LW)D:(A;;FA;;;SY)(A;;FA;;;<SID ของผู้ใช้>)(A;;FA;;;AC)` (SID จาก `OpenProcessToken` → `GetTokenInformation(TokenUser)` → `ConvertSidToStringSidW`) และ `bInheritHandle = FALSE`
+- เพิ่ม `PIPE_REJECT_REMOTE_CLIENTS` ใน pipe mode
+- `CreateNamedPipe` ครั้งแรกของ server ใช้ `FILE_FLAG_FIRST_PIPE_INSTANCE` และถ้าได้ `ERROR_ACCESS_DENIED` ให้หยุด (ไม่วน retry)
+- ฝั่ง client หลัง `CreateFile` ตรวจว่า server เป็นผู้ใช้คนเดียวกัน (`GetNamedPipeServerProcessId` → token user SID เทียบกับของ client) ถ้าไม่ตรงให้ตัดการเชื่อมต่อ
+- ชื่อ pipe สร้างจาก SID แทนชื่อผู้ใช้ (ถ้าไม่กระทบ client รุ่นเก่าเพราะ Kaoke ยังไม่เคยปล่อย)
+
+**การทดสอบ:** build ผ่านใน CI ของ Task 7, แล้วทดสอบด้วยมือตาม `docs/testing/manual-install-test.md` (เพิ่มหัวข้อ "แอป UWP/Store ยังพิมพ์ได้" และ "บัญชีที่สองบนเครื่องเดียวกันเชื่อมต่อ pipe ไม่ได้")
+
+- [ ] **Step 1:** แก้ตามข้อบังคับ commit ใน fork `kaoke: harden IPC pipe (owner-only DACL, first instance, reject remote)` แล้ว push
+- [ ] **Step 2:** bump submodule, push, ให้ `build-installer.yml` build ผ่าน
+- [ ] **Step 3:** เพิ่มหัวข้อทดสอบใน `manual-install-test.md` และ `docs/identity.md` บันทึกว่าแก้แล้ว
+- [ ] **Step 4:** ห้ามสร้างแท็ก `v*` หรือ Release ใดๆ ก่อน Task 8 เสร็จ (ใส่เงื่อนไขนี้ใน `docs/release/` ด้วย)
+

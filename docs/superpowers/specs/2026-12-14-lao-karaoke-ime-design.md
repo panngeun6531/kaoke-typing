@@ -85,7 +85,9 @@ kaoke-typing/
 │   ├── lao_karaoke.schema.yaml
 │   ├── lao_karaoke.dict.yaml       (ไฟล์ที่ build ได้)
 │   ├── lao_karaoke_abbrev.dict.yaml  (คำย่อแชต เช่น y→ຫຍັງ, h→ເຮັດ — แก้ด้วยมือ)
-│   └── default.custom.yaml         (ตั้งให้ schema_list มีแค่ lao_karaoke)
+│   └── lao_karaoke_abbrev.schema.yaml
+│   (ไม่มี default.custom.yaml: ไฟล์นั้นเป็นของผู้ใช้และ Kaoke Settings ตัวติดตั้งไม่ใส่ให้
+│    แต่ใส่ default.yaml ที่ installer/prepare_data.py สร้างจาก rime-prelude ให้ schema_list มีแค่ lao_karaoke)
 ├── settings-app/        # C# WPF (.NET Framework 4.8): Kaoke Settings + tests
 ├── weasel/              # git submodule → fork ของ rime/weasel (เปลี่ยนแบรนด์)
 ├── installer/           # สคริปต์ NSIS ที่ใส่ schema ไว้ล่วงหน้า และ deploy อัตโนมัติ
@@ -119,7 +121,8 @@ kaoke-typing/
   และตั้ง UI เป็นภาษาอังกฤษ (`/le`)
 - ลงทะเบียน IME ภายใต้ภาษา **Lao (lo-LA)** เพื่อให้ไปอยู่ในกลุ่มแป้นพิมพ์ลาวของ Windows
   (Weasel เดิมลงทะเบียนเป็นภาษาจีน จึงต้องแก้ส่วนนี้)
-- ตัวติดตั้งต้องใส่ schema ไว้ล่วงหน้า, ตั้ง `default.custom.yaml`, deploy อัตโนมัติ และถอนการติดตั้งได้จาก Settings
+- ตัวติดตั้งต้องใส่ schema ไว้ล่วงหน้า, ใส่ `default.yaml` ที่สร้างให้ `schema_list` มีแค่ `lao_karaoke`
+  (ไม่ใส่ `default.custom.yaml` ซึ่งเป็นของผู้ใช้), deploy อัตโนมัติ และถอนการติดตั้งได้จาก Settings
 - Build ผ่าน GitHub Actions (Windows runner, VS2022, boost, NSIS) เพื่อไม่ต้องติดตั้งเครื่องมือหนักๆ บนเครื่องพัฒนา
 
 ### 5.5 การเรียนรู้จากผู้ใช้ (ใช้ความสามารถของ RIME)
@@ -128,7 +131,8 @@ kaoke-typing/
 - **จำวลี:** เปิด `enable_sentence` และให้ RIME บันทึกวลีที่ผู้ใช้ยืนยันแล้ว เป็นคำใหม่ใน user dictionary
 - **แบบสะกด:** ระบบรับทุกแบบที่กำหนดใน algebra และ user dictionary จะจำคำที่ผู้ใช้เลือกตามรหัสที่พิมพ์จริง
   ทำให้คนที่พิมพ์ `huk` กับคนที่พิมพ์ `hak` ได้ลำดับคำที่เหมาะกับตัวเองไปเอง
-- ข้อมูลเก็บที่ `%AppData%\Rime` (หรือโฟลเดอร์ที่ตัวติดตั้งตั้งให้) **ไม่ส่งออกไปนอกเครื่อง**
+- ข้อมูลเก็บที่ `%AppData%\KaokeTyping` (หรือโฟลเดอร์ที่ผู้ใช้เลือกใน KaokeSetup) **ไม่ส่งออกไปนอกเครื่อง**
+  (ไม่ใช่ `%AppData%\Rime` ของ Weasel ตัวจริง ดู `docs/identity.md`)
 - ปิดการเรียนรู้ได้ด้วยการตั้ง `enable_user_dict: false` ใน `lao_karaoke.custom.yaml` (ทำผ่าน Kaoke Settings)
 
 ### 5.6 โปรแกรมตั้งค่า Kaoke Settings
@@ -154,7 +158,7 @@ kaoke-typing/
   | ข้อมูล | สำรองข้อมูล (zip: user dict snapshot + custom files), นำเข้า, ล้างสิ่งที่เรียนรู้ (ต้องยืนยัน) | — |
 
 - **บันทึกแล้วมีผลทันที:** แก้เฉพาะไฟล์ `*.custom.yaml` (patch) และไม่แตะไฟล์หลัก
-  จากนั้นสั่ง `WeaselDeployer.exe /deploy` ให้ทำงานต่อเอง
+  จากนั้นสั่ง `KaokeDeployer.exe /deploy` ให้ทำงานต่อเอง
 - เปิดได้จากเมนู Start และจากเมนูคลิกขวาที่ไอคอน IME (เพิ่มเมนู "Kaoke Settings" ใน fork ของ Weasel)
 - อ่านค่าเดิมจากไฟล์ทุกครั้งที่เปิด ถ้าไฟล์ผิดรูปแบบ ให้แจ้งผู้ใช้และเสนอคืนค่าเริ่มต้น ห้ามปิดตัวเองไปเฉยๆ
 - **การนำเข้าไฟล์สำรองต้องปลอดภัย (security review 2026-12-14, D4):** zip ที่ได้มาจากคนอื่น (เช่น "ชุดคำศัพท์") ต้องทำโค้ดหรือดักข้อความที่พิมพ์ไม่ได้ ข้อบังคับ:

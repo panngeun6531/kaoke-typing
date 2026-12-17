@@ -711,6 +711,15 @@ function Test-Substitute([string] $Who) {
   $p = New-Object KaokeSmokeNative+TF_INPUTPROCESSORPROFILE
   try {
     $hr2 = [KaokeSmokeNative]::GetProfile([guid]$Clsid, [uint16]$LangId, [guid]$ProfileGuid, [ref]$p)
+    # Seen once on windows-2022 right after a SYSTEM install that followed
+    # the admin uninstall: E_FAIL while the registry and
+    # GetSubstituteKeyboardLayout already had the profile. Ask again for up
+    # to 10 s before judging; every failed try is logged.
+    for ($try = 1; $hr2 -ne 0 -and $try -le 5; $try++) {
+      Write-Info 'GetProfile (retry)' ('try {0}: hr=0x{1:X8}; asking again in 2 s' -f $try, $hr2)
+      Start-Sleep -Seconds 2
+      $hr2 = [KaokeSmokeNative]::GetProfile([guid]$Clsid, [uint16]$LangId, [guid]$ProfileGuid, [ref]$p)
+    }
     $sub = $p.hklSubstitute.ToInt64()
     Write-Info 'ITfInputProcessorProfileMgr::GetProfile' ('hr=0x{0:X8} langid=0x{1:X4} hklSubstitute=0x{2:X8} dwFlags=0x{3:X} (1 active, 2 enabled) dwCaps=0x{4:X}' -f $hr2, $p.langid, $sub, $p.dwFlags, $p.dwCaps)
     Assert-That ($hr2 -eq 0) 'TSF knows the Lao profile (GetProfile)' ('hr=0x{0:X8}' -f $hr2)

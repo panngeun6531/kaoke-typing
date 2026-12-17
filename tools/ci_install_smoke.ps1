@@ -446,7 +446,9 @@ function Get-PendingRenames {
     $v = @($sm.$name)
     for ($i = 0; $i -lt $v.Count; $i += 2) {
       if (-not $v[$i]) { continue }
-      $src = ($v[$i] -replace '^\\\?\?\\', '').ToLowerInvariant()
+      # e.g. '\??\C:\Windows\System32\kaoke.dll.old.0', or with a flags
+      # prefix: '*1\??\C:\...' (seen on Server 2022 and Windows 11).
+      $src = ($v[$i] -replace '^\*\d+', '' -replace '^\\\?\?\\', '').ToLowerInvariant()
       $dst = ''
       if ($i + 1 -lt $v.Count) { $dst = $v[$i + 1] }
       $set[$src] = $dst

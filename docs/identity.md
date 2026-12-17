@@ -528,6 +528,14 @@ that code could read and drive other apps' compositions. Code:
   into a copy and made consistent (at most 100 candidates, as many comments
   and labels as candidates, `highlighted` inside the list), and a bad
   serialized reply is logged, not shown in a message box inside the host app.
+  Since the Pass B follow-up (m7) the client reads serialized replies with
+  `BoundedWiarchive` (`WeaselIPC/Deserializer.h`), boost's `text_wiarchive`
+  with limits: a value longer than 32K characters, a list (candidates,
+  comments, labels, text attributes) of more than 100 items, or a string
+  longer than the reply itself is refused before anything is allocated.
+  boost reserves a vector's count and resizes a string to its length before
+  reading them, so a reply of a few bytes from a rogue server used to be able
+  to make the host app allocate gigabytes.
 - **Elevation and integrity of the server (T7, L1).** `include/KaokeElevation.h`.
   `KaokeServer.exe` handles `/ascii` and `/q` (client-only) first. Then, if it
   runs in an AppContainer or below Medium (or its token cannot be read), it

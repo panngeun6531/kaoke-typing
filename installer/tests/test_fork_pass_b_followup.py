@@ -239,3 +239,41 @@ def test_m1_identity_doc_says_what_holds():
                    "no longer *end* a running server",
                    "It can still use the moments it does not make"):
         assert needle in flat, needle
+
+
+# ---------------------------------------------------------------- m7
+
+
+def test_m7_replies_are_read_with_a_bounded_archive(src):
+    des = code(src("WeaselIPC/Deserializer.h"))
+    arch = des[des.index("class BoundedWiarchive"):des.index("template <typename T>")]
+    assert "public boost::archive::text_wiarchive_impl<BoundedWiarchive>" in arch
+    for ipp in ("basic_text_iarchive.ipp", "text_wiarchive_impl.ipp"):
+        assert f"#include <boost/archive/impl/{ipp}>" in des, ipp
+    assert "init();" in arch  # the header is read and checked as before
+    # Lists: the count is checked before boost reserves/resizes the vector.
+    count = body(arch, "  void load(boost::serialization::collection_size_type& t)", indent="  ")
+    assert count.index("load(n);") < count.index("if (n > max_items_)") < count.index("throw_exception(")
+    # Strings: the length is checked before the string is resized.
+    wstr = body(arch, "  void load(std::wstring& ws)", indent="  ")
+    assert wstr.index("*this >> size;") < wstr.index("if (size > max_chars_)") < wstr.index("ws.resize(size);")
+    assert wstr.index("throw_exception(") < wstr.index("ws.resize(size);")
+
+
+def test_m7_try_deserialize_caps_the_reply_and_uses_the_bounded_archive(src):
+    des = code(src("WeaselIPC/Deserializer.h"))
+    assert "constexpr size_t kMaxReplyChars = 32 * 1024;" in des
+    assert "constexpr size_t kMaxReplyItems = 100;" in des
+    fn = des[des.index("bool TryDeserialize("):des.index("class Deserializer {")]
+    assert "size_t max_items = kMaxReplyItems" in fn
+    assert fn.index("if (text.size() > kMaxReplyChars) {") < fn.index("try {")
+    assert "BoundedWiarchive ia(ss, max_items, text.size());" in fn
+    assert "text_wiarchive ia(" not in fn
+    assert "MessageBox" not in fn
+    # No other plain text_wiarchive reads a server reply in the client.
+    for rel in ("WeaselIPC/ContextUpdater.cpp", "WeaselIPC/Styler.cpp", "WeaselIPC/Configurator.cpp",
+                "WeaselIPC/ActionLoader.cpp", "WeaselIPC/Committer.cpp", "WeaselIPC/ResponseParser.cpp"):
+        assert "text_wiarchive" not in code(src(rel)), rel
+    cand = code(body(src("WeaselIPC/ContextUpdater.cpp"), "void ContextUpdater::_StoreCand("))
+    assert "TryDeserialize(value, loaded, kMaxCandidates)" in cand
+    assert "static constexpr size_t kMaxCandidates = 100;" in code(src("WeaselIPC/ContextUpdater.cpp"))

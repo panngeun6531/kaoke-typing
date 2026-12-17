@@ -108,11 +108,29 @@ VIAddVersionKey /LANG=${LANG_ENGLISH} "LegalCopyright" "GPL-3.0; Copyleft RIME D
 
 !macro STOP_SERVER un
 Function ${un}StopServer
+  Push $1
+  Push $2
   ${If} ${FileExists} "$INSTDIR\KaokeServer.exe"
     ExecWait '"$INSTDIR\KaokeServer.exe" /quit'
+    ; /quit returns once it has asked; give this desktop's server (its IPC
+    ; window) up to 3 s to exit, so the log below tells a clean /quit from a
+    ; refused one (manual test 13E step 5).
+    StrCpy $1 0
+    ${Do}
+      FindWindow $2 "KaokeTypingIPCWindow_1.0"
+      ${If} $2 = 0
+      ${OrIf} $1 >= 10
+        ${ExitDo}
+      ${EndIf}
+      IntOp $1 $1 + 1
+      Sleep 300
+    ${Loop}
   ${EndIf}
   nsExec::Exec '"$SYSDIR\taskkill.exe" /F /IM KaokeServer.exe'
   Pop $0
+  DetailPrint "taskkill /IM KaokeServer.exe exit code: $0 (128: none was running after /quit)"
+  Pop $2
+  Pop $1
 FunctionEnd
 !macroend
 !insertmacro STOP_SERVER ""

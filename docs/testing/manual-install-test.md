@@ -559,6 +559,22 @@ Global Win32 ไม่ต้อง) และจดบรรทัดที่�
      (deployer ที่ elevated ไม่แตะโฟลเดอร์ผู้ใช้ และส่งต่อไม่ได้เพราะ shell เป็นของ U)
    - [ ] รัน `& 'C:\Program Files\KaokeTyping\KaokeServer.exe'` ใน PowerShell เดียวกัน: ไม่มี
      `KaokeServer.exe` ของ X เกิดขึ้น (แอป elevated ของ X ใน session ของ U จึงไม่มี Kaoke: ตั้งใจ)
+5. คำสั่งควบคุมจากแอป elevated (m2) ให้ server ตัวปกติ (Elevated = No) ทำงานอยู่ตามขั้น 1 และเปิด DebugView
+   server อ่าน token ของ client เพื่อดูว่าเป็นแอป Store/low integrity หรือไม่ ถ้าอ่านไม่ได้จะ**ปฏิเสธ**คำสั่งควบคุม
+   (ปลอดภัยไว้ก่อน) ขั้นนี้ดูว่า Windows ให้ server ตัวปกติอ่าน token ของแอป elevated ได้หรือไม่
+   1. เปิด Notepad แบบ **Run as administrator** เลือก Kaoke Typing คลิกตัวบ่งชี้ภาษาของ Kaoke แล้วเลือก **Deploy**
+      - [ ] KaokeDeployer ทำงาน (หรือ server เข้าสู่ maintenance แล้วกลับมา) และ DebugView **ไม่มี**
+        `KaokeServer: cannot read a client's token` (ถ้ามี ให้จดเลข error ท้ายบรรทัด)
+   2. ใน PowerShell admin:
+      `& 'C:\Program Files\KaokeTyping\KaokeServer.exe' /quit; Start-Sleep 3; Get-Process KaokeServer -ErrorAction SilentlyContinue`
+      - [ ] ไม่พบ `KaokeServer` (ออกเองจาก `/quit` ไม่ต้องใช้ `taskkill`)
+   3. เริ่ม server ใหม่ตามขั้น 1 แล้วติดตั้งทับด้วยตัวติดตั้งเดิมแบบมีหน้าต่าง (ไม่ใช้ `/S`) ที่หน้าสุดท้ายกด
+      **Show details** คลิกขวา → **Copy Details To Clipboard**
+      - [ ] มีบรรทัด `taskkill /IM KaokeServer.exe exit code: 128` (ไม่มี server เหลือหลัง `/quit`)
+        ถ้าเป็น `exit code: 0` แปลว่า `/quit` ไม่ได้ปิด server และตัวติดตั้งต้อง `taskkill /F` แทน
+   - ถ้าข้อ 1-3 ไม่ผ่านและ DebugView มี error **5** (ERROR_ACCESS_DENIED): server ตัวปกติอ่าน token ของแอป
+     elevated ไม่ได้ คำสั่งควบคุมจากแอป elevated จึงถูกปฏิเสธ (การพิมพ์ไม่เสีย) แนบบรรทัด DebugView ใน PR:
+     ข้อนี้ต้องตัดสินใจออกแบบ (ดู m2 ใน `pass-b-followup-report.md`) ไม่ใช่ช่องโหว่
 
 **F. WER และ WinSparkle (L2, L5)**
 
@@ -606,6 +622,7 @@ Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting\Local
 | 13C `taskkill /F` server 3 รอบ: ทุกแอปกลับมาพิมพ์ได้, ไม่มี Application Error | | | |
 | 13D Notepad Low เปิดก่อน: ไม่มี server Low, server Medium เริ่มจาก Notepad ปกติ แล้ว Low พิมพ์ได้ | | | |
 | 13E เริ่มจากแอป elevated: server Elevated = No; `KaokeDeployer /deploy` จาก admin ทำงานแบบไม่ elevated | | | |
+| 13E5 Deploy จาก Notepad admin ได้, `/quit` จาก PowerShell admin ปิด server เอง, log ตัวติดตั้ง `taskkill ... exit code: 128` (ถ้าไม่ผ่าน: เลข error ใน DebugView) | | | |
 | 13F ไม่มี WER `DumpFolder`; Check for updates ใน dev build ไม่มีผล | | | |
 
 แนบ log จาก `%TEMP%\rime.kaoke` ถ้าข้อใดไม่ผ่าน

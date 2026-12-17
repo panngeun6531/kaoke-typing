@@ -17,6 +17,13 @@
   3. As SYSTEM (a scheduled task, as Intune/SCCM run a Win32 app): install,
      upgrade and uninstall with nothing in use (exit 0), checks.
 
+  FIELD-4 (after the admin install): one KaokeServer per user and session.
+  A server is started and must serve (its pipe answers ECHO); then five
+  start_service.bat run at once, and 15 s later exactly one server (the
+  same pid) runs and its pipe exists and answers; then KaokeServer.exe
+  /restart leaves exactly one server, with a new pid, that serves.
+  KaokeServer.log is copied to the log folder.
+
   After each install: exit code 0 or 3010; files in Program Files\KaokeTyping
   and kaoke*.dll in the system folders; the TSF TIP and its Lao (0x0454)
   language profile; the profile's substitute keyboard layout is US
@@ -474,6 +481,130 @@ function Get-KaokeServers {
     })
 }
 
+# This account's servers in this session (FIELD-4 counts only these).
+function Get-MyKaokeServers {
+  $me = [Security.Principal.WindowsIdentity]::GetCurrent().Name
+  $session = [Diagnostics.Process]::GetCurrentProcess().SessionId
+  return @(Get-KaokeServers | Where-Object { $_.User -ieq $me -and $_.Session -eq $session })
+}
+
+# \\.\pipe\KaokeTypingNamedPipe_<user SID>_<session id> (weasel::GetPipeName),
+# without the \\.\pipe\ prefix.
+function Get-KaokePipeName {
+  $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+  return "KaokeTypingNamedPipe_${sid}_$([Diagnostics.Process]::GetCurrentProcess().SessionId)"
+}
+
+function Test-PipeExists([string] $Name) {
+  $found = $false
+  try {
+    $found = @([IO.Directory]::GetFiles('\\.\pipe\') | Where-Object { $_ -ieq "\\.\pipe\$Name" }).Count -gt 0
+  } catch { }
+  if (-not $found) { $found = Test-Path -LiteralPath "\\.\pipe\$Name" }
+  return $found
+}
+
+# Sends WEASEL_IPC_ECHO (WM_APP + 1) as a 12-byte PipeMessage and waits up to
+# 5 s for the reply: proves the server's listener runs (RIME initialized).
+# Returns '' on success, else what went wrong.
+function Test-PipeAnswers([string] $Name) {
+  $c = New-Object System.IO.Pipes.NamedPipeClientStream('.', $Name, [System.IO.Pipes.PipeDirection]::InOut,
+    [System.IO.Pipes.PipeOptions]::Asynchronous, [System.Security.Principal.TokenImpersonationLevel]::Identification)
+  try {
+    $c.Connect(5000)
+    $c.ReadMode = [System.IO.Pipes.PipeTransmissionMode]::Message
+    $msg = New-Object byte[] 12
+    [BitConverter]::GetBytes([uint32]0x8001).CopyTo($msg, 0)
+    $c.Write($msg, 0, $msg.Length)
+    $c.Flush()
+    $buf = New-Object byte[] 65536
+    $read = $c.ReadAsync($buf, 0, $buf.Length)
+    if (-not $read.Wait(5000)) { return 'no reply within 5 s' }
+    if ($read.Result -lt 4) { return "reply of $($read.Result) bytes" }
+    return ''
+  } catch {
+    return "$_"
+  } finally {
+    $c.Dispose()
+  }
+}
+
+# Waits up to $TimeoutSec for exactly one server of this account (and, with
+# $NotPid, one whose pid differs) whose pipe exists and answers.
+function Wait-OneServingServer([int] $TimeoutSec, [int] $NotPid = 0) {
+  $pipe = Get-KaokePipeName
+  $deadline = (Get-Date).AddSeconds($TimeoutSec)
+  do {
+    $s = @(Get-MyKaokeServers)
+    if ($s.Count -eq 1 -and $s[0].Pid -ne $NotPid -and (Test-PipeExists $pipe) -and (Test-PipeAnswers $pipe) -eq '') {
+      return $s[0]
+    }
+    Start-Sleep -Milliseconds 500
+  } while ((Get-Date) -lt $deadline)
+  return $null
+}
+
+function Write-ServerDiagnostics {
+  $dir = Join-Path $env:TEMP 'rime.kaoke'
+  $log = Join-Path $dir 'KaokeServer.log'
+  if (Test-Path -LiteralPath $log) {
+    Copy-Item -LiteralPath $log -Destination (Join-Path $LogDir "KaokeServer-$($script:Phase -replace '[\\/]', '-').log") -Force
+    foreach ($line in @(Get-Content -LiteralPath $log | Select-Object -Last 40)) { Write-Log "  KaokeServer.log: $line" }
+  } else {
+    Write-Log "  no $log"
+  }
+  $rime = @(Get-ChildItem -LiteralPath $dir -Filter 'rime.weasel.*' -File -ErrorAction SilentlyContinue)
+  Write-Log "  $($rime.Count) RIME log file(s) in $dir"
+}
+
+# FIELD-4: one KaokeServer per user and session. A plain start (what every
+# app's start_service.bat runs) must leave a running server alone; only
+# KaokeServer.exe /restart replaces it. Before the fix, each start shut the
+# running server down, so concurrent starts after sign-in left none serving.
+function Test-SingleServer {
+  $script:Phase = 'admin/single-server'
+  $exe = Join-Path $InstallDir 'KaokeServer.exe'
+  $bat = Join-Path $InstallDir 'start_service.bat'
+  $pipe = Get-KaokePipeName
+  $lua = $null
+  try { $lua = (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System' -ErrorAction Stop).EnableLUA } catch { }
+  $label = ''
+  try { $label = ((whoami /groups /fo csv | ConvertFrom-Csv) | Where-Object { $_.'Group Name' -like 'Mandatory Label\*' }).'Group Name' } catch { }
+  Write-Info 'token' "EnableLUA=$lua; $label; pipe \\.\pipe\$pipe"
+
+  $first = @(Get-MyKaokeServers)
+  Write-Info 'KaokeServer.exe of this account before' $(if ($first) { ($first | ForEach-Object { "pid $($_.Pid)" }) -join ', ' } else { 'none; starting one' })
+  if ($first.Count -eq 0) { Start-Process -FilePath $exe -WorkingDirectory $InstallDir }
+  $server = Wait-OneServingServer 90
+  Assert-That ($null -ne $server) 'a started KaokeServer serves (one process, pipe answers ECHO)' $(if ($server) { "pid $($server.Pid)" } else { "servers: $((@(Get-MyKaokeServers) | ForEach-Object { $_.Pid }) -join ', '); pipe exists $(Test-PipeExists $pipe); $(Test-PipeAnswers $pipe)" })
+  if (-not $server) { Write-ServerDiagnostics; return }
+
+  # Five plain starts at once, as five apps' IMEs would.
+  $launched = @(1..5 | ForEach-Object { Start-Process -FilePath $bat -WorkingDirectory $InstallDir -WindowStyle Hidden -PassThru })
+  Write-Info 'start_service.bat launched concurrently' "$($launched.Count) (pids $(($launched | ForEach-Object { $_.Id }) -join ', '))"
+  Start-Sleep -Seconds 15
+  $after = @(Get-MyKaokeServers)
+  Assert-That ($after.Count -eq 1) 'exactly one KaokeServer 15 s after 5 concurrent start_service.bat' "$($after.Count): $(($after | ForEach-Object { "pid $($_.Pid)" }) -join ', ')"
+  Assert-That ($after.Count -eq 1 -and $after[0].Pid -eq $server.Pid) 'the running server was not replaced by the plain starts' "before pid $($server.Pid), after $(($after | ForEach-Object { $_.Pid }) -join ', ')"
+  Assert-That (Test-PipeExists $pipe) 'the pipe exists' "\\.\pipe\$pipe"
+  $answer = Test-PipeAnswers $pipe
+  Assert-That ($answer -eq '') 'the pipe answers ECHO' $(if ($answer) { $answer } else { 'reply received' })
+
+  # An explicit /restart replaces it: one server afterwards, a new pid.
+  Start-Process -FilePath $exe -ArgumentList '/restart' -WorkingDirectory $InstallDir
+  $new = Wait-OneServingServer 60 $server.Pid
+  Assert-That ($null -ne $new) 'KaokeServer.exe /restart: one server afterwards, with a new pid, and it serves' $(if ($new) { "pid $($server.Pid) -> $($new.Pid)" } else { "servers: $((@(Get-MyKaokeServers) | ForEach-Object { $_.Pid }) -join ', ')" })
+  if ($new) {
+    Start-Sleep -Seconds 5
+    $settled = @(Get-MyKaokeServers)
+    Assert-That ($settled.Count -eq 1 -and $settled[0].Pid -eq $new.Pid) 'still exactly that one server 5 s after /restart' (($settled | ForEach-Object { "pid $($_.Pid)" }) -join ', ')
+  }
+  Write-ServerDiagnostics
+
+  # Leave no server behind for the next phase (the installer stops it too).
+  foreach ($s in Get-MyKaokeServers) { Stop-Process -Id $s.Pid -Force -ErrorAction SilentlyContinue }
+}
+
 # The current user's Windows language list entry for Kaoke (what
 # InstallLayoutOrTip adds): HKCU\Control Panel\International\User Profile\<lang>.
 function Find-LanguageListEntry {
@@ -831,6 +962,7 @@ function Invoke-Round([string] $Who, [string] $Installer) {
     Write-Info 'KaokeSetup.exe /account (this account)' "$($script:Account)"
   }
   $id = Test-Installed $Who $code $null
+  if ($Who -eq 'admin') { Test-SingleServer }
 
   $script:Phase = "$Who/upgrade"
   $code = Invoke-As $Who $Installer '/S'

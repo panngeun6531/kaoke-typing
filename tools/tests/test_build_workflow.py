@@ -118,3 +118,43 @@ def test_smoke_script_checks_what_the_risks_ask_for():
     # Runs in Windows PowerShell 5.1 too (the SYSTEM task): no 7-only operators.
     code = re.sub(r"(?m)#.*$", "", s)
     assert "??" not in code and "?." not in code.replace("'?.'", "")
+
+
+def _function(script, name):
+    """The PowerShell function `name`: from its header to the next one."""
+    m = re.search(r"^function " + re.escape(name) + r"\b.*?(?=^function |\Z)", script, re.M | re.S)
+    assert m, name
+    return m.group(0)
+
+
+def test_smoke_script_checks_one_server_per_session():
+    """FIELD-4: concurrent plain starts leave exactly one serving server, and
+    /restart replaces it. Runs after the admin install on both runners."""
+    s = SMOKE.read_text(encoding="utf-8")
+    assert re.search(r"\$id = Test-Installed \$Who \$code \$null\s+"
+                     r"if \(\$Who -eq 'admin'\) \{ Test-SingleServer \}", s)
+    single = _function(s, "Test-SingleServer")
+    # Five start_service.bat at once, then 15 s, then exactly one server
+    # (the same pid), the pipe exists and answers.
+    launch = single.index("1..5 | ForEach-Object { Start-Process -FilePath $bat")
+    wait = single.index("Start-Sleep -Seconds 15", launch)
+    count = single.index("'exactly one KaokeServer 15 s after 5 concurrent start_service.bat'", wait)
+    assert launch < wait < count
+    assert "$after.Count -eq 1" in single
+    assert "$after[0].Pid -eq $server.Pid" in single
+    assert "Assert-That (Test-PipeExists $pipe) 'the pipe exists'" in single
+    assert "'the pipe answers ECHO'" in single
+    # /restart: one server afterwards, with a new pid.
+    restart = single.index("-ArgumentList '/restart'")
+    assert restart > count
+    assert "Wait-OneServingServer 60 $server.Pid" in single[restart:]
+    assert "$settled.Count -eq 1 -and $settled[0].Pid -eq $new.Pid" in single
+    assert "Write-ServerDiagnostics" in single
+    # Only this account's servers in this session count; the pipe name is
+    # weasel::GetPipeName's.
+    assert "$_.User -ieq $me -and $_.Session -eq $session" in _function(s, "Get-MyKaokeServers")
+    assert 'KaokeTypingNamedPipe_${sid}_' in _function(s, "Get-KaokePipeName")
+    echo = _function(s, "Test-PipeAnswers")
+    assert "[uint32]0x8001" in echo  # WEASEL_IPC_ECHO = WM_APP + 1
+    assert "New-Object byte[] 12" in echo  # sizeof(PipeMessage)
+    assert "KaokeServer.log" in _function(s, "Write-ServerDiagnostics")

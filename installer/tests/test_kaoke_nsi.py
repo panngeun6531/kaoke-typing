@@ -16,7 +16,7 @@ BINARIES = {"kaoke.dll", "kaokex64.dll", "kaokeARM.dll", "kaokeARM64.dll", "kaok
 def code():
     """The script without comments."""
     lines = []
-    for ln in NSI.read_text(encoding="utf-8").splitlines():
+    for ln in NSI.read_text(encoding="utf-8-sig").splitlines():
         s = ln.strip()
         if s.startswith((";", "#")):
             continue

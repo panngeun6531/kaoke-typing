@@ -1,4 +1,4 @@
-; Kaoke Typing installer. Adapted from the upstream Weasel 0.17.4 install.nsi
+﻿; Kaoke Typing installer. Adapted from the upstream Weasel 0.17.4 install.nsi
 ; in the fork's output/ folder, with every Weasel identity replaced
 ; (docs/identity.md); it never touches Weasel's keys, folders or files.
 ;

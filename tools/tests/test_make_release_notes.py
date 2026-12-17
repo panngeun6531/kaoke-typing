@@ -33,6 +33,7 @@ def test_notes_point_at_the_installer_and_the_signoff():
     assert "More info" in notes and "Run anyway" in notes
     assert f"{REPO}/blob/{SHA}/docs/release/signoff/v1.2.3.md" in notes
     assert "librime" not in notes  # only with --librime-tag
+    assert "ARM64" in notes  # T9: ARM64 hardware status is stated
 
 
 def test_commits_are_normalised_full_shas():

@@ -62,8 +62,12 @@ def make_release_notes(version: str, commit: str, fork_commit: str,
         "- `appcast.xml`: the feed for the in-app update check (off by default). "
         "The installer is EdDSA-signed for it.",
         "",
-        f"Manual-test sign-off for this release: [docs/release/signoff/v{version}.md]"
-        f"({blob}/docs/release/signoff/v{version}.md).",
+        "Windows 11 on ARM64: the installer installs and uninstalls there (checked "
+        "by CI), but typing on real ARM64 hardware is only tested if the sign-off "
+        "below lists an ARM64 build.",
+        "",
+        f"Manual-test sign-off for this release (tested Windows builds): "
+        f"[docs/release/signoff/v{version}.md]({blob}/docs/release/signoff/v{version}.md).",
         "",
         "## Source code (GPL-3.0)",
         "",

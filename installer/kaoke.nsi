@@ -20,7 +20,8 @@
 ; language list itself (docs/identity.md, "Per-user registration"). The
 ; install folder is fixed (no directory page; /D= is ignored). Uninstall keeps
 ; the user's data (%AppData%\KaokeTyping or the folder chosen in setup). A
-; silent install or uninstall that needs a restart exits with 3010.
+; silent install or uninstall that needs a restart (a TSF DLL was in use, I5)
+; exits with 3010.
 
 Unicode true
 
@@ -116,6 +117,57 @@ FunctionEnd
 !macroend
 !insertmacro STOP_SERVER ""
 !insertmacro STOP_SERVER "un."
+
+;--------------------------------
+; I5: is a restart needed for the TSF DLLs? KaokeSetup.exe replaces or
+; deletes kaoke*.dll in the system folders; a DLL that a running program has
+; loaded cannot be, so it renames it to <name>.old.<n> and has Windows delete
+; that at the next restart (and deletes such copies of earlier runs when it
+; can). So a kaoke*.dll.old.* still there afterwards (or, for the uninstall,
+; any kaoke*.dll* left) is exactly a DLL that waits for the restart. Push the
+; pattern; returns the first file found, or "" (none), on the stack.
+
+!macro _FIND_KAOKE_SYSTEM_FILE dir
+  ${If} $R2 == ""
+    ClearErrors
+    FindFirst $R0 $R1 "${dir}\$R3"
+    ${IfNot} ${Errors}
+    ${AndIf} $R1 != ""
+      StrCpy $R2 "${dir}\$R1"
+    ${EndIf}
+    ${If} $R0 != ""
+      FindClose $R0
+    ${EndIf}
+  ${EndIf}
+!macroend
+
+!macro FIND_KAOKE_SYSTEM_FILE un
+Function ${un}FindKaokeSystemFile
+  Exch $R3
+  Push $R0
+  Push $R1
+  Push $R2
+  StrCpy $R0 ""
+  StrCpy $R2 ""
+  ; The real System32 (not SysWOW64) for this 32-bit installer.
+  ${If} ${RunningX64}
+    ${DisableX64FSRedirection}
+  ${EndIf}
+  !insertmacro _FIND_KAOKE_SYSTEM_FILE "$WINDIR\System32"
+  !insertmacro _FIND_KAOKE_SYSTEM_FILE "$WINDIR\SysWOW64"
+  !insertmacro _FIND_KAOKE_SYSTEM_FILE "$WINDIR\SysArm32"
+  ${If} ${RunningX64}
+    ${EnableX64FSRedirection}
+  ${EndIf}
+  StrCpy $R3 $R2
+  Pop $R2
+  Pop $R1
+  Pop $R0
+  Exch $R3
+FunctionEnd
+!macroend
+!insertmacro FIND_KAOKE_SYSTEM_FILE ""
+!insertmacro FIND_KAOKE_SYSTEM_FILE "un."
 
 ;--------------------------------
 
@@ -268,8 +320,13 @@ Section "Kaoke Typing" SecMain
     DetailPrint "KaokeServer.exe not started: no desktop user"
   ${EndIf}
 
-  ; Old TSF DLLs still loaded in running programs are replaced at restart.
-  ${If} $Upgrade = 1
+  ; I5: ask for a restart only if a TSF DLL was in use (KaokeSetup left a
+  ; kaoke*.dll.old.* copy for the restart), not on every upgrade.
+  Push "kaoke*.dll.old.*"
+  Call FindKaokeSystemFile
+  Pop $0
+  ${If} $0 != ""
+    DetailPrint "In use until the next restart: $0"
     SetRebootFlag true
   ${EndIf}
   ; A silent install that needs a restart says so in its exit code
@@ -311,6 +368,14 @@ Section "Uninstall"
     DetailPrint "WARNING: KaokeSetup.exe /u exit code: $0; unregistering was incomplete (see docs/testing/manual-install-test.md, uninstall checks)."
   ${Else}
     DetailPrint "KaokeSetup.exe /u exit code: 0"
+  ${EndIf}
+  ; I5: a DLL still loaded by a running program is deleted at the restart.
+  Push "kaoke*.dll*"
+  Call un.FindKaokeSystemFile
+  Pop $0
+  ${If} $0 != ""
+    DetailPrint "Deleted at the next restart: $0"
+    SetRebootFlag true
   ${EndIf}
   ; A program may have restarted the server in the meantime.
   Call un.StopServer

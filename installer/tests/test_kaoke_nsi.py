@@ -174,3 +174,37 @@ def test_setup_failure_includes_exec_errors(code):
     clear = main.rfind("ClearErrors", 0, setup)
     assert clear != -1 and main[clear:setup].count("ExecWait") == 1  # only the /s one
     assert re.search(r"\$\{If\} \$\{Errors\}\s+\$\{OrIf\} \$0 != 0", main[setup:])
+
+
+def test_reboot_flag_only_when_a_dll_was_in_use(code):
+    """I5: no restart on every upgrade. The install sets the reboot flag only
+    when KaokeSetup left a kaoke*.dll.old.* copy for the restart, the
+    uninstall only when a kaoke*.dll* is left; 3010 follows the flag."""
+    main = section(code, "Kaoke Typing")
+    un = section(code, "Uninstall")
+    # Never unconditionally, never tied to $Upgrade.
+    assert not re.search(r"\$Upgrade = 1\s+SetRebootFlag", main)
+    for sec, prefix, pattern in ((main, "", "kaoke*.dll.old.*"), (un, "un.", "kaoke*.dll*")):
+        m = re.search(r'Push "' + re.escape(pattern) + r'"\s+Call ' + re.escape(prefix)
+                      + r'FindKaokeSystemFile\s+Pop \$0\s+\$\{If\} \$0 != ""\s+'
+                      r'DetailPrint "[^"]*\$0"\s+SetRebootFlag true\s+\$\{EndIf\}', sec)
+        assert m, prefix + "FindKaokeSystemFile"
+        assert len(re.findall(r"SetRebootFlag true", sec)) == 1
+        # The check comes after KaokeSetup and before the 3010 exit code.
+        setup = sec.index('KaokeSetup.exe" /s' if not prefix else 'KaokeSetup.exe" /u')
+        assert setup < m.start() < sec.index("SetErrorLevel 3010")
+    # The search looks in the real system folders (not redirected to SysWOW64).
+    fm = re.search(r"^!macro FIND_KAOKE_SYSTEM_FILE un\s+Function \$\{un\}FindKaokeSystemFile\b"
+                   r".*?^FunctionEnd\s+!macroend", code, re.M | re.S)
+    assert fm, "FIND_KAOKE_SYSTEM_FILE"
+    for prefix in ("", "un."):
+        assert f'!insertmacro FIND_KAOKE_SYSTEM_FILE "{prefix}"' in code
+    for fn in (fm.group(0),):
+        order = [fn.index(s) for s in ("${DisableX64FSRedirection}", "_FIND_KAOKE_SYSTEM_FILE",
+                                       "${EnableX64FSRedirection}")]
+        assert order == sorted(order)
+        for d in ("System32", "SysWOW64", "SysArm32"):
+            assert '_FIND_KAOKE_SYSTEM_FILE "$WINDIR\\' + d + '"' in fn
+    macro = re.search(r"^!macro _FIND_KAOKE_SYSTEM_FILE dir.*?^!macroend", code, re.M | re.S)
+    assert macro and 'FindFirst $R0 $R1 "${dir}\\$R3"' in macro.group(0)
+    assert "FindClose $R0" in macro.group(0)

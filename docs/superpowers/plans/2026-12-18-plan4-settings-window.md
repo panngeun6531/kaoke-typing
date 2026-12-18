@@ -90,10 +90,10 @@ Saving deploys, and rolls back if the deploy fails.
   patch:
     "engine/processors/@before 1": lua_processor@*kaoke_space  # kaoke-settings
     "key_binder/bindings/+":
-      - { when: has_menu, accept: Return, send: space }  # kaoke-settings
+      - { when: has_menu, accept: Return, send: Shift+space }  # kaoke-settings
   ```
 
-  Both mode: the same, without the `engine/processors` line.
+  Both mode: the same, but without the `engine/processors` line and with `send: space`. (As built, per ruling T1-a.)
 
 - [ ] **Step 1: Write the failing tests.** Each mode runs `tools/rime_keys.py` in a subprocess, because librime allows one engine per process and the session fixture holds one. Skip the module when `librime/dist/lib/rime.dll` is missing, as `conftest.py` does.
 

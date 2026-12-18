@@ -199,6 +199,7 @@ $ProfilePath = "$TipPath\LanguageProfile\$LangKey\$ProfileGuid"
 $ClsidPath = "SOFTWARE\Classes\CLSID\$Clsid"
 $KaokeKey = 'SOFTWARE\KaokeTyping'
 $UninstKey = 'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\KaokeTyping'
+$StartMenuDir = Join-Path $env:ProgramData 'Microsoft\Windows\Start Menu\Programs\Kaoke Typing'
 $RunKey = 'SOFTWARE\Microsoft\Windows\CurrentVersion\Run'
 $LanguageListEntry = "0454:$Clsid$ProfileGuid"
 $Windir = $env:SystemRoot
@@ -823,6 +824,21 @@ function Test-Installed([string] $Who, [int] $ExitCode, [string] $InstallIdBefor
   if ($IsArm64) { $want += 'kaokeARM.dll', 'kaokeARM64.dll', 'kaokeARM64X.dll' }
   $missing = @($want | Where-Object { -not (Test-Path (Join-Path $InstallDir $_)) })
   Assert-That ($missing.Count -eq 0) "files in $InstallDir" $(if ($missing) { 'missing: ' + ($missing -join ', ') } else { "$($want.Count) files present" })
+  # Letter table page and its all-users Start menu shortcut. The shortcut name has Lao text
+  # and an en dash; match them by code point so this file stays ASCII.
+  Assert-That (Test-Path -LiteralPath (Join-Path $InstallDir 'KaokeTable.html')) 'KaokeTable.html installed' ''
+  $lnks = @(Get-ChildItem -LiteralPath $StartMenuDir -Filter '*.lnk' -ErrorAction SilentlyContinue)
+  Assert-That ($lnks.Count -eq 1) 'one Start menu shortcut in the all-users Kaoke Typing folder' "$($lnks.Count) in $StartMenuDir"
+  if ($lnks.Count -eq 1) {
+    $ln = $lnks[0].Name
+    Assert-That ($ln -match '^Kaoke Typing \u2013 [\u0E80-\u0EFF]') 'Start menu shortcut name has the en dash and Lao text' $ln.Length
+    # WScript.Shell reads the link through an ANSI path and returns '' for a Lao file name;
+    # Shell.Application is Unicode.
+    $want = Join-Path $InstallDir 'KaokeTable.html'
+    $item = (New-Object -ComObject Shell.Application).Namespace($StartMenuDir).ParseName($ln)
+    $target = if ($item -and $item.IsLink) { $item.GetLink.Path } else { '' }
+    Assert-That ($target -eq $want) 'Start menu shortcut opens KaokeTable.html' $target
+  }
   foreach ($banned in '*.ime', 'curl.exe', '7z.exe', 'rime-install.bat') {
     $hit = @(Get-ChildItem -LiteralPath $InstallDir -Filter $banned -Recurse -Force -ErrorAction SilentlyContinue)
     Assert-That ($hit.Count -eq 0) "no $banned in $InstallDir" "$($hit.Count) found"
@@ -910,6 +926,8 @@ function Test-Installed([string] $Who, [int] $ExitCode, [string] $InstallIdBefor
 function Test-Uninstalled([int] $ExitCode) {
   Assert-That ($ExitCode -eq 0 -or $ExitCode -eq 3010) 'uninstaller exit code 0 or 3010' "$ExitCode"
   Test-NotInstalled 'after uninstall'
+  Assert-That (-not (Test-Path -LiteralPath (Join-Path $InstallDir 'KaokeTable.html'))) 'KaokeTable.html removed' ''
+  Assert-That (-not (Test-Path -LiteralPath $StartMenuDir)) 'Start menu folder Kaoke Typing removed' ''
   foreach ($view in '64', '32') {
     Assert-That (-not (Test-HklmKey $view $KaokeKey)) "no HKLM\$KaokeKey (view $view)" ''
     Assert-That (-not (Test-HklmKey $view $UninstKey)) "no uninstall entry (view $view)" ''

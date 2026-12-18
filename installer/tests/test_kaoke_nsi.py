@@ -9,14 +9,14 @@ import prepare_data
 NSI = Path(__file__).resolve().parent.parent / "kaoke.nsi"
 BINARIES = {"kaoke.dll", "kaokex64.dll", "kaokeARM.dll", "kaokeARM64.dll", "kaokeARM64X.dll",
             "KaokeServer.exe", "KaokeDeployer.exe", "KaokeSetup.exe", "rime.dll",
-            "WinSparkle.dll", "start_service.bat", "stop_service.bat"}
+            "WinSparkle.dll", "start_service.bat", "stop_service.bat", "KaokeTable.html"}
 
 
 @pytest.fixture(scope="module")
 def code():
     """The script without comments."""
     lines = []
-    for ln in NSI.read_text(encoding="utf-8").splitlines():
+    for ln in NSI.read_text(encoding="utf-8-sig").splitlines():
         s = ln.strip()
         if s.startswith((";", "#")):
             continue
@@ -208,3 +208,21 @@ def test_reboot_flag_only_when_a_dll_was_in_use(code):
     macro = re.search(r"^!macro _FIND_KAOKE_SYSTEM_FILE dir.*?^!macroend", code, re.M | re.S)
     assert macro and 'FindFirst $R0 $R1 "${dir}\\$R3"' in macro.group(0)
     assert "FindClose $R0" in macro.group(0)
+
+
+LNK = r'$SMPROGRAMS\Kaoke Typing\Kaoke Typing – ຕາຕະລາງສະຫຼະ ແລະ ພະຍັນຊະນະ.lnk'
+
+
+def test_table_page_and_shortcut_installed(code):
+    sec = section(code, "Kaoke Typing")
+    assert 'File "KaokeTable.html"' in sec
+    i = sec.index("SetShellVarContext all")
+    assert sec.index(f'CreateShortcut "{LNK}" "$INSTDIR\\KaokeTable.html"') > i
+    assert sec.index("SetShellVarContext current", i) > sec.index("CreateShortcut")
+
+
+def test_table_page_and_shortcut_removed(code):
+    sec = section(code, "Uninstall")
+    assert f'Delete "{LNK}"' in sec and 'RMDir "$SMPROGRAMS\\Kaoke Typing"' in sec
+    assert 'Delete /REBOOTOK "$INSTDIR\\KaokeTable.html"' in sec
+    assert sec.index("SetShellVarContext all") < sec.index(f'Delete "{LNK}"') < sec.index("SetShellVarContext current")

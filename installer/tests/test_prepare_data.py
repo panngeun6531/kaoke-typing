@@ -17,6 +17,8 @@ SCHEMA_FILES = {
     "lao_karaoke.dict.yaml",
     "lao_karaoke_abbrev.schema.yaml",
     "lao_karaoke_abbrev.dict.yaml",
+    "lao_karaoke_letters.schema.yaml",
+    "lao_karaoke_letters.dict.yaml",
 }
 FAKE_DEFAULT = (
     "# header comment\n"

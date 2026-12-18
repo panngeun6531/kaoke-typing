@@ -6,9 +6,10 @@ GOOD = [
     "KaokeSetup.exe", "start_service.bat", "stop_service.bat", "kaoke.dll", "kaokex64.dll",
     "kaokeARM.dll", "kaokeARM64.dll", "kaokeARM64X.dll", "KaokeServer.exe", "KaokeDeployer.exe",
     "rime.dll", "WinSparkle.dll", "KaokeServer.exe", "KaokeDeployer.exe", "rime.dll",
-    "WinSparkle.dll",
+    "WinSparkle.dll", "KaokeTable.html",
     "data/lao_karaoke.schema.yaml", "data/lao_karaoke.dict.yaml",
     "data/lao_karaoke_abbrev.schema.yaml", "data/lao_karaoke_abbrev.dict.yaml",
+    "data/lao_karaoke_letters.schema.yaml", "data/lao_karaoke_letters.dict.yaml",
     "data/default.yaml", "data/key_bindings.yaml", "data/punctuation.yaml", "data/weasel.yaml",
     "data/licenses/LICENSE", "data/licenses/LICENSES.md", "data/licenses/licenses/Apache-2.0.txt",
     "data/licenses/third_party/NOTICE.txt", "data/licenses/third_party/librime-LICENSE.txt",
@@ -59,7 +60,10 @@ def test_forbidden_files_fail(bad):
 @pytest.mark.parametrize("required", ["kaokeARM64X.dll", "kaokeARM.dll", "data/weasel.yaml",
                                       "data/licenses/third_party/Lua-LICENSE.txt",
                                       "data/licenses/third_party/OpenCC-LICENSE.txt",
-                                      "data/licenses/third_party/Boost-LICENSE_1_0.txt"])
+                                      "data/licenses/third_party/Boost-LICENSE_1_0.txt",
+                                      "data/lao_karaoke_letters.dict.yaml",
+                                      "data/lao_karaoke_letters.schema.yaml",
+                                      "KaokeTable.html"])
 def test_missing_required_file_fails(required):
     paths = [p for p in GOOD if p != required]
     assert check_installer.check(paths) == [f"missing: {required.split('/')[-1].lower()}"]

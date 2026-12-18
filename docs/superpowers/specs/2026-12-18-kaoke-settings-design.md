@@ -129,8 +129,10 @@ The exact librime binding syntax, such as `send` versus `send_sequence`, append 
 
    If neither works, the fallback is that Space commits the typed Latin letters without the space. That case is recorded in the PR and the owner is told.
    - The schema may be changed, for example to add a processor, as long as Space mode keeps today's behaviour exactly.
+   - *Planning note:* the shipped schema is not changed. Only in Enter mode does the window's patch insert the processor, through one more managed key, `"engine/processors/@before 1"`, in the same patch file and marked the same way. Users of Space and Both modes never load Lua.
 3. **Command-line actions** run in-process.
-   - They skip the unelevate hand-off and every message box, so CI can run them unattended.
+   - They skip every message box, so CI can run them unattended.
+   - They keep the existing unelevate hand-off. Writing into the user folder while elevated is the L1 hole that the hand-off closes. CI runners have UAC off, so the actions run in place there. (Corrected while planning; the first draft skipped the hand-off.)
    - They report through the exit code. `/kaoke-suggest <word> <out-file>` writes its result to a UTF-8 file instead of stdout.
 4. **Several dictionary readings for one word** (for example ຮັກ = `hak` and `huk`):
    - The suggestion uses the reading with the highest weight.

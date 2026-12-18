@@ -832,8 +832,14 @@ function Test-Installed([string] $Who, [int] $ExitCode, [string] $InstallIdBefor
   if ($lnks.Count -eq 1) {
     $ln = $lnks[0].Name
     Assert-That ($ln -match '^Kaoke Typing \u2013 [\u0E80-\u0EFF]') 'Start menu shortcut name has the en dash and Lao text' $ln.Length
-    $target = (New-Object -ComObject WScript.Shell).CreateShortcut($lnks[0].FullName).TargetPath
-    Assert-That ($target -eq (Join-Path $InstallDir 'KaokeTable.html')) 'Start menu shortcut opens KaokeTable.html' $target
+    # WScript.Shell reads the link through an ANSI path and returns '' for a Lao file name, so
+    # read the .lnk itself: the target is stored as ANSI (LinkInfo) and/or UTF-16 (StringData).
+    $want = Join-Path $InstallDir 'KaokeTable.html'
+    $raw = [System.IO.File]::ReadAllBytes($lnks[0].FullName)
+    $asAnsi = [System.Text.Encoding]::GetEncoding(28591).GetString($raw)
+    $asUtf16 = [System.Text.Encoding]::Unicode.GetString($raw) + [System.Text.Encoding]::Unicode.GetString($raw, 1, $raw.Length - 1)
+    $hit = $asAnsi.IndexOf($want, [System.StringComparison]::OrdinalIgnoreCase) -ge 0 -or $asUtf16.IndexOf($want, [System.StringComparison]::OrdinalIgnoreCase) -ge 0
+    Assert-That $hit 'Start menu shortcut opens KaokeTable.html' $want
   }
   foreach ($banned in '*.ime', 'curl.exe', '7z.exe', 'rime-install.bat') {
     $hit = @(Get-ChildItem -LiteralPath $InstallDir -Filter $banned -Recurse -Force -ErrorAction SilentlyContinue)

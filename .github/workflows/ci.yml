@@ -38,6 +38,7 @@ jobs:
   # Boost, no librime. The project is built on its own, not through weasel.sln.
   cpp-unit:
     runs-on: windows-2022
+    timeout-minutes: 15
     defaults:
       run:
         shell: pwsh

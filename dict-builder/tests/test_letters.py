@@ -74,5 +74,10 @@ def test_marks_are_shown_on_a_dotted_circle():
     html = render_html()
     for shown in ("◌ັ", "◌່", "◌໌", "◌ຼ", "◌ະ", "◌າ", "ເ◌", "ແ◌", "ໂ◌", "ໄ◌", "ໃ◌", "◌ຳ", "◌ຽ"):
         assert shown in html, shown
-    assert letters.DICT_VERSION and "◌ກ" not in html and "◌໐" not in html
-    assert html.index("Vowel signs") < html.index("Tone marks")
+    assert "◌ກ" not in html and "◌໐" not in html
+    h2_vowels = html.index("<h2>ສະຫຼະ ")
+    h2_tones = html.index("<h2>ວັນນະຍຸດ ແລະ ເຄື່ອງໝາຍ ")
+    h3_signs = html.index("<h3>ເຄື່ອງໝາຍສະຫຼະ ")
+    assert h2_vowels < h3_signs < h2_tones
+    md = letters.render_markdown()
+    assert md.index("| Form | Code | Example |") < md.index("**Vowel signs**") < md.index("**Tone marks**")

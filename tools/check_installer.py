@@ -28,7 +28,7 @@ REQUIRED = {
     "lao_karaoke.schema.yaml", "lao_karaoke.dict.yaml",
     "lao_karaoke_abbrev.schema.yaml", "lao_karaoke_abbrev.dict.yaml",
     "lao_karaoke_letters.schema.yaml", "lao_karaoke_letters.dict.yaml",
-    "default.yaml", "key_bindings.yaml", "punctuation.yaml", "weasel.yaml",
+    "default.yaml", "key_bindings.yaml", "punctuation.yaml", "weasel.yaml", "kaoke_space.lua",
     # licences
     "license", "licenses.md", "notice.txt", "librime-license.txt", "boost-license_1_0.txt",
     "winsparkle-copying.txt", "winsparkle-expat-copying.txt", "rime-prelude-license.txt",

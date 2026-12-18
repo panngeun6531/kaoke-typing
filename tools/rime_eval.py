@@ -61,6 +61,11 @@ def prepare_workdir(schema_dir: Path, work: Path, *, prelude_cache: Path = PRELU
     for src in sorted(Path(schema_dir).iterdir()):
         if src.is_file():
             shutil.copy2(src, work / src.name)
+    lua_src = Path(schema_dir) / "lua"
+    if lua_src.is_dir():
+        (work / "lua").mkdir(exist_ok=True)
+        for src in sorted(lua_src.glob("*.lua")):
+            shutil.copy2(src, work / "lua" / src.name)
     for name in PRELUDE_FILES:
         data = fetch_prelude(name, Path(prelude_cache))
         if name == "default.yaml":

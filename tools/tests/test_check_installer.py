@@ -11,6 +11,7 @@ GOOD = [
     "data/lao_karaoke_abbrev.schema.yaml", "data/lao_karaoke_abbrev.dict.yaml",
     "data/lao_karaoke_letters.schema.yaml", "data/lao_karaoke_letters.dict.yaml",
     "data/default.yaml", "data/key_bindings.yaml", "data/punctuation.yaml", "data/weasel.yaml",
+    "data/lua/kaoke_space.lua",
     "data/licenses/LICENSE", "data/licenses/LICENSES.md", "data/licenses/licenses/Apache-2.0.txt",
     "data/licenses/third_party/NOTICE.txt", "data/licenses/third_party/librime-LICENSE.txt",
     "data/licenses/third_party/Boost-LICENSE_1_0.txt",

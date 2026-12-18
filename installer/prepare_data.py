@@ -83,6 +83,8 @@ def prepare(out: Path, schema_dir: Path, prelude_dir: Path,
     out, schema_dir, prelude_dir = Path(out), Path(schema_dir), Path(prelude_dir)
     weasel_yaml = Path(weasel_yaml) if weasel_yaml is not None else WEASEL_YAML
     missing = [n for n in REQUIRED_SCHEMA_FILES if not (schema_dir / n).is_file()]
+    if not (schema_dir / "lua" / "kaoke_space.lua").is_file():
+        missing.append("lua/kaoke_space.lua")
     if missing:
         raise FileNotFoundError(f"missing schema file(s) in {schema_dir}: {', '.join(missing)}")
     if not weasel_yaml.is_file():
@@ -100,6 +102,10 @@ def prepare(out: Path, schema_dir: Path, prelude_dir: Path,
         if src.is_file() and src.name not in NEVER_SHIP:
             shutil.copy2(src, out / src.name)
             written.append(out / src.name)
+    (out / "lua").mkdir()
+    for src in sorted((schema_dir / "lua").glob("*.lua")):
+        shutil.copy2(src, out / "lua" / src.name)
+        written.append(out / "lua" / src.name)
     for name, data in prelude.items():
         (out / name).write_bytes(data)
         written.append(out / name)

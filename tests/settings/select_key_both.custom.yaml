@@ -1,0 +1,3 @@
+patch:
+  "key_binder/bindings/+":
+    - { when: has_menu, accept: Return, send: space }  # kaoke-settings

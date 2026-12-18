@@ -105,6 +105,19 @@ In letter mode, the codes below are typed after the `` ` `` key.
 | ຫຼ | `` `l `` |
 | ຫວ | `` `v `` |
 
+**Final consonants (ຕົວສະກົດ)** (The sound a consonant makes at the end of a syllable, when typing whole words. In letter mode, type the consonant itself (see Consonants).)
+
+| Letter | Code | Also accepted | Example |
+| --- | --- | --- | --- |
+| ກ | `k` | `g` | ຮັກ (hak) |
+| ງ | `ng` |  | ລົງ (long) |
+| ດ | `t` | `d` | ກົດ (kot) |
+| ນ | `n` |  | ກິນ (kin) |
+| ບ | `p` | `b` | ຂອບ (khop) |
+| ມ | `m` |  | ລົມ (lom) |
+| ຍ | `i` |  | ສະບາຍ (sabai) |
+| ວ | `o` |  | ແລ້ວ (laeo) |
+
 **Vowels** (the code is how the vowel sounds when you type whole words; no `` ` ``. To type a single vowel sign in letter mode, use `` ` `` + code: see Vowel signs below.)
 
 | Form | Code | Example |
@@ -180,7 +193,7 @@ In letter mode, the codes below are typed after the `` ` `` key.
 | Letter | Type |
 | --- | --- |
 | ◌໌ | `` `karan `` |
-| ◌ໆ | `` `yamok `` |
+| ໆ | `` `yamok `` |
 | ◌ຼ | `` `lo `` |
 
 **Lao digits**

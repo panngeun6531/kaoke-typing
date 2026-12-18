@@ -3,7 +3,7 @@ from pathlib import Path
 
 from kaoke_dict import letters
 from kaoke_dict.letters import LETTERS, VOWEL_FORMS, render_html, render_letters_dict
-from kaoke_dict.romanize import INITIALS, _VOWELS, romanize_word
+from kaoke_dict.romanize import FINAL_CODES, INITIALS, _VOWELS, romanize_word
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -72,9 +72,39 @@ def test_marks_are_shown_on_a_dotted_circle():
     for shown in ("◌ັ", "◌່", "◌໌", "◌ຼ", "◌ະ", "◌າ", "ເ◌", "ແ◌", "ໂ◌", "ໄ◌", "ໃ◌", "◌ຳ", "◌ຽ"):
         assert shown in html, shown
     assert "◌ກ" not in html and "◌໐" not in html
+    assert "◌ໆ" not in html and '<td class="ch">ໆ</td>' in html
     h2_vowels = html.index("<h2>ສະຫຼະ ")
     h2_tones = html.index("<h2>ວັນນະຍຸດ ແລະ ເຄື່ອງໝາຍ ")
     h3_signs = html.index("<h3>ເຄື່ອງໝາຍສະຫຼະ ")
     assert h2_vowels < h3_signs < h2_tones
     md = letters.render_markdown()
     assert md.index("| Form | Code | Example |") < md.index("**Vowel signs**") < md.index("**Tone marks**")
+
+
+def test_finals_are_the_romanize_finals_with_dictionary_examples():
+    assert {f.char: f.code for f in letters.FINALS} == FINAL_CODES
+    assert [f.char for f in letters.FINALS] == list(FINAL_CODES)
+    assert {f.char: f.alt for f in letters.FINALS if f.alt} == {"ບ": "b", "ດ": "d", "ກ": "g"}
+    words = headwords("schema/lao_karaoke.dict.yaml")
+    for f in letters.FINALS:
+        assert f.example in words, f
+        last = romanize_word(f.example).split(" ")[-1]
+        assert last.endswith(f.code), (f, last)
+
+
+def test_final_consonants_section_sits_between_combined_and_vowels():
+    html = render_html()
+    md = letters.render_markdown()
+    h_comb = html.index("<h2>ພະຍັນຊະນະປະສົມ ")
+    h_fin = html.index("<h2>ຕົວສະກົດ <small>Final consonants</small>")
+    h_vow = html.index("<h2>ສະຫຼະ ")
+    assert h_comb < h_fin < h_vow
+    m_fin = md.index("**Final consonants (ຕົວສະກົດ)**")
+    assert md.index("**Combined consonants**") < m_fin < md.index("**Vowels**")
+    for text, a, b in ((html, h_fin, h_vow), (md, m_fin, md.index("**Vowels**"))):
+        section = text[a:b]
+        for f in letters.FINALS:
+            assert f.char in section and f.code in section, f
+            assert f"{f.example} ({romanize_word(f.example).replace(' ', '')})" in section, f
+        for code in FINAL_CODES.values():
+            assert code in section

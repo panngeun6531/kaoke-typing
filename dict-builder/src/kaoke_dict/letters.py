@@ -14,7 +14,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from .romanize import _CLOSED, _VOWELS, INITIALS, romanize_word
+from .romanize import _CLOSED, _VOWELS, FINAL_CODES, INITIALS, romanize_word
 
 ROOT = Path(__file__).resolve().parents[3]
 SCHEMA_DIR = ROOT / "schema"
@@ -49,6 +49,23 @@ _CONSONANT_NAMES = (
     "ຖ ຖົງ, ທ ທຸງ, ນ ນົກ, ບ ແບ້, ປ ປາ, ຜ ເຜິ້ງ, ຝ ຝົນ, ພ ພູ, ຟ ໄຟ, ມ ແມວ, "
     "ຢ ຢາ, ຣ ຣົດ, ລ ລີງ, ວ ວີ, ຫ ຫ່ານ, ອ ໂອ, ຮ ເຮືອນ"
 )
+
+
+@dataclass(frozen=True)
+class FinalConsonant:
+    char: str
+    code: str  # at the end of a syllable, when typing words
+    alt: str  # also accepted by the schema's speller ("" if none)
+    example: str  # a dictionary word whose last syllable ends in this final
+
+
+_FINAL_ALT = {"ບ": "b", "ດ": "d", "ກ": "g"}
+_FINAL_EXAMPLES = {"ກ": "ຮັກ", "ງ": "ລົງ", "ດ": "ກົດ", "ນ": "ກິນ", "ບ": "ຂອບ", "ມ": "ລົມ", "ຍ": "ສະບາຍ", "ວ": "ແລ້ວ"}
+FINALS: tuple[FinalConsonant, ...] = tuple(
+    FinalConsonant(c, code, _FINAL_ALT.get(c, ""), _FINAL_EXAMPLES[c]) for c, code in FINAL_CODES.items()
+)
+FINALS_NOTE = ("The sound a consonant makes at the end of a syllable, when typing whole words. "
+               "In letter mode, type the consonant itself (see Consonants).")
 
 
 def _consonants() -> list[Letter]:
@@ -181,12 +198,12 @@ _LEADING = "ເແໂໄໃ"  # written before the consonant
 
 def _shown(l: Letter) -> str:
     """The character as displayed: marks and vowel signs sit on a dotted circle."""
-    if l.group not in ("vowel_sign", "tone", "sign"):
+    if l.group not in ("vowel_sign", "tone", "sign") or l.char == "ໆ":  # ໆ is a spacing mark
         return l.char
     return l.char + DOT if l.char in _LEADING else DOT + l.char
 
 
-def _example(v: VowelForm) -> str:
+def _example(v: VowelForm | FinalConsonant) -> str:
     return f"{v.example} ({romanize_word(v.example).replace(' ', '')})"
 
 
@@ -194,6 +211,7 @@ def _example(v: VowelForm) -> str:
 _SECTIONS = (
     ("ພະຍັນຊະນະ", "Consonants", "named", ("consonant",)),
     ("ພະຍັນຊະນະປະສົມ", "Combined consonants", "plain", ("combined",)),
+    ("ຕົວສະກົດ", "Final consonants", "finals", ()),
     ("ສະຫຼະ", "Vowels", "vowels", ()),
     ("ວັນນະຍຸດ ແລະ ເຄື່ອງໝາຍ", "Tone marks and signs", "plain", ("tone", "sign")),
     ("ເລກລາວ", "Lao digits", "plain", ("digit",)),
@@ -230,7 +248,15 @@ def render_html() -> str:
     parts = []
     for lao, eng, kind, groups in _SECTIONS:
         parts.append(f'<section>\n<h2>{e(lao)} <small>{e(eng)}</small></h2>')
-        if kind == "vowels":
+        if kind == "finals":
+            parts.append(f'<p class="note">{e(FINALS_NOTE)}</p>')
+            parts.append(table(
+                ["ຕົວອັກສອນ / Letter", "ລະຫັດທ້າຍພະຍາງ / Code at the end", "ຮັບໄດ້ອີກ / Also accepted",
+                 "ຕົວຢ່າງ / Example"],
+                [[f'<td class="ch">{e(f.char)}</td>', f'<td class="code"><code>{e(f.code)}</code></td>',
+                  f'<td class="code">{f"<code>{e(f.alt)}</code>" if f.alt else ""}</td>',
+                  f"<td>{e(_example(f))}</td>"] for f in FINALS]))
+        elif kind == "vowels":
             parts.append(
                 "<p class=\"note\">The code here is how the vowel sounds when you type whole words "
                 "(no backtick). To type a single vowel sign in letter mode, use <code>`</code> + code "
@@ -295,6 +321,10 @@ def render_markdown() -> str:
     out = ["In letter mode, the codes below are typed after the `` ` `` key.", ""]
     out += letters_md("Consonants", _letters_in("consonant"), True)
     out += letters_md("Combined consonants", _letters_in("combined"), False)
+    out += ["**Final consonants (ຕົວສະກົດ)** (" + FINALS_NOTE + ")", "",
+            "| Letter | Code | Also accepted | Example |", "| --- | --- | --- | --- |"]
+    out += [f"| {f.char} | `{f.code}` | {'`' + f.alt + '`' if f.alt else ''} | {_example(f)} |"
+            for f in FINALS] + [""]
     out += ["**Vowels** (the code is how the vowel sounds when you type whole words; no `` ` ``."
             " To type a single vowel sign in letter mode, use `` ` `` + code: see Vowel signs below.)", "",
             "| Form | Code | Example |", "| --- | --- | --- |"]

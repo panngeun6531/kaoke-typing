@@ -26,7 +26,7 @@ sys.path.insert(0, str(REPO / "dict-builder" / "src"))
 _KEY = re.compile(r"\{[^}]*\}|.", re.S)
 _SYMS = {"space": 0x20, "Return": 0xFF0D, "Tab": 0xFF09, "BackSpace": 0xFF08, "Escape": 0xFF1B,
          "Shift_L": 0xFFE1, "Shift_R": 0xFFE2, "equal": 0x3D, "minus": 0x2D, "grave": 0x60}
-_MODS = {"Shift": 1, "Control": 4, "Alt": 8, "Release": 1 << 30}
+_MODS = {"Shift": 1, "Lock": 1 << 1, "Control": 4, "Alt": 8, "Release": 1 << 30}
 
 
 def key_code(token: str) -> tuple[int, int]:
@@ -36,8 +36,14 @@ def key_code(token: str) -> tuple[int, int]:
     *mods, name = token[1:-1].split("+")
     mask = 0
     for m in mods:
+        if m not in _MODS:
+            raise ValueError(f"unknown modifier {m!r} in key token {token!r}")
         mask |= _MODS[m]
-    return (_SYMS[name] if name in _SYMS else ord(name)), mask
+    if name in _SYMS:
+        return _SYMS[name], mask
+    if len(name) != 1:
+        raise ValueError(f"unknown key name {name!r} in key token {token!r}")
+    return ord(name), mask
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -48,9 +54,14 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("seqs", nargs="+", metavar="SEQ")
     args = ap.parse_args(argv)
 
-    from rime_eval import prepare_workdir
+    from rime_eval import prepare_workdir, work_dir_problem
     from rime_session import RimeSession
 
+    problem = work_dir_problem(args.work, REPO / "schema")
+    if problem:
+        print(f"error: {problem}, so it will not be deleted; "
+              "delete it yourself or pass a different --work", file=sys.stderr)
+        return 2
     if args.work.exists():
         shutil.rmtree(args.work)
     prepare_workdir(REPO / "schema", args.work)

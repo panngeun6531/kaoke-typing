@@ -42,7 +42,7 @@ def space(tmp_path_factory):
 def enter(tmp_path_factory):
     return run_keys(tmp_path_factory.mktemp("enter"), SETTINGS / "select_key_enter.custom.yaml",
                     "sabaidi{Return}", "sabaidi{space}", "sabaidi{Shift_L}{Release+Shift_L}",
-                    "`kh{Return}", "``{Return}", "sabaidi2", "sabaidi", "{space}", "ka", "ka{equal}")
+                    "`kh{Return}", "``{Return}", "sabaidi2", "sabaidi", "{space}", "ka", "ka{equal}", "sabaidi{Lock+space}")
 
 
 @pytest.fixture(scope="module")
@@ -87,3 +87,23 @@ def test_goldens_are_marked_utf8_lf(name):
     for line in raw.decode("utf-8").splitlines():
         if line.strip() and line != "patch:" and line != '  "key_binder/bindings/+":':
             assert line.endswith(MARK) and not line.endswith(" " + MARK), line
+
+
+def test_enter_mode_space_with_caps_lock(enter):
+    assert enter["sabaidi{Lock+space}"]["commit"] == "sabaidi "
+
+
+def test_rime_keys_refuses_to_wipe_the_repo(tmp_path):
+    marker = REPO / "schema" / "lao_karaoke.schema.yaml"
+    r = subprocess.run([sys.executable, "-I", str(TOOLS / "rime_keys.py"), "--rime-dir",
+                        str(LIBRIME), "--work", str(REPO), "a"], capture_output=True, text=True)
+    assert r.returncode == 2 and "will not be deleted" in r.stderr
+    assert marker.is_file()
+
+
+@pytest.mark.parametrize("token", ["{Bogus+space}", "{Nope}", "{Return"])
+def test_rime_keys_unknown_token_is_a_clear_error(token):
+    sys.path.insert(0, str(TOOLS))
+    import rime_keys
+    with pytest.raises(ValueError, match="Bogus|Nope|token"):
+        rime_keys.key_code(token)

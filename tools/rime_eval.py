@@ -34,6 +34,7 @@ sys.path.insert(0, str(REPO / "dict-builder" / "src"))
 
 from kaoke_dict.tsv_files import GoldenRow, load_golden  # noqa: E402
 from prelude import (  # noqa: E402,F401  (re-exported for callers and tests)
+    SHIPPED_LUA,
     PRELUDE_BASE_URL,
     PRELUDE_CACHE,
     PRELUDE_FILES,
@@ -64,8 +65,8 @@ def prepare_workdir(schema_dir: Path, work: Path, *, prelude_cache: Path = PRELU
     lua_src = Path(schema_dir) / "lua"
     if lua_src.is_dir():
         (work / "lua").mkdir(exist_ok=True)
-        for src in sorted(lua_src.glob("*.lua")):
-            shutil.copy2(src, work / "lua" / src.name)
+        for name in SHIPPED_LUA:
+            shutil.copy2(lua_src / name, work / "lua" / name)
     for name in PRELUDE_FILES:
         data = fetch_prelude(name, Path(prelude_cache))
         if name == "default.yaml":

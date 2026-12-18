@@ -78,3 +78,24 @@ def test_main(tmp_path):
     assert check_installer.main([str(f)]) == 1
     f.write_text("nothing", encoding="utf-8")
     assert check_installer.main([str(f)]) == 1
+
+
+@pytest.mark.parametrize("bad", ["data/lua/rime.lua", "data/lua/other.lua", "data/rime.lua",
+                                 "data/lua/Evil.LUA"])
+def test_unexpected_lua_fails(bad):
+    problems = check_installer.check(GOOD + [bad])
+    assert problems and all(bad in p for p in problems)
+
+
+@pytest.mark.parametrize("paths", [
+    [p for p in GOOD if "kaoke_space" not in p],
+    [p for p in GOOD if "kaoke_space" not in p] + ["data/kaoke_space.lua"],
+    [p for p in GOOD if "kaoke_space" not in p] + ["other/lua/kaoke_space.lua"],
+])
+def test_lua_must_be_in_data_lua(paths):
+    assert any("kaoke_space.lua" in p for p in check_installer.check(paths))
+
+
+def test_lua_path_with_backslashes_and_case_passes():
+    paths = [p for p in GOOD if "kaoke_space" not in p] + ["Data\\Lua\\Kaoke_Space.lua"]
+    assert check_installer.check(paths) == []

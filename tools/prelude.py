@@ -25,6 +25,9 @@ PRELUDE_SHA256 = {  # SHA-256 of each file at PRELUDE_SHA
     "key_bindings.yaml": "ee2476598b4cae89068b823868196eb07b5f72007a600814fe5804b39008b3ed",
     "punctuation.yaml": "d6f89592149098f0a2d0ed3e5c83f49adb6226cdf1d967b0bc0d293f4e5c496a",
 }
+# The only Lua files schema/lua may hold (installer and eval work dir ship just these).
+SHIPPED_LUA = ("kaoke_space.lua",)
+
 PRELUDE_CACHE = REPO / "rime-work" / "_cache" / PRELUDE_SHA[:12]
 
 SCHEMA_ID = "lao_karaoke"

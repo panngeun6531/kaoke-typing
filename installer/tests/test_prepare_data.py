@@ -343,3 +343,20 @@ def test_prepare_requires_the_lua_processor(tmp_path, monkeypatch):
     (schema / "lua" / "kaoke_space.lua").unlink()
     with pytest.raises(FileNotFoundError, match="kaoke_space.lua"):
         prepare_data.prepare(tmp_path / "out", schema, _prelude_dir(tmp_path, monkeypatch))
+
+
+def test_prepare_refuses_unlisted_lua(tmp_path, monkeypatch):
+    schema = _schema_dir(tmp_path)
+    (schema / "lua" / "rime.lua").write_text("-- auto-run by librime-lua\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="rime.lua"):
+        prepare_data.prepare(tmp_path / "out", schema, _prelude_dir(tmp_path, monkeypatch))
+    assert prepare_data.SHIPPED_LUA == ("kaoke_space.lua",)
+    assert rime_eval.SHIPPED_LUA is prepare_data.SHIPPED_LUA
+
+
+def test_workdir_copies_only_allowlisted_lua(tmp_path, monkeypatch):
+    schema = _schema_dir(tmp_path)
+    (schema / "lua" / "rime.lua").write_text("-- x\n", encoding="utf-8")
+    cache = _prelude_dir(tmp_path, monkeypatch)
+    rime_eval.prepare_workdir(schema, tmp_path / "work", prelude_cache=cache)
+    assert sorted(p.name for p in (tmp_path / "work" / "lua").iterdir()) == ["kaoke_space.lua"]

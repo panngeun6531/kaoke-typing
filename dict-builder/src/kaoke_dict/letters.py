@@ -1,6 +1,6 @@
-"""The Lao letter table: one source for the letters dictionary and (later) the table page.
+"""The Lao letter table: one source for the letters dictionary, the table page and the README tables.
 
-Typing a backtick plus a sound (``ka``, ``mai ek``) offers single Lao characters.
+Typing a backtick plus a sound (`` `k ``, `` `mai ``) offers single Lao characters.
 ``LETTERS`` lists every character with the codes that reach it; ``VOWEL_FORMS``
 shows each vowel shape around a consonant. ``render_letters_dict`` and
 ``render_letters_schema`` produce the two RIME files under ``schema/``.
@@ -128,6 +128,8 @@ def render_letters_dict(version: str) -> str:
         "",
     ]
     lines.extend(f"{l.char}\t`{code}" for l in LETTERS for code in l.codes)
+    # A bare backtick lists the table in Lao order: exact matches sort first.
+    lines.extend(f"{l.char}\t`" for l in LETTERS)
     return "\n".join(lines) + "\n"
 
 
@@ -137,7 +139,7 @@ def render_letters_schema() -> str:
 # librime only compiles a schema's main `translator/dictionary`; the table
 # behind `table_translator@letters` in lao_karaoke is built by deploying this
 # schema as a dependency of lao_karaoke. It has no speller algebra, so the
-# letter codes (ka, mai, ...) are matched exactly. Not meant to be
+# letter codes (`k, `mai, ...) are matched exactly. Not meant to be
 # selected by users (it is not in schema_list).
 schema:
   schema_id: lao_karaoke_letters
@@ -316,7 +318,7 @@ def _read(path: Path) -> str | None:
 
 
 def outputs() -> list[tuple[Path, Callable[[], str]]]:
-    """(path, render) for every generated file; later tasks append to this list.
+    """(path, render) for every generated file; the dictionary, the helper schema, the table page.
 
     README.md is handled separately in ``main`` (only the marked block is ours).
     """

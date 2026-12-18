@@ -55,6 +55,8 @@ often moves up the list. What it learns stays on your computer, in
 
 **Typing single letters.** Type `` ` `` (the key left of 1) and then the sound,
 for example `` `kh `` → ຂ ຄ. The full table is in Start menu → Kaoke Typing.
+Finish the word with Space first, then type `` ` `` (a backtick typed right after a word is
+typed as a plain backtick).
 
 <!-- letters:begin -->
 
@@ -272,6 +274,7 @@ licences are in [installer/third_party](installer/third_party).
 
 **ພິມຕົວອັກສອນດ່ຽວ.** ກົດ `` ` `` (ປຸ່ມຢູ່ເບື້ອງຊ້າຍຂອງເລກ 1) ແລ້ວພິມສຽງ ເຊັ່ນ `` `kh `` → ຂ ຄ.
 ຕາຕະລາງເຕັມຢູ່ທີ່ Start menu → Kaoke Typing ແລະ ຢູ່ໃນຕາຕະລາງໃນພາກພາສາອັງກິດ "How to use it".
+ພິມຄຳໃຫ້ຈົບດ້ວຍ Space ກ່ອນ ແລ້ວຈຶ່ງພິມ `` ` ``.
 
 **ການຮຽນຮູ້.** ໂປຣແກຣມຈື່ຄຳທີ່ທ່ານເລືອກ. ຄຳທີ່ທ່ານເລືອກເລື້ອຍໆ ຈະຂຶ້ນມາກ່ອນ.
 ຂໍ້ມູນນີ້ຢູ່ໃນຄອມພິວເຕີຂອງທ່ານເທົ່ານັ້ນ (`%AppData%\KaokeTyping`).

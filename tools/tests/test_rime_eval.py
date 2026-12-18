@@ -432,7 +432,8 @@ def test_letter_mode_vowels_tones_digits(rime):
 
 @pytest.mark.rime
 def test_backtick_alone_lists_letters(rime):
-    assert len(rime.menu("`")) == 9          # a full first page
+    menu = rime.menu("`")
+    assert len(menu) == 9 and menu[:3] == ["ກ", "ຂ", "ຄ"]   # table order, not code order
 
 
 @pytest.mark.rime
@@ -464,3 +465,76 @@ def test_letters_are_not_learned(rime):
         rime.commit("`k1")
     assert rime.menu("k") == before
     assert not list((REPO / "rime-work" / "pytest").rglob("lao_karaoke_letters.userdb*"))
+
+
+# ---- repeated backticks and a backtick after a word (final review I1, M1) ----
+
+BACKTICK, RETURN, ESCAPE = ord("`"), 0xFF0D, 0xFF1B
+
+
+def _keys(rime, text: str) -> list[bool]:
+    """Send ``text`` key by key; the handled/passed-through flag of each key."""
+    return [rime.process_key(ord(ch)) for ch in text]
+
+
+@pytest.mark.rime
+def test_two_backticks_then_enter_commit_two_backticks(rime):
+    rime.clear()
+    assert _keys(rime, "``") == [True, True]
+    assert rime.is_composing() and rime.menu("``") == []
+    rime.clear()
+    _keys(rime, "``")
+    assert rime.process_key(RETURN) is True
+    assert rime.take_commit() == "``" and not rime.is_composing()
+
+
+@pytest.mark.rime
+def test_three_backticks_type_a_code_fence(rime):
+    rime.clear()
+    handled = _keys(rime, "```")
+    assert handled == [True, True, False]       # the third key goes to the app
+    assert rime.take_commit() == "``"           # the app adds the third backtick
+    assert not rime.is_composing()
+    assert rime.process_key(RETURN) is False    # the next Enter is a normal new line
+    assert rime.take_commit() == ""
+
+
+@pytest.mark.rime
+def test_two_backticks_then_escape_clears(rime):
+    rime.clear()
+    _keys(rime, "``")
+    assert rime.process_key(ESCAPE) is True
+    assert not rime.is_composing() and rime.take_commit() == ""
+
+
+@pytest.mark.rime
+def test_second_backtick_after_a_letter_still_commits_a_letter(rime):
+    # Not fixed on purpose: the spec uses Enter for a literal backtick.
+    rime.clear()
+    assert _keys(rime, "`a`") == [True, True, False]
+    assert rime.take_commit() == "ະ"
+    rime.clear()
+    assert _keys(rime, "`kh`") == [True, True, True, False]
+    assert rime.take_commit() == "ຂ"
+
+
+@pytest.mark.rime
+def test_letter_mode_unchanged_by_backtick_pattern(rime):
+    assert rime.menu("`kh")[:2] == ["ຂ", "ຄ"]
+    assert rime.commit("`kh2") == "ຄ"
+    assert rime.commit("`{Return}") == "`"
+    assert rime.first("sabaidi") == "ສະບາຍດີ"
+
+
+@pytest.mark.rime
+def test_backtick_right_after_a_word_is_typed_literally(rime):
+    # Pinned (M1): the word commits and the backtick goes to the app; letter
+    # mode does not start. Users finish the word with Space first.
+    rime.clear()
+    _keys(rime, "sabaidi")
+    assert rime.process_key(BACKTICK) is False
+    assert rime.take_commit() == "ສະບາຍດີ" and not rime.is_composing()
+    rime.clear()
+    _keys(rime, "sabaidi ")
+    assert rime.take_commit() == "ສະບາຍດີ"
+    assert rime.process_key(BACKTICK) is True and rime.is_composing()

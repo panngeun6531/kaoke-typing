@@ -32,6 +32,8 @@ once, release, then freeze.
 | TSF DLLs in the system folders | x86 Windows: System32 `kaoke.dll` (x86). x64 Windows: System32 `kaoke.dll` (the x64 build, `kaokex64.dll` renamed) and SysWOW64 `kaoke.dll` (x86). ARM64 Windows: System32 `kaoke.dll` (the ARM64X redirector, `kaokeARM64X.dll` renamed), `kaokex64.dll` and `kaokeARM64.dll`, and SysArm32 `kaoke.dll` (ARM32, `kaokeARM.dll` renamed; only where ARM32 is still supported, before Windows 11 24H2). Weasel's are `weasel*.dll`, never touched. |
 | Install marker | HKLM `Software\KaokeTyping` (32-bit view) `InstallId`: a GUID written by `KaokeSetup.exe` when the key has none; kept by upgrades, gone after uninstall |
 | Per-user language-list marker | HKCU `Software\KaokeTyping` `LanguageListInstallId`: the `InstallId` for which `KaokeServer.exe` added Kaoke to this user's language list |
+| Start menu folder | all-users `Kaoke Typing` (`$SMPROGRAMS\Kaoke Typing`) |
+| Start menu shortcut | `Kaoke Typing – ຕາຕະລາງສະຫຼະ ແລະ ພະຍັນຊະນະ.lnk` (target `KaokeTable.html`; en dash, then Lao) |
 | Executables | `KaokeServer.exe`, `KaokeDeployer.exe`, `KaokeSetup.exe` |
 | WER LocalDumps key | `...\Windows Error Reporting\LocalDumps\KaokeServer.exe` |
 

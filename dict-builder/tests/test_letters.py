@@ -46,7 +46,8 @@ def test_letters_dict_lists_every_code_in_table_order():
     text = render_letters_dict("0.1.0")
     assert "name: lao_karaoke_letters" in text and "sort: original" in text
     rows = [line.split("\t") for line in text.split("...\n", 1)[1].splitlines() if "\t" in line]
-    assert rows == [[l.char, "`" + c] for l in LETTERS for c in l.codes]
+    coded = [[l.char, "`" + c] for l in LETTERS for c in l.codes]
+    assert rows == coded + [[l.char, "`"] for l in LETTERS]   # a bare backtick lists the table
 
 
 def test_generated_files_are_committed_and_current():
@@ -64,10 +65,6 @@ def test_page_is_offline_and_complete():
         assert all("`" + c in html for c in l.codes)
     for v in VOWEL_FORMS:
         assert v.form in html and v.example in html
-
-
-def test_readme_block_is_generated():
-    assert letters.main(["--check"]) == 0   # also covers KaokeTable.html and README block
 
 
 def test_marks_are_shown_on_a_dotted_circle():

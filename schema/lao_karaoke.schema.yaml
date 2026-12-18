@@ -99,6 +99,7 @@ custom_phrase:
 recognizer:
   patterns:
     letters: "^`[a-z]*$"
+    backticks: "^``$"      # no translator serves it: `` and ``` stay literal
 
 menu:
   page_size: 9

@@ -1,6 +1,16 @@
 # Letter mode and the letter table: design
 
-Date: 2026-12-17. Status: waiting for the owner's approval.
+Date: 2026-12-17. Status: approved by the owner 2026-12-17; as built in Plan 3.
+
+> **Approach A (as built).** The design below names `affix_segmentor@letters` and the tip
+> ຕົວອັກສອນ. Plan 3 shipped without them. The `recognizer` pattern `^`[a-z]*$` and the
+> `letters` tag on the matcher cover the whole input, so every code carries its leading
+> backtick (`` `k ``, `` `kh ``) and the letters translator is a plain `table_translator`
+> with `tag: letters`. Reasons, both measured in librime 1.13.1: with an `affix_segmentor`
+> the bare `` ` `` showed an empty menu, and Escape needed two presses to clear it. With
+> no affix_segmentor there is no tip. Two later additions: a second recognizer pattern
+> `^``$` that no translator serves, so `` `` `` and ```` ``` ```` stay literal, and one extra
+> dictionary line per letter for the bare `` ` ``, so it lists the table in Lao order.
 
 ## Intent
 

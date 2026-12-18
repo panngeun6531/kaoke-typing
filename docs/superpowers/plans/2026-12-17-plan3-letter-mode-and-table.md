@@ -2,6 +2,12 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
+> **Approach A (as built).** The text below names an `affix_segmentor` and the tip ຕົວອັກສອນ.
+> As built, the recognizer and the matcher tag the whole input `letters`, codes carry the
+> leading backtick, and there is no affix_segmentor and no tip. Reasons (librime 1.13.1):
+> with an affix_segmentor a bare `` ` `` gave an empty menu and Escape needed two presses.
+> See the spec's "Approach A" note and the ledger for the evidence.
+
 **Goal:** Typing `` ` `` plus a sound gives single Lao characters. An installed, Start Menu-linked HTML page shows the Lao consonant and vowel tables.
 
 **Architecture:**

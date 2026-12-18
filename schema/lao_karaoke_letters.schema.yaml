@@ -2,7 +2,7 @@
 # librime only compiles a schema's main `translator/dictionary`; the table
 # behind `table_translator@letters` in lao_karaoke is built by deploying this
 # schema as a dependency of lao_karaoke. It has no speller algebra, so the
-# letter codes (ka, mai, ...) are matched exactly. Not meant to be
+# letter codes (`k, `mai, ...) are matched exactly. Not meant to be
 # selected by users (it is not in schema_list).
 schema:
   schema_id: lao_karaoke_letters

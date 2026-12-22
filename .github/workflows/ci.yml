@@ -34,6 +34,32 @@ jobs:
       - name: WinSparkle EdDSA check
         run: python tools/check_winsparkle.py weasel
 
+  # Unit tests of the settings core (weasel/WeaselDeployer/kaoke). Fast: no
+  # Boost, no librime. The project is built on its own, not through weasel.sln.
+  cpp-unit:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: true
+          persist-credentials: false
+
+      - uses: microsoft/setup-msbuild@30375c66a4eea26614e0d39710365f22f8b0af57 # v3
+
+      - name: Build TestKaokeSettings
+        run: |
+          msbuild weasel\test\TestKaokeSettings\TestKaokeSettings.vcxproj /p:Configuration=Release /p:Platform=x64 "/p:SolutionDir=$PWD\weasel\" /v:minimal /nologo
+          if ($LASTEXITCODE -ne 0) { throw "msbuild failed ($LASTEXITCODE)" }
+
+      - name: Run TestKaokeSettings
+        run: |
+          & weasel\msbuild\Release\x64\TestKaokeSettings.exe "$PWD"
+          if ($LASTEXITCODE -ne 0) { throw "TestKaokeSettings failed ($LASTEXITCODE)" }
+
   test:
     runs-on: windows-latest
     env:

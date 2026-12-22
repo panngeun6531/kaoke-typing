@@ -606,6 +606,152 @@ function Test-SingleServer {
   foreach ($s in Get-MyKaokeServers) { Stop-Process -Id $s.Pid -Force -ErrorAction SilentlyContinue }
 }
 
+# Plan 4 Task 5: KaokeDeployer.exe's settings actions (/kaoke-suggest,
+# /kaoke-select-key, /kaoke-add-phrase) on the installed copy, as this user.
+# The user's own two files (and their .bak) are moved aside first and put
+# back afterwards. Nothing of the files' contents goes into the log (R11).
+# The Lao text is built from code points: this script stays ASCII, so
+# Windows PowerShell 5.1 (the SYSTEM task) parses it the same way.
+function ConvertFrom-CodePoints([int[]] $CodePoints) {
+  return -join ($CodePoints | ForEach-Object { [char]$_ })
+}
+
+function Read-Utf8([string] $Path) {
+  if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { return $null }
+  return [IO.File]::ReadAllText($Path, (New-Object Text.UTF8Encoding $false))
+}
+
+function Write-Utf8([string] $Path, [string] $Text) {
+  [IO.File]::WriteAllText($Path, $Text, (New-Object Text.UTF8Encoding $false))
+}
+
+function Test-SettingsActions {
+  $script:Phase = 'admin/settings'
+  $deployer = Join-Path $InstallDir 'KaokeDeployer.exe'
+  $userDir = Join-Path $env:APPDATA 'KaokeTyping'
+  $custom = Join-Path $userDir 'lao_karaoke.custom.yaml'
+  $phrase = Join-Path $userDir 'lao_karaoke_custom_phrase.txt'
+  $schema = Join-Path $userDir 'build\lao_karaoke.schema.yaml'
+  $aside = Join-Path ([IO.Path]::GetTempPath()) "kaoke-smoke-aside-$([guid]::NewGuid())"
+  $out = Join-Path ([IO.Path]::GetTempPath()) "kaoke-smoke-suggest-$([guid]::NewGuid()).txt"
+  $khoiHakJao = ConvertFrom-CodePoints @(0x0E82, 0x0EC9, 0x0EAD, 0x0E8D, 0x0EAE, 0x0EB1, 0x0E81, 0x0EC0, 0x0E88, 0x0EBB, 0x0EC9, 0x0EB2)
+  $sabaidiLai = ConvertFrom-CodePoints @(0x0EAA, 0x0EB0, 0x0E9A, 0x0EB2, 0x0E8D, 0x0E94, 0x0EB5, 0x0EAB, 0x0EBC, 0x0EB2, 0x0E8D)
+  $khoi = ConvertFrom-CodePoints @(0x0E82, 0x0EC9, 0x0EAD, 0x0E8D)
+  $jao = ConvertFrom-CodePoints @(0x0EC0, 0x0E88, 0x0EBB, 0x0EC9, 0x0EB2)
+  $mine = @($custom, $phrase, "$custom.bak", "$phrase.bak")
+
+  New-Item -ItemType Directory -Force $userDir, $aside | Out-Null
+  $moved = @()
+  $asideDone = $false
+  try {
+    # Inside the try: whatever moved before a failure is put back below.
+    foreach ($f in $mine) {
+      if (Test-Path -LiteralPath $f) {
+        Move-Item -LiteralPath $f -Destination (Join-Path $aside (Split-Path $f -Leaf))
+        $moved += $f
+      }
+    }
+    Write-Info "user files moved aside ($userDir)" "$($moved.Count)"
+    $asideDone = $true
+
+    # 1. Suggestions: the first line is the primary one. No deploy.
+    foreach ($case in @(@($khoiHakJao, 'khj'), @($sabaidiLai, 'sbdl'))) {
+      Remove-Item -LiteralPath $out -Force -ErrorAction SilentlyContinue
+      $code = Invoke-Program $deployer "/kaoke-suggest $($case[0]) `"$out`"" 300
+      $text = Read-Utf8 $out
+      $first = ''
+      if ($null -ne $text) { $first = ($text -split "`n")[0] }
+      Assert-That ($code -eq 0 -and $first -ceq $case[1]) "/kaoke-suggest exits 0 and its first line is $($case[1])" "exit $code, first line '$first'"
+    }
+    $bytes = $null
+    if (Test-Path -LiteralPath $out) { $bytes = [IO.File]::ReadAllBytes($out) }
+    Assert-That ($null -ne $bytes -and -not ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF)) '/kaoke-suggest writes UTF-8 without BOM' $(if ($bytes) { "$($bytes.Length) bytes" } else { 'no file' })
+
+    # 2. Enter on a hand-written file: the hand text plus the managed lines.
+    $hand = "# my note`npatch:`n  `"menu/page_size`": 7`n"
+    $enter = "# my note`npatch:`n" +
+             "  `"engine/processors/@before 1`": lua_processor@*kaoke_space  # kaoke-settings`n" +
+             "  `"menu/page_size`": 7`n" +
+             "  `"key_binder/bindings/+`":`n" +
+             "    - { when: has_menu, accept: Return, send: Shift+space }  # kaoke-settings`n" +
+             "    - { when: has_menu, accept: KP_Enter, send: Shift+space }  # kaoke-settings`n"
+    Write-Utf8 $custom $hand
+    $code = Invoke-Program $deployer '/kaoke-select-key enter' 300
+    Assert-That ($code -eq 0) '/kaoke-select-key enter exits 0' "exit $code"
+    Assert-That ((Read-Utf8 $custom) -ceq $enter) 'the custom file is the hand text plus the managed Enter lines' "$((Get-Item -LiteralPath $custom -ErrorAction SilentlyContinue).Length) bytes"
+    Assert-That ((Read-Utf8 "$custom.bak") -ceq $hand) '.bak is the hand text' "$custom.bak"
+    Assert-That (-not (Test-Path -LiteralPath "$custom.tmp")) 'no .tmp left' "$custom.tmp"
+    $built = Read-Utf8 $schema
+    Assert-That ($null -ne $built -and $built.Contains('lua_processor@*kaoke_space') -and $built.Contains('page_size: 7')) 'build schema has lua_processor@*kaoke_space and page_size: 7' "$schema"
+
+    # 3. Back to Space: the hand text byte for byte, no lua_processor.
+    $code = Invoke-Program $deployer '/kaoke-select-key space' 300
+    Assert-That ($code -eq 0) '/kaoke-select-key space exits 0' "exit $code"
+    $now = $null
+    if (Test-Path -LiteralPath $custom) { $now = [IO.File]::ReadAllBytes($custom) }
+    $want = (New-Object Text.UTF8Encoding $false).GetBytes($hand)
+    Assert-That ($null -ne $now -and [Convert]::ToBase64String($now) -ceq [Convert]::ToBase64String($want)) 'the custom file is the hand text byte for byte' "$(if ($now) { $now.Length } else { 'no file' }) bytes, want $($want.Length)"
+    $built = Read-Utf8 $schema
+    Assert-That ($null -ne $built -and -not $built.Contains('lua_processor')) 'build schema has no lua_processor' "$schema"
+
+    # 4. Add a phrase.
+    $code = Invoke-Program $deployer "/kaoke-add-phrase khj $khoiHakJao" 300
+    Assert-That ($code -eq 0) '/kaoke-add-phrase khj <full word> exits 0' "exit $code"
+    $lines = @()
+    $text = Read-Utf8 $phrase
+    if ($null -ne $text) { $lines = @($text -split "`r?`n") }
+    Assert-That ($lines -ccontains "$khoiHakJao`tkhj") 'the phrase file has the line <full word><TAB>khj' "$($lines.Count) line(s)"
+
+    # 5. Invalid input: exit 4, the file unchanged.
+    $before = Read-Utf8 $phrase
+    $code = Invoke-Program $deployer "/kaoke-add-phrase KHJ $khoi" 300
+    Assert-That ($code -eq 4) '/kaoke-add-phrase with an upper-case short word exits 4' "exit $code"
+    $code = Invoke-Program $deployer "/kaoke-add-phrase khj `"$khoi`t$jao`"" 300
+    Assert-That ($code -eq 4) '/kaoke-add-phrase with a tab in the full word exits 4' "exit $code"
+    Assert-That ((Read-Utf8 $phrase) -ceq $before) 'the phrase file is unchanged by the invalid input' "$phrase"
+
+    # 6. A file the editor cannot read: exit 3, unchanged.
+    $flow = "patch: {`"menu/page_size`": 7}`n"
+    Write-Utf8 $custom $flow
+    $code = Invoke-Program $deployer '/kaoke-select-key enter' 300
+    Assert-That ($code -eq 3) '/kaoke-select-key enter on a flow-style file exits 3' "exit $code"
+    Assert-That ((Read-Utf8 $custom) -ceq $flow) 'the flow-style file is unchanged' "$custom"
+
+    # 7. The Lua processor the Enter mode loads is installed.
+    $luaFile = Join-Path $InstallDir 'data\lua\kaoke_space.lua'
+    Assert-That (Test-Path -LiteralPath $luaFile -PathType Leaf) 'data\lua\kaoke_space.lua is installed' "$luaFile"
+  } finally {
+    Remove-Item -LiteralPath $out -Force -ErrorAction SilentlyContinue
+    # The test's own files exist only once every user file is aside; before
+    # that, a file still in place is the user's and is left alone.
+    if ($asideDone) {
+      foreach ($f in $mine + @("$custom.tmp", "$phrase.tmp")) {
+        Remove-Item -LiteralPath $f -Force -ErrorAction SilentlyContinue
+      }
+    }
+    # Each file on its own: one that cannot be put back does not keep the
+    # others aside; it stays in $aside, which is then kept and logged.
+    $stuck = 0
+    foreach ($f in $moved) {
+      $from = Join-Path $aside (Split-Path $f -Leaf)
+      try {
+        Move-Item -LiteralPath $from -Destination $f -Force -ErrorAction Stop
+      } catch {
+        $stuck++
+        Write-Info 'a user file could not be put back; it is still at' "$from ($_)"
+      }
+    }
+    if ($stuck -eq 0) {
+      Remove-Item -LiteralPath $aside -Recurse -Force -ErrorAction SilentlyContinue
+    }
+    Write-Info 'user files put back' "$($moved.Count - $stuck) of $($moved.Count)"
+    # Build the workspace from the user's own files again.
+    $code = -1
+    try { $code = Invoke-Program $deployer '/deploy' 300 } catch { Write-Info 'KaokeDeployer.exe /deploy failed to run' "$_" }
+    Assert-That ($code -eq 0) 'KaokeDeployer.exe /deploy after the settings checks exits 0' "exit $code"
+  }
+}
+
 # The current user's Windows language list entry for Kaoke (what
 # InstallLayoutOrTip adds): HKCU\Control Panel\International\User Profile\<lang>.
 function Find-LanguageListEntry {
@@ -990,6 +1136,7 @@ function Invoke-Round([string] $Who, [string] $Installer) {
   }
   $id = Test-Installed $Who $code $null
   if ($Who -eq 'admin') { Test-SingleServer }
+  if ($Who -eq 'admin') { Test-SettingsActions }
 
   $script:Phase = "$Who/upgrade"
   $code = Invoke-As $Who $Installer '/S'

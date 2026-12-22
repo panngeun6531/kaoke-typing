@@ -71,6 +71,8 @@ def _schema_dir(tmp_path, with_custom=False):
     d.mkdir()
     for n in SCHEMA_FILES:
         (d / n).write_text(f"# {n}\n", encoding="utf-8")
+    (d / "lua").mkdir()
+    (d / "lua" / "kaoke_space.lua").write_text("-- lua\n", encoding="utf-8")
     if with_custom:
         (d / "default.custom.yaml").write_text("patch: {}\n", encoding="utf-8")
     return d
@@ -82,6 +84,7 @@ def test_prepare_copies_required_files(tmp_path, monkeypatch):
     names = {p.relative_to(out).as_posix() for p in out.rglob("*") if p.is_file()}
     assert SCHEMA_FILES | {"default.yaml", "key_bindings.yaml", "punctuation.yaml",
                            "weasel.yaml"} <= names
+    assert "lua/kaoke_space.lua" in names
     assert {"licenses/LICENSE", "licenses/LICENSES.md"} <= names
     assert any(n.startswith("licenses/licenses/") for n in names)  # dict-builder/sources/licenses/*
     assert {p.resolve() for p in written} == {p.resolve() for p in out.rglob("*") if p.is_file()}
@@ -333,3 +336,27 @@ def test_notice_names_every_licence_file_and_the_lua_in_rime_dll():
         prepare_data.THIRD_PARTY / "Lua-LICENSE.txt").read_text(encoding="utf-8")
     assert "Apache License" in (prepare_data.THIRD_PARTY / "OpenCC-LICENSE.txt").read_text(
         encoding="utf-8")
+
+
+def test_prepare_requires_the_lua_processor(tmp_path, monkeypatch):
+    schema = _schema_dir(tmp_path)
+    (schema / "lua" / "kaoke_space.lua").unlink()
+    with pytest.raises(FileNotFoundError, match="kaoke_space.lua"):
+        prepare_data.prepare(tmp_path / "out", schema, _prelude_dir(tmp_path, monkeypatch))
+
+
+def test_prepare_refuses_unlisted_lua(tmp_path, monkeypatch):
+    schema = _schema_dir(tmp_path)
+    (schema / "lua" / "rime.lua").write_text("-- auto-run by librime-lua\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="rime.lua"):
+        prepare_data.prepare(tmp_path / "out", schema, _prelude_dir(tmp_path, monkeypatch))
+    assert prepare_data.SHIPPED_LUA == ("kaoke_space.lua",)
+    assert rime_eval.SHIPPED_LUA is prepare_data.SHIPPED_LUA
+
+
+def test_workdir_copies_only_allowlisted_lua(tmp_path, monkeypatch):
+    schema = _schema_dir(tmp_path)
+    (schema / "lua" / "rime.lua").write_text("-- x\n", encoding="utf-8")
+    cache = _prelude_dir(tmp_path, monkeypatch)
+    rime_eval.prepare_workdir(schema, tmp_path / "work", prelude_cache=cache)
+    assert sorted(p.name for p in (tmp_path / "work" / "lua").iterdir()) == ["kaoke_space.lua"]

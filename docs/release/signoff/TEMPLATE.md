@@ -58,6 +58,7 @@ and the filled-in results table in the Notes column or below. -->
 | 13. ความปลอดภัยของ IPC (Pass B: H1, M1, M2, M3, L1, L2, L5, T7) | <pass / n/a> | |
 | 14. KaokeServer ตัวเดียวหลัง sign in (FIELD-4) | <pass / n/a> | |
 | 15. ตารางສະຫຼະ/ພະຍັນຊະນະ และโหมดตัวอักษร | <pass / n/a> | |
+| 16. หน้าต่างตั้งค่า: ปุ่มเลือกคำและคำย่อ | <pass / n/a> | |
 
 ## Known issues accepted for this release
 

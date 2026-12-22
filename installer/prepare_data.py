@@ -26,6 +26,7 @@ REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "tools"))
 
 from prelude import (  # noqa: E402
+    SHIPPED_LUA,
     PRELUDE_CACHE,
     PRELUDE_FILES,
     PRELUDE_SHA,
@@ -83,6 +84,13 @@ def prepare(out: Path, schema_dir: Path, prelude_dir: Path,
     out, schema_dir, prelude_dir = Path(out), Path(schema_dir), Path(prelude_dir)
     weasel_yaml = Path(weasel_yaml) if weasel_yaml is not None else WEASEL_YAML
     missing = [n for n in REQUIRED_SCHEMA_FILES if not (schema_dir / n).is_file()]
+    lua_dir = schema_dir / "lua"
+    missing += [f"lua/{n}" for n in SHIPPED_LUA if not (lua_dir / n).is_file()]
+    extra = sorted(p.name for p in lua_dir.iterdir()) if lua_dir.is_dir() else []
+    extra = [n for n in extra if n not in SHIPPED_LUA]
+    if extra:
+        raise ValueError(f"unexpected file(s) in {lua_dir}: {', '.join(extra)} "
+                         f"(only {', '.join(SHIPPED_LUA)} may ship)")
     if missing:
         raise FileNotFoundError(f"missing schema file(s) in {schema_dir}: {', '.join(missing)}")
     if not weasel_yaml.is_file():
@@ -100,6 +108,10 @@ def prepare(out: Path, schema_dir: Path, prelude_dir: Path,
         if src.is_file() and src.name not in NEVER_SHIP:
             shutil.copy2(src, out / src.name)
             written.append(out / src.name)
+    (out / "lua").mkdir()
+    for name in SHIPPED_LUA:
+        shutil.copy2(lua_dir / name, out / "lua" / name)
+        written.append(out / "lua" / name)
     for name, data in prelude.items():
         (out / name).write_bytes(data)
         written.append(out / name)

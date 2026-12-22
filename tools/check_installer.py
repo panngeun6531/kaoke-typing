@@ -51,6 +51,7 @@ FORBIDDEN_NAMES = {
     "rime-install.bat", "rime-install-config.bat", "install.bat", "uninstall.bat", "install.nsi",
     "curl.exe", "curl-ca-bundle.crt", "copying-curl.txt", "7z.exe", "7z.dll", "7-zip-license.txt",
     "default.custom.yaml", "essay.txt", ".kaoke-prepare-data",
+    "rime.lua",  # librime-lua runs a rime.lua on its own
 }
 FORBIDDEN_DIRS = {"opencc", "preview", "plum", "rime-work", "librime", "test", "tests"}
 FORBIDDEN_PATTERNS = (
@@ -59,6 +60,14 @@ FORBIDDEN_PATTERNS = (
     re.compile(r".*\.ocd2?$"),
     re.compile(r".*\.pdb$"),
 )
+
+
+LUA_PATH = "data/lua/kaoke_space.lua"
+
+
+def LUA_OK(parts: list[str]) -> bool:
+    """True if the (lower-cased) path parts end in data/lua/kaoke_space.lua."""
+    return parts[-3:] == LUA_PATH.split("/")
 
 
 def read_listing(text: str) -> list[str]:
@@ -76,16 +85,21 @@ def read_listing(text: str) -> list[str]:
 def check(paths: list[str]) -> list[str]:
     problems = []
     names = set()
+    lua_paths = [[s for s in re.split(r"[\\/]", p.lower()) if s] for p in paths]
     for p in paths:
         parts = [s for s in re.split(r"[\\/]", p.lower()) if s]
         if not parts:
             continue
         name = parts[-1]
         names.add(name)
-        if name in FORBIDDEN_NAMES or any(rx.match(name) for rx in FORBIDDEN_PATTERNS):
+        if name.endswith(".lua") and name != "rime.lua" and not LUA_OK(parts):
+            problems.append(f"must not ship: {p}")
+        elif name in FORBIDDEN_NAMES or any(rx.match(name) for rx in FORBIDDEN_PATTERNS):
             problems.append(f"must not ship: {p}")
         elif FORBIDDEN_DIRS.intersection(parts[:-1]):
             problems.append(f"must not ship (folder): {p}")
+    if not any(LUA_OK(s) for s in lua_paths):
+        problems.append(f"missing: {LUA_PATH}")
     for name in sorted(REQUIRED - names):
         problems.append(f"missing: {name}")
     return problems

@@ -219,6 +219,40 @@ background program is running. That program starts when you sign in to
 Windows, or after you type with Kaoke Typing once in any desktop app, such as
 Notepad. From then on, Store apps type Lao too.
 
+**Settings (ຕັ້ງຄ່າ).** Right-click the Kaoke Typing icon in the taskbar and
+choose **Settings**. The window **Kaoke Typing – ຕັ້ງຄ່າ** opens (choosing
+Settings again brings the same window to the front). Its Lao text is
+shown in Phetsarath OT (Saysettha OT or Leelawadee UI when Phetsarath OT is
+not installed; Kaoke Typing installs no font) and its English text in Times
+New Roman. The title bar and message boxes keep the Windows font.
+
+- **ປຸ່ມເລືອກຄຳ / Select key** sets the key that picks the first word:
+  - **Space** (the default, as before): Space picks the word; Enter types the
+    Latin letters as you typed them.
+  - **Enter**: Enter picks the word; Space types the Latin letters and a space.
+  - **ທັງສອງ / Both**: Space and Enter both pick the word.
+
+  **1**–**9** and **Shift** work as before in every mode.
+- **Shortcuts.** Click **ເພີ່ມ / Add** and type the Lao text in **ຄຳເຕັມ / Full
+  word**, for example ຂ້ອຍຮັກເຈົ້າ. With **ເຕີມອັດຕະໂນມັດ / Auto-fill** on, the
+  **ຄຳຫຍໍ້ / Short word** is filled in from the first letter of each syllable
+  (`khj`); other suggestions are in its drop-down list, or type your own
+  (letters a–z, up to 32). Click OK, then **ບັນທຶກ / Save**. Typing `khj` now
+  offers ຂ້ອຍຮັກເຈົ້າ. The window warns when a short word is already used, or
+  when it is also a normal spelling (the shortcut then appears in that word's
+  list too). **ແກ້ໄຂ / Edit** and **ລຶບ / Delete** change or remove a shortcut.
+- **ບັນທຶກ / Save** writes `lao_karaoke.custom.yaml` and
+  `lao_karaoke_custom_phrase.txt` in `%AppData%\KaokeTyping` (the old file is
+  kept as `.bak`) and reloads Kaoke Typing. If that fails, the previous files
+  are put back. If one of these files is a symbolic link, saving replaces the
+  link with a regular file (the `.bak` keeps the old content). **ຍົກເລີກ /
+  Cancel** changes nothing; it asks first if you have unsaved changes.
+- **ຕາຕະລາງ ພະຍັນຊະນະ ແລະ ຕົວສະກົດ** opens the letter table, and
+  **ຮູບແບບ / Style…** chooses the colours of the word list.
+- If you edited one of these files by hand and the window cannot read it
+  exactly, the window leaves that file alone: it shows why, greys out that
+  part and offers **ເປີດໂຟນເດີ / Open folder**.
+
 ## Privacy
 
 - What you type never leaves your computer. Kaoke Typing does not send your
@@ -296,6 +330,12 @@ licences are in [installer/third_party](installer/third_party).
 Start) Kaoke Typing ຈະພິມເປັນຕົວອັກສອນອັງກິດທຳມະດາ ຈົນກວ່າໂປຣແກຣມເບື້ອງຫຼັງຂອງມັນຈະເລີ່ມເຮັດວຽກ.
 ໂປຣແກຣມນີ້ເລີ່ມເອງເມື່ອທ່ານເຂົ້າສູ່ລະບົບ Windows ຫຼື ຫຼັງຈາກທ່ານພິມດ້ວຍ Kaoke Typing
 ໃນແອັບທົ່ວໄປ (ເຊັ່ນ Notepad) ເທື່ອໜຶ່ງ. ຫຼັງຈາກນັ້ນ ແອັບຈາກ Store ກໍພິມລາວໄດ້.
+
+**ຕັ້ງຄ່າ.** ຄລິກຂວາທີ່ໄອຄອນ Kaoke Typing ໃນ taskbar ແລ້ວເລືອກ **Settings**.
+ໃນ **ປຸ່ມເລືອກຄຳ** ທ່ານເລືອກໄດ້ວ່າຈະໃຊ້ປຸ່ມໃດເລືອກຄຳທຳອິດ: **Space** (ຄືເກົ່າ), **Enter**
+ຫຼື **ທັງສອງ**. ເພື່ອເພີ່ມຄຳຫຍໍ້: ກົດ **ເພີ່ມ**, ພິມ **ຄຳເຕັມ** (ເຊັ່ນ ຂ້ອຍຮັກເຈົ້າ),
+**ຄຳຫຍໍ້** ຈະຂຶ້ນມາເອງ (`khj`) ຫຼື ທ່ານພິມເອງ (a–z), ກົດ OK ແລ້ວກົດ **ບັນທຶກ**.
+ຈາກນັ້ນພິມ `khj` ຈະໄດ້ ຂ້ອຍຮັກເຈົ້າ.
 
 **ຄວາມເປັນສ່ວນຕົວ.** ສິ່ງທີ່ທ່ານພິມບໍ່ອອກໄປນອກຄອມພິວເຕີຂອງທ່ານ. ໂປຣແກຣມໃຊ້ອິນເຕີເນັດ
 ສະເພາະເພື່ອກວດຫາລຸ້ນໃໝ່ເທົ່ານັ້ນ. ການກວດອັດຕະໂນມັດປິດໄວ້ເປັນຄ່າເລີ່ມຕົ້ນ: ໂປຣແກຣມຈະກວດ

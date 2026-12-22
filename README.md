@@ -221,7 +221,10 @@ Notepad. From then on, Store apps type Lao too.
 
 **Settings (ຕັ້ງຄ່າ).** Right-click the Kaoke Typing icon in the taskbar and
 choose **Settings**. The window **Kaoke Typing – ຕັ້ງຄ່າ** opens (choosing
-Settings again brings the same window to the front).
+Settings again brings the same window to the front). Its Lao text is
+shown in Phetsarath OT (Saysettha OT or Leelawadee UI when Phetsarath OT is
+not installed; Kaoke Typing installs no font) and its English text in Times
+New Roman. The title bar and message boxes keep the Windows font.
 
 - **ປຸ່ມເລືອກຄຳ / Select key** sets the key that picks the first word:
   - **Space** (the default, as before): Space picks the word; Enter types the

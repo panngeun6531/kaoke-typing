@@ -260,7 +260,7 @@ def test_r1_r6_save_runs_on_a_thread_in_this_process(src):
 
 def test_r11_no_command_line_actions_logs_or_programs(src):
     for rel in ("WeaselDeployer/KaokeSettingsDialog.cpp", "WeaselDeployer/KaokePhraseDialog.cpp",
-                "WeaselDeployer/kaoke/KaokeSettingsModel.cpp"):
+                "WeaselDeployer/kaoke/KaokeSettingsModel.cpp", "WeaselDeployer/KaokeFonts.cpp"):
         s = code(src(rel))
         for bad in ("/kaoke-", "RunSettingsAction", "CreateProcess", "WinExec", "system(",
                     "LOG(", "DLOG(", "OutputDebugString", "printf", "std::cout", "std::wcout",
@@ -367,3 +367,82 @@ def test_m1_save_outcomes_keep_the_exit_codes(src):
     finish = body(code(src("WeaselDeployer/KaokeSettingsDialog.cpp")),
                   "void KaokeSettingsDialog::FinishSave() {")
     assert "if (result == ks::SettingsSave::kRestoreFailed) {" in finish
+
+
+def test_fonts_lao_in_phetsarath_ot_english_in_times_new_roman(src):
+    # Owner request: Lao runs in Phetsarath OT (else Saysettha OT, else
+    # Leelawadee UI), the rest in Times New Roman (else Segoe UI).
+    model_h = src("WeaselDeployer/kaoke/KaokeSettingsModel.h")
+    assert re.search(r'kLaoFontChain\[\] = \{L"Phetsarath OT", L"Saysettha OT",\s*'
+                     r'L"Leelawadee UI"\};', model_h)
+    assert re.search(r'kLatinFontChain\[\] = \{L"Times New Roman",\s*L"Segoe UI"\};', model_h)
+    for decl in ("std::vector<ScriptRun> SplitScriptRuns(std::wstring_view text);",
+                 "std::wstring PickFont(const std::vector<std::wstring>& installed,",
+                 "int ScaleFontHeight(int height, int reference_ink, int font_ink);",
+                 "bool CanBreakBefore(std::wstring_view text, size_t i);"):
+        assert decl in model_h, decl
+    raw = src("WeaselDeployer/KaokeFonts.cpp")
+    assert raw.startswith('#include "stdafx.h"')
+    assert "#include <uxtheme.h>" in raw and "#include <vssym32.h>" in raw
+    fonts = code(raw)
+    # The installed fonts are looked up at run time.
+    assert "::EnumFontFamiliesExW(" in fonts
+    assert "ks::PickFont(installed, lao_chain)" in fonts
+    assert "ks::PickFont(installed, latin_chain)" in fonts
+    # Sizes from the dialog's own font (9 pt at its DPI); the Lao font scaled
+    # so that its KO is as high as the dialog font's; one shared baseline.
+    assert "WM_GETFONT" in fonts and "GetGlyphOutlineW(" in fonts
+    assert "ks::ScaleFontHeight(base.lfHeight, reference_ink, lao_ink)" in fonts
+    assert "MakeFont(base, latin_face, base.lfHeight)" in fonts
+    assert "TA_BASELINE" in fonts
+    # The visual-styles look is kept: theme parts and states, custom draw,
+    # the theme's disabled colour, high contrast, focus cues.
+    for needle in ("DrawThemeBackground(", "DrawThemeParentBackground(", "BP_PUSHBUTTON",
+                   "BP_RADIOBUTTON", "BP_CHECKBOX", "BP_GROUPBOX", "HP_HEADERITEM",
+                   "PBS_DEFAULTED", "PBS_DISABLED", "PBS_HOT", "PBS_PRESSED", "CDRF_SKIPDEFAULT",
+                   "CDRF_NOTIFYSUBITEMDRAW", "TMT_TEXTCOLOR", "SPI_GETHIGHCONTRAST",
+                   "UISF_HIDEFOCUS", "DrawFocusRect(", "COLOR_HIGHLIGHT", "SetWindowSubclass(",
+                   "RemoveWindowSubclass("):
+        assert needle in fonts, needle
+    # No GDI leak: both fonts are deleted on Detach.
+    detach = body(fonts, "void KaokeFonts::Detach() {")
+    assert "::DeleteObject(lao_);" in detach and "::DeleteObject(latin_);" in detach
+    # Nothing is installed, bundled or written to the registry.
+    for rel in ("WeaselDeployer/KaokeFonts.cpp", "WeaselDeployer/KaokeFonts.h",
+                "WeaselDeployer/KaokeSettingsDialog.cpp", "WeaselDeployer/KaokePhraseDialog.cpp",
+                "WeaselDeployer/kaoke/KaokeSettingsModel.cpp"):
+        text = code(src(rel))
+        for bad in ("RegSetValue", "RegCreateKey", "RegOpenKey", "SHSetValue", "HKEY_",
+                    "FontSubstitutes", "AddFontResource", "AddFontMemResourceEx",
+                    "WriteProfileString", ".ttf", ".otf"):
+            assert bad not in text, (rel, bad)
+    # Both dialogs use the helper: fonts made in WM_INITDIALOG, buttons and
+    # rows drawn in NM_CUSTOMDRAW, fonts deleted in WM_DESTROY.
+    for name in ("KaokeSettingsDialog", "KaokePhraseDialog"):
+        header = src(f"WeaselDeployer/{name}.h")
+        cpp = code(src(f"WeaselDeployer/{name}.cpp"))
+        assert '#include "KaokeFonts.h"' in header, name
+        header = code(header)
+        assert "KaokeFonts fonts_;" in header, name
+        assert "NOTIFY_CODE_HANDLER(NM_CUSTOMDRAW, OnCustomDraw)" in header, name
+        assert "MESSAGE_HANDLER(WM_DESTROY, OnDestroy)" in header, name
+        assert "fonts_.Attach(m_hWnd);" in body(cpp, f"LRESULT {name}::OnInitDialog("), name
+        assert "fonts_.Detach();" in body(cpp, f"LRESULT {name}::OnDestroy("), name
+        assert "fonts_.OnCustomDraw(hdr, &result)" in body(cpp, f"LRESULT {name}::OnCustomDraw("), name
+    # Title bars and message boxes stay Windows' own (system font).
+    assert code(src("WeaselDeployer/KaokeSettingsDialog.cpp")).count("::MessageBoxW(") == 2
+    # Built everywhere, with uxtheme linked in every configuration.
+    proj = src("WeaselDeployer/WeaselDeployer.vcxproj")
+    filters = src("WeaselDeployer/WeaselDeployer.vcxproj.filters")
+    for name in ("KaokeFonts.cpp", "KaokeFonts.h"):
+        assert f'Include="{name}"' in proj and f'Include="{name}"' in filters, name
+    deps = re.findall(r"<AdditionalDependencies>([^<]*)</AdditionalDependencies>", proj)
+    assert len(deps) == 4 and all("uxtheme.lib;" in d for d in deps), deps
+    assert re.search(r'add_links\([^)]*"uxtheme"', src("WeaselDeployer/xmake.lua"))
+    # The pure parts are unit-tested.
+    main = src("test/TestKaokeSettings/main.cpp")
+    run = main[main.index("int wmain("):]
+    for name in ("test_window_script_runs", "test_window_break_before", "test_window_pick_font",
+                 "test_window_scale_font_height"):
+        assert f"  {name}();" in run, name
+    assert 'SplitScriptRuns(L"ປຸ່ມເລືອກຄຳ / Select key")' in main

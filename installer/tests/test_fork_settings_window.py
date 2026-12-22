@@ -322,3 +322,48 @@ def test_m2_a_failed_load_still_explains_and_offers_the_folder(src):
     assert "SetDlgItemText(IDC_KAOKE_STATUS, ks::kLoadFailedStatus);" in init
     assert "GetDlgItem(IDC_KAOKE_OPEN_FOLDER).ShowWindow(SW_SHOW);" in init
     assert "constexpr wchar_t kLoadFailedStatus[]" in src("WeaselDeployer/kaoke/KaokeSettingsModel.h")
+
+
+def test_f1_short_word_box_has_no_ime_and_is_trimmed(src):
+    cpp = code(src("WeaselDeployer/KaokePhraseDialog.cpp"))
+    assert "#include <imm.h>" in cpp
+    init = body(cpp, "LRESULT KaokePhraseDialog::OnInitDialog(")
+    info = init.index("::GetComboBoxInfo(short_word_, &cbi)")
+    assert init.index("cbi.cbSize = sizeof(cbi);") < info
+    assert info < init.index("::ImmAssociateContextEx(cbi.hwndItem, NULL, 0);")
+    assert init.index("short_word_.Attach(") < info
+    short = body(cpp, "std::wstring KaokePhraseDialog::ShortWord() const {")
+    assert "ks::TrimShortWord(TextOf(short_word_.m_hWnd))" in short
+    # Every check and the saved text go through ShortWord(), never the raw box.
+    assert cpp.count("TextOf(short_word_.m_hWnd)") == 1
+
+
+def test_m6_closing_with_unsaved_changes_asks_first(src):
+    cpp = code(src("WeaselDeployer/KaokeSettingsDialog.cpp"))
+    for name in ("LRESULT KaokeSettingsDialog::OnClose(", "LRESULT KaokeSettingsDialog::OnCancel("):
+        fn = body(cpp, name)
+        assert fn.index("if (!saving_)") < fn.index("if (ConfirmDiscard())") < fn.index(
+            "EndDialog(IDCANCEL)"), name
+    ask = body(cpp, "bool KaokeSettingsDialog::ConfirmDiscard() {")
+    assert ask.index("if (saving_)") < ask.index("return false;") < ask.index("HasUnsavedChanges(")
+    assert "ks::HasUnsavedChanges(state_, SelectedMode(), phrases_)" in ask
+    assert "style_pending_" not in ask  # a saved style is not an unsaved change
+    assert "::MessageBoxW(m_hWnd, ks::kDiscardChanges, ks::kMessageTitle," in ask
+    assert "MB_YESNO" in ask and "== IDYES" in ask and "kSettingsTitle" not in ask
+    assert "bool ConfirmDiscard();" in code(src("WeaselDeployer/KaokeSettingsDialog.h"))
+    header = src("WeaselDeployer/kaoke/KaokeSettingsModel.h")
+    assert 'L"\u0e96\u0eb4\u0ec9\u0ea1\u0e81\u0eb2\u0e99\u0e9b\u0ec8\u0ebd\u0e99\u0ec1\u0e9b\u0e87\u0e9a\u0ecd? / Discard changes?"' in header
+
+
+def test_m1_save_outcomes_keep_the_exit_codes(src):
+    save = code(src("WeaselDeployer/kaoke/KaokeSave.h"))
+    assert "kDeployBusyRestored," in save and "kRestoreFailed," in save
+    actions = code(src("WeaselDeployer/kaoke/KaokeActions.cpp"))
+    assert "return outcome == SaveOutcome::kSaved ? kExitDone : kExitFailed;" in actions
+    model = code(src("WeaselDeployer/kaoke/KaokeSettingsModel.cpp"))
+    assert "case SaveOutcome::kDeployBusyRestored:" in model
+    assert "return SettingsSave::kDeployBusyRestored;" in model
+    # The window still shows the folder when a file could not be put back.
+    finish = body(code(src("WeaselDeployer/KaokeSettingsDialog.cpp")),
+                  "void KaokeSettingsDialog::FinishSave() {")
+    assert "if (result == ks::SettingsSave::kRestoreFailed) {" in finish

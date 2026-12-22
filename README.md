@@ -241,7 +241,9 @@ Settings again brings the same window to the front).
 - **ບັນທຶກ / Save** writes `lao_karaoke.custom.yaml` and
   `lao_karaoke_custom_phrase.txt` in `%AppData%\KaokeTyping` (the old file is
   kept as `.bak`) and reloads Kaoke Typing. If that fails, the previous files
-  are put back. **ຍົກເລີກ / Cancel** changes nothing.
+  are put back. If one of these files is a symbolic link, saving replaces the
+  link with a regular file (the `.bak` keeps the old content). **ຍົກເລີກ /
+  Cancel** changes nothing; it asks first if you have unsaved changes.
 - **ຕາຕະລາງ ພະຍັນຊະນະ ແລະ ຕົວສະກົດ** opens the letter table, and
   **ຮູບແບບ / Style…** chooses the colours of the word list.
 - If you edited one of these files by hand and the window cannot read it

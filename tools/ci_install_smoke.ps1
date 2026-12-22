@@ -673,7 +673,8 @@ function Test-SettingsActions {
              "  `"engine/processors/@before 1`": lua_processor@*kaoke_space  # kaoke-settings`n" +
              "  `"menu/page_size`": 7`n" +
              "  `"key_binder/bindings/+`":`n" +
-             "    - { when: has_menu, accept: Return, send: Shift+space }  # kaoke-settings`n"
+             "    - { when: has_menu, accept: Return, send: Shift+space }  # kaoke-settings`n" +
+             "    - { when: has_menu, accept: KP_Enter, send: Shift+space }  # kaoke-settings`n"
     Write-Utf8 $custom $hand
     $code = Invoke-Program $deployer '/kaoke-select-key enter' 300
     Assert-That ($code -eq 0) '/kaoke-select-key enter exits 0' "exit $code"

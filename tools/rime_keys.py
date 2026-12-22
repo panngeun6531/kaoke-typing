@@ -25,7 +25,8 @@ sys.path.insert(0, str(REPO / "dict-builder" / "src"))
 
 _KEY = re.compile(r"\{[^}]*\}|.", re.S)
 _SYMS = {"space": 0x20, "Return": 0xFF0D, "Tab": 0xFF09, "BackSpace": 0xFF08, "Escape": 0xFF1B,
-         "Shift_L": 0xFFE1, "Shift_R": 0xFFE2, "equal": 0x3D, "minus": 0x2D, "grave": 0x60}
+         "Shift_L": 0xFFE1, "Shift_R": 0xFFE2, "equal": 0x3D, "minus": 0x2D, "grave": 0x60,
+         "KP_Enter": 0xFF8D, "Left": 0xFF51, "Up": 0xFF52, "Right": 0xFF53, "Down": 0xFF54}
 _MODS = {"Shift": 1, "Lock": 1 << 1, "Control": 4, "Alt": 8, "Release": 1 << 30}
 
 

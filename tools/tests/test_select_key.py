@@ -42,13 +42,16 @@ def space(tmp_path_factory):
 def enter(tmp_path_factory):
     return run_keys(tmp_path_factory.mktemp("enter"), SETTINGS / "select_key_enter.custom.yaml",
                     "sabaidi{Return}", "sabaidi{space}", "sabaidi{Shift_L}{Release+Shift_L}",
-                    "`kh{Return}", "``{Return}", "sabaidi2", "sabaidi", "{space}", "ka", "ka{equal}", "sabaidi{Lock+space}")
+                    "`kh{Return}", "``{Return}", "sabaidi2", "sabaidi", "{space}", "ka", "ka{equal}", "sabaidi{Lock+space}",
+                    "sabaidi{KP_Enter}", "sabaidi{Down}{Return}", "sabaidi{Down}{Return}{space}",
+                    "sabaidi{Down}{Return}{Lock+space}", "sabaidi{Control+space}", "sabaidi{Alt+space}",
+                    "sabaidi{Release+space}")
 
 
 @pytest.fixture(scope="module")
 def both(tmp_path_factory):
     return run_keys(tmp_path_factory.mktemp("both"), SETTINGS / "select_key_both.custom.yaml",
-                    "sabaidi{Return}", "sabaidi{space}")
+                    "sabaidi{Return}", "sabaidi{space}", "sabaidi{KP_Enter}")
 
 
 def test_space_mode_is_todays_behaviour(space):
@@ -78,6 +81,26 @@ def test_enter_mode(enter, space):
 def test_both_mode(both):
     assert both["sabaidi{Return}"]["commit"] == "ສະບາຍດີ"
     assert both["sabaidi{space}"]["commit"] == "ສະບາຍດີ"
+
+
+def test_numpad_enter_selects(enter, both):
+    assert enter["sabaidi{KP_Enter}"]["commit"] == "ສະບາຍດີ"
+    assert both["sabaidi{KP_Enter}"]["commit"] == "ສະບາຍດີ"
+
+
+def test_enter_mode_space_keeps_a_confirmed_prefix(enter):
+    # Down + Enter confirms the shorter candidate ສະບາຍ (sabai) and leaves "di" open
+    assert enter["sabaidi{Down}{Return}"]["commit"] == ""
+    assert enter["sabaidi{Down}{Return}"]["menu"][0] == "ດີ"
+    assert enter["sabaidi{Down}{Return}{space}"]["commit"] == "ສະບາຍdi "
+    assert enter["sabaidi{Down}{Return}{Lock+space}"]["commit"] == "ສະບາຍdi "
+
+
+@pytest.mark.parametrize("key", ["{Control+space}", "{Alt+space}", "{Release+space}"])
+def test_enter_mode_space_with_other_modifiers_is_not_consumed(enter, key):
+    r = enter["sabaidi" + key]
+    assert r["handled"] is False and r["commit"] == ""
+    assert r["menu"] == enter["sabaidi"]["menu"]
 
 
 @pytest.mark.parametrize("name", ["select_key_enter", "select_key_both"])

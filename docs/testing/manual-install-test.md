@@ -673,6 +673,53 @@ Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting\Local
 8. ถอนการติดตั้ง
    - [ ] รายการ Kaoke Typing ใน Start menu หายไป และไม่มี `KaokeTable.html` เหลือใน `C:\Program Files\KaokeTyping`
 
+## 16. หน้าต่างตั้งค่า: ปุ่มเลือกคำและคำย่อ
+
+ติดตั้ง build ใหม่ แล้วตรวจหน้าต่าง **Kaoke Typing – ຕັ້ງຄ່າ** ที่เปิดจากเมนู **Settings** ของไอคอน Kaoke Typing
+ในแถบงาน (tray) ไฟล์ที่หน้าต่างนี้เขียนอยู่ใน `%AppData%\KaokeTyping`: `lao_karaoke.custom.yaml` และ
+`lao_karaoke_custom_phrase.txt` (ก่อนเขียนจะสำรองเป็น `<ชื่อไฟล์>.bak`)
+*(also covered by CI job `install-smoke`: ตั้ง Enter แล้วกลับเป็น Space และเพิ่มคำย่อ `khj` ผ่าน `KaokeDeployer.exe /kaoke-*`
+ซึ่งใช้โค้ดบันทึกเดียวกับหน้าต่างนี้ แล้วตรวจไฟล์ `.bak` และ schema ที่ deploy แล้ว แต่ CI ไม่ได้เปิดหน้าต่างและไม่ได้พิมพ์จริง)*
+
+1. คลิกขวาไอคอน Kaoke Typing ใน tray แล้วเลือก **Settings**
+   - [ ] หน้าต่าง **Kaoke Typing – ຕັ້ງຄ່າ** เปิดขึ้น ตัวอักษรลาวบนป้ายและปุ่มแสดงถูกต้อง (ไม่เป็นกล่องสี่เหลี่ยม
+     สระและวรรณยุกต์ไม่ถูกตัด) ไม่มีอีโมจิ 📖 บนปุ่มตาราง
+   - [ ] เลือก **Settings** อีกครั้งขณะหน้าต่างยังเปิดอยู่: หน้าต่างเดิมขึ้นมาด้านหน้า ไม่มีหน้าต่างที่สอง
+     (Task Manager มี `KaokeDeployer.exe` ตัวเดียว)
+2. เลือก **Enter** ในกลุ่ม **ປຸ່ມເລືອກຄຳ / Select key** แล้วกด **ບັນທຶກ / Save** (หน้าต่างปิดเองเมื่อบันทึกสำเร็จ)
+   จากนั้นใน Notepad สลับเป็น Kaoke Typing
+   - [ ] พิมพ์ `sabaidi` แล้วกด Enter ได้ ສະບາຍດີ
+   - [ ] พิมพ์ `sabaidi` แล้วกด Space ได้ `sabaidi ` (ตัวอักษรละตินตามด้วยช่องว่าง)
+   - [ ] กด Shift ระหว่างพิมพ์ยังได้ตัวอักษรดิบ (ABC) เหมือนเดิม
+3. เปิด Settings อีกครั้ง
+   - [ ] เลือก **ທັງສອງ / Both** แล้ว Save: ทั้ง Space และ Enter เลือกคำแรกได้
+   - [ ] เลือก **Space** แล้ว Save: กลับเป็นแบบเดิม (Space เลือกคำ, Enter ได้ตัวอักษรละติน)
+4. เปิด Settings กด **ເພີ່ມ / Add** แล้วพิมพ์ ຂ້ອຍຮັກເຈົ້າ ในช่อง **ຄຳເຕັມ / Full word** (ติ๊ก **ເຕີມອັດຕະໂນມັດ / Auto-fill** ไว้)
+   - [ ] ช่อง **ຄຳຫຍໍ້ / Short word** ขึ้น `khj` เอง
+   - [ ] กด OK แล้ว Save จากนั้นใน Notepad พิมพ์ `khj` ได้ ຂ້ອຍຮັກເຈົ້າ ในกล่องตัวเลือก
+5. เปิด Settings กด Add แล้วเอาติ๊ก Auto-fill ออกก่อนพิมพ์ ຂ້ອຍຮັກເຈົ້າ
+   - [ ] ช่อง Short word ว่างอยู่ `khj` มีแค่ในรายการ drop-down ของช่องนั้น กด Cancel
+   - [ ] เลือกแถว ຂ້ອຍຮັກເຈົ້າ กด **ແກ້ໄຂ / Edit** เปลี่ยน Short word เป็น `khjj` กด OK: ตารางเปลี่ยนตาม
+   - [ ] เลือกแถวเดิม กด **ລຶບ / Delete** แล้ว Save: ใน Notepad พิมพ์ `khj` และ `khjj` ไม่มี ຂ້ອຍຮັກເຈົ້າ แล้ว
+6. กด Add พิมพ์ Full word ຂ້ອຍ
+   - [ ] Short word `sabaidi`: มีคำเตือน "ຄຳຫຍໍ້ນີ້ກົງກັບການສະກົດປົກກະຕິ / also a normal spelling — your shortcut will
+     appear in its list" แต่ปุ่ม OK ยังกดได้
+   - [ ] Short word `KHJ` (ตัวพิมพ์ใหญ่): ปุ่ม OK กดไม่ได้ กด Cancel
+7. กด Add แล้วพิมพ์ภาษาลาวในช่อง Full word ด้วย Kaoke Typing (เช่น `sabaidi` โดยยังไม่กด Space ให้กล่องตัวเลือกค้างอยู่)
+   แล้วคลิก OK และคลิก **ບັນທຶກ / Save** ทันที
+   - [ ] หน้าต่างไม่ค้าง (ปุ่มทั้งหมดเป็นสีเทาระหว่างบันทึก แล้วหน้าต่างปิดหรือแสดงข้อความ) KaokeServer ไม่ล่ม
+     และ Notepad ยังพิมพ์ `sabaidi` ได้ ສະບາຍດີ
+8. เปิด Settings
+   - [ ] กด **ຕາຕະລາງ ພະຍັນຊະນະ ແລະ ຕົວສະກົດ**: หน้าตารางตัวอักษร (`KaokeTable.html` ในโฟลเดอร์ติดตั้ง) เปิดในเบราว์เซอร์
+   - [ ] กด **ຮູບແບບ / Style…**: หน้าต่างเลือกธีมเดิมของ Weasel เปิดขึ้น เลือกธีมแล้ว OK และ Save
+     (หรือ Cancel หน้าต่างตั้งค่า) แล้วกล่องตัวเลือกใน Notepad ใช้ธีมใหม่
+9. ปิด Settings ใส่บรรทัด `patch: {` ใน `%AppData%\KaokeTyping\lao_karaoke.custom.yaml` (จดค่า SHA-256 ไว้ก่อน:
+   `Get-FileHash`) แล้วเปิด Settings
+   - [ ] ปุ่มเลือก Space/Enter/ທັງສອງ เป็นสีเทา มีบรรทัดบอกเหตุผล และมีปุ่ม **ເປີດໂຟນເດີ / Open folder** ที่เปิดโฟลเดอร์
+     `%AppData%\KaokeTyping`
+   - [ ] ตารางคำย่อยังใช้ได้ กด Save หรือ Cancel แล้ว SHA-256 ของ `lao_karaoke.custom.yaml` ไม่เปลี่ยน
+   - [ ] ลบบรรทัด `patch: {` ออก แล้ว Deploy จาก tray: พิมพ์ `sabaidi` ได้ตามปกติ
+
 ## ผลการทดสอบ (กรอกแล้วแปะใน PR)
 
 | ข้อ | Windows 10 x64 (build ...) | Windows 11 x64 (build ...) | หมายเหตุ |
@@ -714,5 +761,6 @@ Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting\Local
 | 14 FIELD-4: หลัง sign in เปิดหลายแอปพิมพ์ทันที: KaokeServer ตัวเดียว PID เดิม 1 นาที, ทุกแอปได้ตัวเลือกคำ, log RIME 1-2 ไฟล์ | | | |
 | 14 Restart จากแถบภาษา (`/restart`): ตัวเดียว PID ใหม่ พิมพ์ได้; `KaokeServer.log` มีเหตุผลครบ | | | |
 | 15 ตารางตัวอักษร: Start menu เปิดหน้าได้ ฟอนต์ลาวถูก, `` `kh `` ได้ ຂ ຄ และ `2` ได้ ຄ, `` ` `` เดี่ยวแบ่งหน้า -/=, `` ` `` + Enter ได้ `` ` ``, `sabaidi` ไม่เปลี่ยน, ถอนแล้วรายการหาย | | | |
+| 16 ตั้งค่า: Settings ซ้ำได้หน้าต่างเดิม, Enter/Space/Both ตามที่เลือก, Add `khj` → ຂ້ອຍຮັກເຈົ້າ, Auto-fill ปิดแล้วอยู่แค่ใน drop-down, Edit/Delete, คำเตือน R4 และ `KHJ` กด OK ไม่ได้, Save ระหว่างพิมพ์ลาวไม่ค้าง, ปุ่มตาราง/Style, `patch: {` ปุ่มเลือกเป็นสีเทาและไฟล์ไม่เปลี่ยน | | | |
 
 แนบ log จาก `%TEMP%\rime.kaoke` ถ้าข้อใดไม่ผ่าน

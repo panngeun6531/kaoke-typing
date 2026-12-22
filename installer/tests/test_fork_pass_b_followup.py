@@ -295,16 +295,45 @@ def test_m6_deployer_hand_off_has_its_own_exit_code(src):
     sw = dep[dep.index("switch (kaoke::RunUnelevated(lpCmdLine, handed_off)) {"):]
     handed = sw[sw.index("case kaoke::Where::kHandedOff:"):sw.index("default:")]
     assert "return kExitHandedOff;" in handed and "return 0;" not in handed
-    # Run() and everything it returns are 0 or 1, so 2 is unambiguous.
+    # Run() and everything it returns are 0 or 1 (the /kaoke-* settings
+    # actions also 3 or 4, never 2: see the test below), so 2 is unambiguous.
     run = body(dep, "static int Run(LPTSTR lpCmdLine) {")
     for m in re.finditer(r"return ([^;]+);", run):
-        assert m.group(1) in ("0", "1") or m.group(1).startswith("configurator."), m.group(0)
+        assert (m.group(1) in ("0", "1", "RunKaokeCli(configurator)")
+                or m.group(1).startswith("configurator.")), m.group(0)
     conf = code(src("WeaselDeployer/Configurator.cpp"))
     for name in ("int Configurator::Run(", "int Configurator::UpdateWorkspace(",
                  "int Configurator::DictManagement(", "int Configurator::SyncUserData("):
         fn = body(conf, name)
         for m in re.finditer(r"return ([^;]+);", fn):
             assert m.group(1) in ("0", "1", "UpdateWorkspace(reconfigured)"), (name, m.group(0))
+
+
+def test_m6_settings_actions_never_return_the_hand_off_code(src):
+    """Plan 4 Task 5: KaokeDeployer.exe /kaoke-* returns 0, 1, 3 or 4."""
+    actions_h = code(src("WeaselDeployer/kaoke/KaokeActions.h"))
+    values = dict(re.findall(r"constexpr int (kExit\w+) = (\d+);", actions_h))
+    assert values == {"kExitDone": "0", "kExitFailed": "1",
+                      "kExitRefused": "3", "kExitBadInput": "4"}
+    actions = code(src("WeaselDeployer/kaoke/KaokeActions.cpp"))
+    returns = re.findall(r"return ([^;]+);", actions)
+    assert returns
+    allowed = re.compile(r"(kExit\w+|code|rc|ExitCodeOf\(.*\)|"
+                         r"(Suggest|SelectKeyAction|AddPhrase)\(.*\)|"
+                         r"outcome == SaveOutcome::kSaved \? kExitDone : kExitFailed|"
+                         r"std::nullopt|SelectKey::k\w+|"
+                         r"std::optional<std::string>\(.*\)|"
+                         r"WriteFileAtomic\(out, text\) \? kExitDone : kExitFailed)",
+                         re.S)
+    for r in returns:
+        assert allowed.fullmatch(r.strip()), r
+        for name in re.findall(r"kExit\w+", r):
+            assert name in values, r
+    cli = code(src("WeaselDeployer/KaokeCli.cpp"))
+    run = body(cli, "int RunKaokeCli(Configurator& configurator) {")
+    for m in re.finditer(r"return ([^;]+);", run):
+        assert m.group(1) in ("kExitFailed", "configurator.DeployAndVerify()",
+                              "RunSettingsAction(args, paths, deploy)"), m.group(0)
 
 
 def test_m6_installer_does_not_log_a_hand_off_as_deployed(nsi):

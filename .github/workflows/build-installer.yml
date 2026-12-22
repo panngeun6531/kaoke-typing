@@ -111,7 +111,7 @@ jobs:
       - name: Configure the weasel build
         run: Copy-Item weasel\env.vs2022.bat weasel\env.bat
 
-      # Same as weasel/.github/workflows/release-ci.yml, but the archive is
+      # Same as upstream Weasel's .github/workflows/release-ci.yml, but the archive is
       # SHA-256-checked first (install_boost.bat does not check it). Restore
       # and save are separate so a later failing step does not throw the
       # (long) Boost build away.

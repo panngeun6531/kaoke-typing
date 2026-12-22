@@ -134,16 +134,20 @@ def test_phrase_dialog_labels(rc, src):
 
 def test_control_ids_are_defined_once(rc, src):
     resource = src("WeaselDeployer/resource.h")
-    defines = dict(re.findall(r"^#define (I[DC]\w*)\s+(-?\d+)", resource, re.M))
+    # Every numeric ID in resource.h: IDS_, IDC_, IDD_, IDI_, IDR_, ID_ ...
+    pairs = re.findall(r"^#define (ID\w*)\s+(-?\d+)\s*$", resource, re.M)
+    defines = dict(pairs)
+    assert len(defines) == len(pairs), "an ID is defined twice"
     used = set(re.findall(r"\b(ID[CD]_KAOKE_\w+)\b", rc))
     assert used, "no Kaoke controls in the .rc"
     for name in used:
         assert name in defines, name
     kaoke = {k: v for k, v in defines.items() if "_KAOKE_" in k}
-    values = [v for k, v in defines.items() if k.startswith(("IDC_", "IDD_", "IDI_", "IDR_"))
-              and k != "IDC_STATIC1"]
+    assert len(kaoke) == 17
+    # No Kaoke ID shares its value with any other ID, of any kind.
+    values = [int(v) for v in defines.values()]
     for name, value in kaoke.items():
-        assert values.count(value) == 1, (name, value)
+        assert values.count(int(value)) == 1, (name, value)
     # Every control the dialogs use in code exists.
     for rel in ("WeaselDeployer/KaokeSettingsDialog.cpp", "WeaselDeployer/KaokeSettingsDialog.h",
                 "WeaselDeployer/KaokePhraseDialog.cpp", "WeaselDeployer/KaokePhraseDialog.h"):
@@ -157,10 +161,19 @@ def test_r7_second_settings_start_brings_the_window_to_front(src):
                  dep.index("ret = Run(lpCmdLine);")]
     assert "ret = ShowOpenSettingsWindow(lpCmdLine) ? 0 : 1;" in branch
     fn = body(dep, "static bool ShowOpenSettingsWindow(LPCTSTR lpCmdLine) {")
-    # Only for the empty command line (tray Settings), by the pinned title.
-    assert fn.index("if (*lpCmdLine != L'\\0')") < fn.index("FindWindowW(")
-    assert "::FindWindowW(NULL, kaoke::settings::kSettingsTitle)" in fn
-    assert fn.index("::ShowWindow(window, SW_RESTORE)") < fn.index("::SetForegroundWindow(")
+    # Only for the empty command line (tray Settings), by the pinned title,
+    # and only a dialog of a KaokeDeployer.exe process (I1).
+    assert fn.index("if (*lpCmdLine != L'\\0')") < fn.index("FindWindowExW(")
+    assert re.search(r"::FindWindowExW\(NULL, window, NULL,\s*kaoke::settings::kSettingsTitle\)", fn)
+    check = fn.index("if (!IsKaokeSettingsWindow(window))")
+    assert check < fn.index("::ShowWindowAsync(window, SW_RESTORE)") < fn.index("::SetForegroundWindow(")
+    assert "ShowWindow(window" not in fn.replace("ShowWindowAsync(window", "")
+    match = body(dep, "static bool IsKaokeSettingsWindow(HWND window) {")
+    assert 'wcscmp(name, L"#32770") != 0' in match
+    assert "OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid)" in match
+    assert "QueryFullProcessImageNameW(process, 0, image, &size)" in match
+    assert '_wcsicmp(file, L"KaokeDeployer.exe") == 0' in match
+    assert "::CloseHandle(process);" in match
     dialog_cpp = code(src("WeaselDeployer/KaokeSettingsDialog.cpp"))
     init = body(dialog_cpp, "LRESULT KaokeSettingsDialog::OnInitDialog(")
     assert "SetWindowText(ks::kSettingsTitle);" in init
@@ -194,10 +207,31 @@ def test_r1_r6_save_runs_on_a_thread_in_this_process(src):
     save = body(cpp, "LRESULT KaokeSettingsDialog::OnSave(")
     # R6: the focus leaves any text box, then every control is disabled,
     # then the thread starts.
+    cancel = save.index("CancelComposition(::GetFocus());")
     focus = save.index("list_.SetFocus()")
     disable = save.index("EnableControls(false);")
     thread = save.index("worker_ = std::thread(&KaokeSettingsDialog::SaveThread")
-    assert focus < disable < thread
+    timer = save.index("SetTimer(kSaveTimer, kSaveTimerMs)")
+    assert cancel < focus < disable < thread < timer
+    ime = body(cpp, "void KaokeSettingsDialog::CancelComposition(HWND focus) {")
+    assert "::ImmGetContext(hwnd)" in ime and "::ImmReleaseContext(hwnd, context)" in ime
+    assert "::ImmNotifyIME(context, NI_COMPOSITIONSTR, CPS_CANCEL, 0)" in ime
+    assert "IsChild(focus)" in ime
+    proj = src("WeaselDeployer/WeaselDeployer.vcxproj")
+    deps = re.findall(r"<AdditionalDependencies>([^<]*)</AdditionalDependencies>", proj)
+    assert len(deps) == 4 and all("imm32.lib" in d for d in deps), deps
+    assert re.search(r'add_links\([^)]*"imm32"', src("WeaselDeployer/xmake.lua"))
+    # L4: the fallback timer ends the save the same way as kSaveDone.
+    assert "FinishSave();" in body(cpp, "LRESULT KaokeSettingsDialog::OnTimer(")
+    assert "FinishSave();" in body(cpp, "LRESULT KaokeSettingsDialog::OnSaveDone(")
+    finish = body(cpp, "void KaokeSettingsDialog::FinishSave() {")
+    assert finish.index("if (!saving_ || !save_done_.load())") < finish.index("worker_.join()")
+    assert "KillTimer(kSaveTimer)" in finish and "EndShutdownBlock();" in finish
+    # L3: no session end while a save runs.
+    end = body(cpp, "LRESULT KaokeSettingsDialog::OnQueryEndSession(")
+    assert end.index("if (!saving_) {") < end.index("::ShutdownBlockReasonCreate(") < end.rindex("return FALSE;")
+    assert "::ShutdownBlockReasonDestroy(m_hWnd)" in body(cpp, "void KaokeSettingsDialog::EndShutdownBlock() {")
+    assert "EndShutdownBlock();" in body(cpp, "LRESULT KaokeSettingsDialog::OnDestroy(")
     # The thread: SaveSettings with DeployAndVerify, then PostMessage only.
     worker = body(cpp, "void KaokeSettingsDialog::SaveThread(")
     assert "ks::SaveSettings(state, mode, phrases, deploy)" in worker
@@ -215,9 +249,9 @@ def test_r1_r6_save_runs_on_a_thread_in_this_process(src):
         assert "if (!saving_)" in fn and "EndDialog(IDCANCEL)" in fn, name
     assert "worker_.join()" in body(cpp, "KaokeSettingsDialog::~KaokeSettingsDialog() {")
     assert "worker_.join()" in body(cpp, "LRESULT KaokeSettingsDialog::OnDestroy(")
-    done = body(cpp, "LRESULT KaokeSettingsDialog::OnSaveDone(")
-    assert done.index("if (!saving_ || !save_done_.load())") < done.index("worker_.join()")
-    assert "EndDialog(IDOK)" in done
+    assert "EndDialog(IDOK)" in body(cpp, "void KaokeSettingsDialog::FinishSave() {")
+    assert "MESSAGE_HANDLER(WM_QUERYENDSESSION, OnQueryEndSession)" in header
+    assert "MESSAGE_HANDLER(WM_TIMER, OnTimer)" in header
     enable = body(cpp, "void KaokeSettingsDialog::EnableControls(bool on) {")
     assert "SC_CLOSE" in enable and "MF_GRAYED" in enable
     # R2: the refused parts stay disabled.
@@ -239,10 +273,14 @@ def test_r10_shell_opens_only_absolute_install_and_user_paths(src):
     assert cpp.count("ShellExecuteW(") == 1
     shell = body(cpp, "void KaokeSettingsDialog::OpenWithShell(")
     assert shell.index("if (!path.is_absolute())") < shell.index("ShellExecuteW(")
-    assert '::ShellExecuteW(NULL, L"open", path.c_str(), NULL,' in shell
+    assert "::ShellExecuteW(NULL, verb, path.c_str(), NULL," in shell
     table = body(cpp, "LRESULT KaokeSettingsDialog::OnTable(")
-    assert 'OpenWithShell(shared_dir_.parent_path() / L"KaokeTable.html")' in table
-    assert "OpenWithShell(user_dir_)" in body(cpp, "LRESULT KaokeSettingsDialog::OnOpenFolder(")
+    assert 'OpenWithShell(shared_dir_.parent_path() / L"KaokeTable.html", L"open")' in table
+    folder = body(cpp, "LRESULT KaokeSettingsDialog::OnOpenFolder(")
+    # I2: only an existing folder, with the "explore" verb.
+    assert folder.index("std::filesystem::is_directory(user_dir_, error)") < folder.index(
+        'OpenWithShell(user_dir_, L"explore")')
+    assert cpp.count("OpenWithShell(") == 3  # the definition and two calls
     init = body(cpp, "LRESULT KaokeSettingsDialog::OnInitDialog(")
     assert "user_dir_ = WeaselUserDataPath();" in init
     assert "shared_dir_ = WeaselSharedDataPath();" in init
@@ -274,3 +312,13 @@ def test_new_files_are_built_and_tested(src):
     run = main[main.index("int wmain("):]
     for name in defined:
         assert f"  {name}();" in run, name
+
+
+def test_m2_a_failed_load_still_explains_and_offers_the_folder(src):
+    cpp = code(src("WeaselDeployer/KaokeSettingsDialog.cpp"))
+    init = body(cpp, "LRESULT KaokeSettingsDialog::OnInitDialog(")
+    assert "load_failed = true;" in init
+    assert "ShowStatus(load_failed ? std::wstring(ks::kLoadFailedStatus)" in init
+    assert "SetDlgItemText(IDC_KAOKE_STATUS, ks::kLoadFailedStatus);" in init
+    assert "GetDlgItem(IDC_KAOKE_OPEN_FOLDER).ShowWindow(SW_SHOW);" in init
+    assert "constexpr wchar_t kLoadFailedStatus[]" in src("WeaselDeployer/kaoke/KaokeSettingsModel.h")

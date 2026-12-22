@@ -642,14 +642,18 @@ function Test-SettingsActions {
 
   New-Item -ItemType Directory -Force $userDir, $aside | Out-Null
   $moved = @()
-  foreach ($f in $mine) {
-    if (Test-Path -LiteralPath $f) {
-      Move-Item -LiteralPath $f -Destination (Join-Path $aside (Split-Path $f -Leaf))
-      $moved += $f
-    }
-  }
-  Write-Info "user files moved aside ($userDir)" "$($moved.Count)"
+  $asideDone = $false
   try {
+    # Inside the try: whatever moved before a failure is put back below.
+    foreach ($f in $mine) {
+      if (Test-Path -LiteralPath $f) {
+        Move-Item -LiteralPath $f -Destination (Join-Path $aside (Split-Path $f -Leaf))
+        $moved += $f
+      }
+    }
+    Write-Info "user files moved aside ($userDir)" "$($moved.Count)"
+    $asideDone = $true
+
     # 1. Suggestions: the first line is the primary one. No deploy.
     foreach ($case in @(@($khoiHakJao, 'khj'), @($sabaidiLai, 'sbdl'))) {
       Remove-Item -LiteralPath $out -Force -ErrorAction SilentlyContinue
@@ -717,16 +721,33 @@ function Test-SettingsActions {
     Assert-That (Test-Path -LiteralPath $luaFile -PathType Leaf) 'data\lua\kaoke_space.lua is installed' "$luaFile"
   } finally {
     Remove-Item -LiteralPath $out -Force -ErrorAction SilentlyContinue
-    foreach ($f in $mine + @("$custom.tmp", "$phrase.tmp")) {
-      Remove-Item -LiteralPath $f -Force -ErrorAction SilentlyContinue
+    # The test's own files exist only once every user file is aside; before
+    # that, a file still in place is the user's and is left alone.
+    if ($asideDone) {
+      foreach ($f in $mine + @("$custom.tmp", "$phrase.tmp")) {
+        Remove-Item -LiteralPath $f -Force -ErrorAction SilentlyContinue
+      }
     }
+    # Each file on its own: one that cannot be put back does not keep the
+    # others aside; it stays in $aside, which is then kept and logged.
+    $stuck = 0
     foreach ($f in $moved) {
-      Move-Item -LiteralPath (Join-Path $aside (Split-Path $f -Leaf)) -Destination $f -Force
+      $from = Join-Path $aside (Split-Path $f -Leaf)
+      try {
+        Move-Item -LiteralPath $from -Destination $f -Force -ErrorAction Stop
+      } catch {
+        $stuck++
+        Write-Info 'a user file could not be put back; it is still at' "$from ($_)"
+      }
     }
-    Remove-Item -LiteralPath $aside -Recurse -Force -ErrorAction SilentlyContinue
+    if ($stuck -eq 0) {
+      Remove-Item -LiteralPath $aside -Recurse -Force -ErrorAction SilentlyContinue
+    }
+    Write-Info 'user files put back' "$($moved.Count - $stuck) of $($moved.Count)"
     # Build the workspace from the user's own files again.
-    $code = Invoke-Program $deployer '/deploy' 300
-    Write-Info 'user files put back; KaokeDeployer.exe /deploy' "$($moved.Count) file(s); exit $code"
+    $code = -1
+    try { $code = Invoke-Program $deployer '/deploy' 300 } catch { Write-Info 'KaokeDeployer.exe /deploy failed to run' "$_" }
+    Assert-That ($code -eq 0) 'KaokeDeployer.exe /deploy after the settings checks exits 0' "exit $code"
   }
 }
 

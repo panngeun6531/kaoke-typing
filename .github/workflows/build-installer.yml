@@ -11,7 +11,7 @@ name: Build installer
 
 on:
   push:
-    branches: [main, feat/plan2, feat/kaoke-settings]
+    branches: [main, feat/plan2]
     tags: ["v*"]
   pull_request:
   workflow_dispatch:
